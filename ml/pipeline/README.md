@@ -112,6 +112,39 @@ It writes `ml/manifests/tbx11k_v1/` (committed: `manifest.csv`, `quarantine.csv`
 
 Manifest `file` values are paths under `imgs/` (for example `tb/tb0003.png`). `run_report.json` gives that folder as `image_root`. Pairwise duplicate search is vectorised (`np.bitwise_count`), because the Shenzhen loop is too slow for 8,400 images.
 
+## RSNA pneumonia set (training source)
+
+The pneumonia source for `E2-03` (TRD Appendix A: train, validate, internal test). The copy is
+the MD.ai project export used for the challenge: 30,000 DICOM chest X-rays plus the
+adjudicated annotation export. Read [the data card](../manifests/rsna_v1/DATA_CARD.md) first.
+The licence entry is `E1-01` in `ml/manifests/licence-register.md`.
+
+Put the image zip and the annotation JSON in `ml/data/raw/rsna/` (git-ignored), or pass their
+paths. The pipeline reads the zip directly, so there is no need to unpack 4 GB of DICOMs.
+
+```sh
+python3 ml/pipeline/build_rsna.py --raw ml/data/raw/rsna
+```
+
+It:
+
+- reads only the adjudicated `Calculated` label group: Lung Opacity = 1; Normal and
+  No Lung Opacity / Not Normal = 0;
+- stops if the archive does not hold 30,000 DICOMs or the image counts per label differ from
+  the export;
+- stages one 8-bit PNG per kept image at 512 px in `ml/data/interim/rsna_v1/images/`
+  (`--stage-size`), so `prepare_data.py` can read it;
+- quarantines unreadable files, non chest X-rays, images below 512 px, missing `PatientID`,
+  unknown age and age under 15 (TRD 9.1);
+- removes duplicates and checks overlap with Shenzhen, TBX11K, Montgomery and India DA/DB by
+  dHash, so a copy cannot leak across splits;
+- splits by `PatientID` 70/15/15, stratified by label, seed 591.
+
+```sh
+python3 ml/train/prepare_data.py --raw ml/data/interim/rsna_v1 --img-subdir images \
+  --manifest ml/manifests/rsna_v1/manifest.csv --out ml/data/processed/rsna_v1_cxr-pre-2
+```
+
 ## India DA and DB (locked external tests)
 
 Two small TB sets from New Delhi ([ADR-24](../../docs/adr/0024-india-da-db-external-sets.md), data card `ml/manifests/india_tb_v1/DATA_CARD.md`). They have no explicit licence, so they stay on the team's machine and never go to Modal. Download the Kaggle copy into `ml/data/raw/india_tb/` (git-ignored), then build:

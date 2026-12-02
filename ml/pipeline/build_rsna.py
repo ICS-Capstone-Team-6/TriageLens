@@ -154,19 +154,23 @@ def dicom_entries(raw):
 
 
 def find_raw(raw):
-    """Accept a zip, a folder of DICOMs, or a folder that holds the zip."""
+    """Accept a zip, a folder that holds the zip, or a folder of DICOMs.
+
+    A top-level pneumonia/RSNA zip wins over a recursive DICOM search: a parent folder can
+    hold unrelated .dcm files (test fixtures, other raw sets) that are not this dataset.
+    """
     raw = Path(raw)
     if raw.is_file():
         return raw
     if not raw.is_dir():
         raise HardFail(f"raw folder or zip not found: {raw}")
-    if next(raw.rglob("*.dcm"), None) is not None:
-        return raw
     zips = sorted(p for p in raw.glob("*.zip") if re.search(r"pneumonia|rsna", p.name, re.I))
     if len(zips) == 1:
         return zips[0]
     if len(zips) > 1:
         raise HardFail(f"several pneumonia/RSNA zips in {raw}; pass --raw with one zip")
+    if next(raw.rglob("*.dcm"), None) is not None:
+        return raw
     raise HardFail(f"no RSNA zip or DICOM folder found under {raw}")
 
 

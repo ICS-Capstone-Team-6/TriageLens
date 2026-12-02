@@ -181,6 +181,17 @@ class PipelineTests(unittest.TestCase):
                                                  "No Lung Opacity / Not Normal": 80}})
             self.assertEqual(report["records_kept"], 316)
 
+    def test_find_raw_prefers_the_zip_in_a_parent_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            z = tmp / "pneumonia-images.zip"
+            with zipfile.ZipFile(z, "w"):
+                pass
+            stray = tmp / "other" / "stray.dcm"
+            stray.parent.mkdir()
+            stray.write_bytes(b"not a real DICOM")
+            self.assertEqual(br.find_raw(tmp), z)
+
     def test_source_count_mismatch_is_a_hard_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)

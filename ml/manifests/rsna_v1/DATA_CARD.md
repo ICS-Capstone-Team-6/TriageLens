@@ -4,11 +4,11 @@ Story `E2-03`. Built by `ml/pipeline/build_rsna.py` (pipeline 0.1.0). Role: trai
 internal test for pneumonia (TRD Appendix A). Licence entry: `E1-01`,
 [`ml/manifests/licence-register.md`](../licence-register.md).
 
-**Status: source facts and policy are final; the split counts below are pending.** The first
-complete pipeline run was interrupted by memory pressure on 2 Dec 2026 after staging 25,497 of
-29,684 images and before the duplicate, overlap and split stages. No manifest, version hash or
-run report exists yet. Re-run `build_rsna.py` and replace the "Version 1 contents" section with
-the values from `run_report.json`.
+**Status: version 1 built 4 Dec 2026.** The first attempt was interrupted by memory pressure
+on 2 Dec 2026 after staging 25,497 of 29,684 images. The second run completed and all 12 batch
+checks passed. The manifest, version hash and run report are in this folder. The run logged
+`code_commit` `558a34e+dirty`; the uncommitted changes were progress output only and do not
+affect the dataset version hash.
 
 ## Source and licence
 
@@ -68,22 +68,26 @@ check that removed it.
 
 ## Version 1 contents
 
-_Pending the first complete run. Fill from `ml/manifests/rsna_v1/run_report.json`._
+Built 4 Dec 2026. The source of these values is `run_report.json`.
 
 | Item | Value |
 | --- | --- |
 | Images found | 30,000 |
-| Kept | pending |
-| Quarantined | pending, by check |
-| Near-duplicate pairs | pending |
-| Overlap with other sources | pending |
-| Dataset version hash | pending |
+| Kept | 28,671 |
+| Quarantined | 1,329: 932 under 15, 316 unlabelled, 76 TBX11K overlap, 4 label conflicts, 1 exact duplicate |
+| Near-duplicate pairs | 1 |
+| Overlap with other sources | 76, all TBX11K |
+| Dataset version hash | `174fd584284d944e` |
 
 | Split | Label 0 | Label 1 | Total | Positive rate |
 | --- | --- | --- | --- | --- |
-| train (70%) | pending | pending | pending | pending |
-| val (15%) | pending | pending | pending | pending |
-| test (15%) | pending | pending | pending | pending |
+| train (70%) | 15,326 | 4,744 | 20,070 | 23.6% |
+| val (15%) | 3,284 | 1,017 | 4,301 | 23.6% |
+| test (15%) | 3,284 | 1,016 | 4,300 | 23.6% |
+
+All 12 batch checks passed: no patient, patient group or byte-identical image crosses a split,
+each split's positive rate is within 5 points of the overall 23.6%, both classes are present
+and every split is non-empty.
 
 ## How the split works
 
@@ -127,3 +131,4 @@ _Pending the first complete run. Fill from `ml/manifests/rsna_v1/run_report.json
 | Date | By | Change |
 | --- | --- | --- |
 | 2 Dec 2026 | Micheal | Source facts, licence and policy recorded; split counts pending the first complete pipeline run. |
+| 4 Dec 2026 | Micheal | First complete run. 28,671 kept, version hash `174fd584284d944e`; split counts filled from `run_report.json`. |

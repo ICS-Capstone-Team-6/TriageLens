@@ -63,9 +63,10 @@ COMBINED = f"{DATA_DIR}/combined/shenzhen_v2+tbx11k_v1_cxr-pre-2"
 #   modal volume put triagelens-data ml/data/processed/rsna_v1_cxr-pre-2 /rsna/processed_v1_cxr-pre-2
 RSNA_PROCESSED = f"{DATA_DIR}/rsna/processed_v1_cxr-pre-2"
 MULTITASK = f"{DATA_DIR}/multitask/shenzhen_v2+rsna_v1_cxr-pre-2"
-DATA_SETS = {"shenzhen": PROCESSED, "combined": COMBINED}
+# "rsna" is the single-task pneumonia baseline for the ADR-4 comparison (train.py).
+DATA_SETS = {"shenzhen": PROCESSED, "combined": COMBINED, "rsna": RSNA_PROCESSED}
 # Run folders per data set, so the Shenzhen bake-off history stays as it was.
-RUN_GROUPS = {"shenzhen": "bakeoff", "combined": "combined"}
+RUN_GROUPS = {"shenzhen": "bakeoff", "combined": "combined", "rsna": "rsna"}
 GPU = "T4"  # same as app.py; enough for MobileNet-sized backbones
 BACKBONES = ("mobilenetv3_large", "efficientnet_lite0")
 SEEDS = (1, 2, 3)  # TRD 9.4: three seeds per configuration

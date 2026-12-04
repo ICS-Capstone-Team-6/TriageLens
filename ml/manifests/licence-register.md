@@ -2,7 +2,7 @@
 
 Story `E1-01`. Owner: Micheal. Support: Chelsea (data facts), Kweku (ethics and agreements). Requirement: ML-DATA-01, NFR-PRIV. Sources: TRD Appendix A, TRD 9.2.
 
-**Status: skeleton.** One row (Shenzhen) has been checked against a source. Every "To verify" cell is a gap, not a claim. Do not use this register to justify using a dataset until its row is filled in.
+**Status: skeleton.** Two rows (Shenzhen and RSNA Pneumonia Detection) have been checked against a source. Every "To verify" cell is a gap, not a claim. Do not use this register to justify using a dataset until its row is filled in.
 
 ## What this register is for
 
@@ -35,7 +35,7 @@ TRD Appendix A points at this file: "Check each dataset's current licence and ac
 | Shenzhen Hospital CXR Set | Chest X-ray | Do not share outside the research group. Report errors to NLM. Cite Jaeger et al. 2014 and Candemir et al. 2014. De-identified by the provider; NIH IRB exemption No. 5357. | Public. Downloaded 17 Oct 2026. | Train, validate (TB) | The text reading gives sex and age per image. Keep the images in git-ignored `ml/data/`. Data card v1 also assigns an internal test split; TRD Appendix A does not. Confirm which is right. | Chelsea, 17 Oct 2026 (data card v1) | [NLM file index](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/index.html) |
 | Montgomery County set | Chest X-ray | To verify | Unknown | Locked external test (TB) | US source. Lung masks available. | Not checked | To add |
 | India TB sets (DA, DB) | Chest X-ray | To verify | Unknown | Locked external test (TB) | India source. Small. | Not checked | To add |
-| RSNA Pneumonia Detection | Chest X-ray | To verify | Unknown | Train, validate, internal test (pneumonia) | Derived from NIH data. Adults. | Not checked | To add |
+| RSNA Pneumonia Detection | Chest X-ray | RSNA Terms of Use and Attribution: academic research and education, and other commercial or non-commercial use, if the user does not try to identify or contact subjects and meets the attribution requirements when sharing. The project will not redistribute the data (ML-DATA-07). | MD.ai project export of the RSNA adjudicated set, received 2 Dec 2026. The RSNA S3 route was not used. Images `pneumonia-challenge-dataset-adjudicated-kaggle_2018.zip`, SHA-256 `96b97d81eb042c6513196e01079a060a980d5e62502c3266527dd9c0b2a63b50`. Labels `pneumonia-challenge-annotations-adjudicated-kaggle_2018.json`, SHA-256 `f8f5c54bae158fc0e2f019af979471803151a5922463ff3a378d7734e01b18fb`. | Train, validate, internal test (pneumonia) | Derived from the NIH Chest X-ray dataset. Cite Wang et al., CVPR 2017, and acknowledge the NIH Clinical Center. Cite Shih et al., Radiology: AI 2019, https://doi.org/10.1148/ryai.2019180041. Adults only. Keep in git-ignored `ml/data/`. Check overlap with the TB sets by hash. | Micheal, 28 Nov 2026 (terms); Micheal, 2 Dec 2026 (access and hashes) | [RSNA challenge page](https://www.rsna.org/artificial-intelligence/ai-image-challenge/rsna-pneumonia-detection-challenge-2018) |
 | VinDr-CXR | Chest X-ray | To verify | Unknown | Locked external test (pneumonia) | Vietnam source. About 18,000 images. | Not checked | To add |
 | CheXphoto | Phone photos of chest X-rays | To verify. TRD Appendix A notes research terms apply. | Unknown | Robustness test | Stanford. Photos and transformations of CheXpert images. | Not checked | To add |
 | CheXpert | Chest X-ray | To verify | Registration required (TRD Appendix A). Not requested. | Optional teacher pretraining | Optional. Not on the critical path. | Not checked | To add |
@@ -73,3 +73,5 @@ TRD Appendix A already says which datasets are not a plain download. Start with 
 | Date | By | Change |
 |------------|--------------------|--------|
 | 21 Oct 2026 | Michael Sylvester | Skeleton. All 18 datasets from TRD Appendix A listed. Shenzhen row filled from data card v1. Everything else marked "To verify". |
+| 28 Nov 2026 | Michael Sylvester | Filled the RSNA Pneumonia Detection row from the RSNA Terms of Use and Attribution and Acknowledgements PDFs. |
+| 4 Dec 2026 | Michael Sylvester | Corrected the RSNA access status to the MD.ai adjudicated export and recorded the image and label SHA-256 values (E2-03). |

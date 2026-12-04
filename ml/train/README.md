@@ -15,6 +15,7 @@ Trains the chest X-ray TB model for the M2 slice (story `E2-01`). One TB output 
 | `metrics.py` | AUROC and 95% bootstrap intervals (TRD 9.8) | No |
 | `data.py` | Loads splits, refuses the test split (ML-DATA-04), augmentation without flips (TRD 9.4) | Yes |
 | `models.py` | `TBNet`: backbone, pooling, one linear layer, class activation map | Yes |
+| `load_frozen.py` | Checks the frozen checkpoint's SHA-256, preprocessing and backbone, then loads it ([guide](../../docs/runbook/frozen-tb-checkpoint.md)) | Yes, to load |
 | `train.py` | One run: head warm-up, full fine-tune, early stopping, shortcut check, run log | Yes |
 | `baselines.py` | Baseline ladder: image size only, 64 px pixels, frozen backbone | Yes |
 | `plot_curves.py` | Learning curves per run (`curves.png`) and the bake-off comparison | matplotlib |

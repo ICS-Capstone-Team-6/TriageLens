@@ -50,6 +50,7 @@ import json
 import platform
 import re
 import sys
+import time
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -79,6 +80,57 @@ EXPECTED = {
     "labels": {"Lung Opacity": 7106, "Normal": 9790, "No Lung Opacity / Not Normal": 12788},
 }
 AGE_RE = re.compile(r"^(\d+)\s*([DWMY])?$")
+
+
+# ---------- progress ----------
+
+def _fmt_duration(seconds):
+    seconds = int(max(seconds, 0))
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes, seconds = divmod(seconds, 60)
+    if minutes < 60:
+        return f"{minutes}m {seconds:02d}s"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}h {minutes:02d}m"
+
+
+def _log(message):
+    """Progress goes to stderr, so stdout stays machine-readable JSON."""
+    print(message, file=sys.stderr, flush=True)
+
+
+class _Progress:
+    """One line at most every `every` seconds, plus a final line."""
+
+    def __init__(self, label, total, enabled=False, every=15.0):
+        self.label, self.total, self.enabled, self.every = label, total, enabled, every
+        self.started = self.last = time.monotonic()
+        self.last_done = None
+        if enabled:
+            _log(f"{label}: 0 / {total:,}")
+
+    def step(self, done):
+        if not self.enabled:
+            return
+        now = time.monotonic()
+        if done < self.total and now - self.last < self.every:
+            return
+        self.last = now
+        self.last_done = done
+        elapsed = now - self.started
+        rate = done / elapsed if elapsed else 0.0
+        pct = 100.0 * done / self.total if self.total else 100.0
+        left = (self.total - done) / rate if rate else 0.0
+        _log(f"{self.label}: {done:,} / {self.total:,} ({pct:5.1f}%)  "
+             f"{_fmt_duration(elapsed)} elapsed, {rate:,.1f}/s, "
+             f"{_fmt_duration(left)} left")
+
+    def finish(self):
+        if self.enabled and self.last_done != self.total:
+            elapsed = time.monotonic() - self.started
+            _log(f"{self.label}: {self.total:,} / {self.total:,} (100.0%)  "
+                 f"done in {_fmt_duration(elapsed)}")
 
 
 # ---------- small, testable helpers ----------
@@ -309,7 +361,7 @@ def load_other(manifest):
 # ---------- pipeline ----------
 
 def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
-        seed=SEED, stage_size=STAGE_SIZE, workers=4):
+        seed=SEED, stage_size=STAGE_SIZE, workers=4, progress=False):
     raw = find_raw(raw)
     annotations = Path(annotations)
     out, stage = Path(out), Path(stage)
@@ -347,6 +399,9 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
     missing = sorted(set(sop_labels) - {Path(e).stem for e in all_entries})
     if missing:
         raise HardFail(f"{len(missing)} labelled images are not in the archive, first: {missing[:3]}")
+    if progress:
+        _log(f"[1/6] source counts match the export: {len(sop_labels):,} labelled images "
+             f"of {found['dicom_files']:,} DICOMs, {len(conflicting):,} conflicting")
 
     # Stage 2: ingest, decode, stage to PNG, record checks (cache as in build_india.py)
     stage_img = stage / "images"
@@ -355,16 +410,26 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
     chunks = [labelled[i:i + 250] for i in range(0, len(labelled), 250)]
     jobs = [(raw, c, cache_path, stage_img, stage_size) for c in chunks]
     recs, cache_updates = [], {}
+    if progress:
+        _log(f"[2/6] staging {len(labelled):,} DICOMs to PNG at {stage_size} px "
+             f"({workers} worker(s), {len(chunks)} chunks)")
+    bar = _Progress("[2/6] staging images", len(labelled), progress)
+    staged = 0
     if workers > 1:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             for got, updates in pool.map(_process_chunk, jobs, chunksize=1):
                 recs.extend(got)
                 cache_updates.update(updates)
+                staged += len(got)
+                bar.step(staged)
     else:
         for job in jobs:
             got, updates = _process_chunk(job)
             recs.extend(got)
             cache_updates.update(updates)
+            staged += len(got)
+            bar.step(staged)
+    bar.finish()
     if cache_updates:
         try:
             cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
@@ -404,6 +469,8 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
 
     # Stage 3: overlap with the other sources (locked external sets and training sets)
     overlap = {}
+    if progress:
+        _log(f"[3/6] checking overlap against {len(other_manifests)} other source(s)")
     for name, manifest in other_manifests.items():
         shas, hashes = load_other(manifest)
         near = cross_matches(df["dhash"].tolist(), hashes)
@@ -418,8 +485,12 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
     for _, r in df[hit].iterrows():
         q(r, "dedup", "other_source_overlap", overlap[r["file"]][1])
     df = df[~hit].reset_index(drop=True)
+    if progress:
+        _log(f"[3/6] overlap: {len(overlap):,} image(s) matched another source")
 
     # Stage 4: duplicates. Copies with different labels all go to review.
+    if progress:
+        _log(f"[4/6] duplicate search over {len(df):,} images")
     pairs = near_pairs(df["dhash"].tolist())
     labels = df["source_label_id"].to_numpy()
     clash = sorted({k for i, j, _ in pairs if labels[i] != labels[j] for k in (i, j)})
@@ -430,18 +501,27 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
     dup = df.duplicated("sha256", keep="first")
     for _, r in df[dup].iterrows():
         q(r, "dedup", "exact_duplicate", "byte-identical to an earlier staged file")
+    removed_dupes = int(dup.sum())
     df = df[~dup].reset_index(drop=True)
+    if progress:
+        _log(f"[4/6] removed {len(clash):,} label-clash image(s) and "
+             f"{removed_dupes:,} exact duplicate(s)")
     pairs = near_pairs(df["dhash"].tolist())
     ids = df["patient_id"].tolist()
     df["group_id"] = group_records(ids, pairs)
     near_rows = [(ids[i], ids[j], d) for i, j, d in pairs]
 
     # Stage 5: patient-level split, stratified by label with a fixed seed
+    if progress:
+        _log(f"[5/6] splitting {df['group_id'].nunique():,} patient groups 70/15/15 "
+             f"(seed {seed})")
     df["label"] = df["source_label_id"]
     groups = df.groupby("group_id")["label"].max().reset_index()
     df["split"] = df["group_id"].map(assign_splits(groups, seed=seed))
 
     # Stage 6: batch checks
+    if progress:
+        _log("[6/6] batch checks and writing outputs")
     checks = [source_check] + batch_checks(df)
     checks += [
         {"check": "both_classes_present", "passed": df["label"].nunique() == 2,
@@ -519,6 +599,9 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
         "batch_checks": checks,
     }
     (out / "run_report.json").write_text(json.dumps(report, indent=2, default=str))
+    if progress:
+        _log(f"done: {len(df):,} kept, {len(qdf):,} quarantined, "
+             f"{len(near_rows):,} near-duplicate pair(s), version {version}")
     return report
 
 
@@ -531,6 +614,7 @@ def main(argv=None):
     ap.add_argument("--stage", default="ml/data/interim/rsna_v1")
     ap.add_argument("--stage-size", type=int, default=STAGE_SIZE)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--quiet", action="store_true", help="no progress lines")
     ap.add_argument("--shenzhen-manifest", default="ml/manifests/shenzhen_v2/manifest.csv")
     ap.add_argument("--montgomery-manifest", default="ml/manifests/montgomery_v1/manifest.csv")
     ap.add_argument("--tbx11k-manifest", default="ml/manifests/tbx11k_v1/manifest.csv")
@@ -544,7 +628,7 @@ def main(argv=None):
     try:
         annotations = find_annotations(Path(a.raw), a.annotations)
         report = run(Path(a.raw), annotations, Path(a.out), Path(a.stage), others,
-                     workers=a.workers, stage_size=a.stage_size)
+                     workers=a.workers, stage_size=a.stage_size, progress=not a.quiet)
     except HardFail as e:
         print(f"HARD FAIL: {e}", file=sys.stderr)
         return 1

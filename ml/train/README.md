@@ -14,7 +14,8 @@ Trains the chest X-ray TB model for the M2 slice (story `E2-01`). One TB output 
 | `combine_data.py` | Joins prepared sources (Shenzhen, TBX11K) split by split and tags each image with its source; per-source scoring and sampling helpers | No |
 | `metrics.py` | AUROC and 95% bootstrap intervals (TRD 9.8) | No |
 | `data.py` | Loads splits, refuses the test split (ML-DATA-04), augmentation without flips (TRD 9.4) | Yes |
-| `models.py` | `TBNet`: backbone, pooling, one linear layer, class activation map | Yes |
+| `models.py` | `TBNet` (TB only) and `ChestNet` (TB row 0, pneumonia row 1), class activation map per row | Yes |
+| `train_multitask.py` | One two-task run with a masked loss, per-task validation AUROC, three seeds | Yes |
 | `load_frozen.py` | Checks the frozen checkpoint's SHA-256, preprocessing and backbone, then loads it ([guide](../../docs/runbook/frozen-tb-checkpoint.md)) | Yes, to load |
 | `train.py` | One run: head warm-up, full fine-tune, early stopping, shortcut check, run log | Yes |
 | `baselines.py` | Baseline ladder: image size only, 64 px pixels, frozen backbone | Yes |
@@ -32,6 +33,33 @@ modal run ml/modal/train_app.py::bakeoff      # 2 backbones x 3 seeds in paralle
 ```
 
 `prepare` stops with a hard fail if any raw file is missing or differs from `ml/manifests/shenzhen_v2/manifest.csv` (dataset v2, hash `0445b087fed038c4`; v2 keeps every v1 patient in its v1 split, see `ml/pipeline/README.md`). Bake-offs 1 and 2 ran on v1 (`702a4658c7447e13`).
+
+## Multi-task TB and pneumonia (story E2-03, ADR-4)
+
+One backbone, two head rows. TB is row 0 and pneumonia is row 1. Each film trains only the
+condition its source provides, through a masked loss: Shenzhen v2 carries TB, RSNA v1
+carries pneumonia. `combine_tasks` writes `y` and `mask` of shape (N, 2); `train_multitask.py`
+reads that layout and selects the checkpoint on the mean of the two validation AUROCs.
+
+Build the combined arrays once each source is prepared:
+
+```sh
+python3 ml/train/combine_data.py --multitask --out ml/data/processed/cxr_multitask_v1_cxr-pre-2 \
+    shenzhen=tb:ml/data/processed/shenzhen_v2_cxr-pre-2 \
+    rsna=pneumonia:ml/data/processed/rsna_v1_cxr-pre-2
+```
+
+Then train one seed, optionally starting from the frozen TB checkpoint (the backbone and
+row 0 are copied; row 1 stays fresh):
+
+```sh
+python3 ml/train/train_multitask.py --data ml/data/processed/cxr_multitask_v1_cxr-pre-2 \
+    --seed 1 --init-from ml/runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
+```
+
+For the ADR-4 comparison, train two single-task models with `train.py`: TB on Shenzhen v2
+and pneumonia on the RSNA prepared folder. Compare each task's validation AUROC with the
+multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse.
 
 ## What each run records
 

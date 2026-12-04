@@ -164,7 +164,8 @@ def prepare(raw, manifest_path, out, workers=4, img_subdir="CXR_png", splits=SPL
             _log(f"[2/3] wrote {path} ({path.stat().st_size / 1e6:,.0f} MB)")
         report["splits"][split] = {
             "n": int(len(rows)),
-            "tb": int(rows["label"].sum()),
+            # Generic name: the same script prepares TB, pneumonia and DR sources.
+            "positive": int(rows["label"].sum()),
             "npz_sha256": sha256_file(path),
         }
     if progress:

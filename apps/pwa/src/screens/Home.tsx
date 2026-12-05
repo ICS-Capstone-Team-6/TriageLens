@@ -9,12 +9,11 @@ import { t } from '../strings';
 import { useCamera } from '../lib/camera';
 import { Film, ImageIcon, Info, Wifi, WifiOff } from '../ui/icons';
 import { Dock, type Tab } from '../ui/kit';
-
-const BANDS: AgeBand[] = ['15-24', '25-34', '35-44', '45-54', '55-64', '65+'];
+import { AgeDial } from './AgeDial';
 
 interface Props {
   age: AgeBand | 'under15' | null;
-  onAge: (a: AgeBand | 'under15') => void;
+  onAge: (a: AgeBand | 'under15' | null) => void;
   onFile: (f: File) => void;
   ready: boolean;
   modelReady: boolean;
@@ -78,12 +77,7 @@ export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, onSignO
         {under && <p className="cam-note" role="alert"><b>{t('under15_title')}.</b> {t('under15_body')}</p>}
         {backendNote && <p className="cam-note">{t('backend_missing')}</p>}
         <p className="cam-use">{t('prototype_note')} {t('reminder')}</p>
-        <div className="ages" role="group" aria-label={t('age_question')}>
-          {BANDS.map((b) => (
-            <button key={b} type="button" aria-pressed={age === b} onClick={() => onAge(b)}>{b}</button>
-          ))}
-          <button type="button" aria-pressed={under} onClick={() => onAge('under15')}>{t('age_under_15')}</button>
-        </div>
+        <AgeDial value={age} onChange={onAge} />
         <div className="shoot-row">
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <button className="link" type="button" onClick={onMonitor} style={{ color: '#fff', fontSize: 13, minHeight: 48 }}>{t('monitor_link')}</button>

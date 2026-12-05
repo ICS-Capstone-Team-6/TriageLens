@@ -54,9 +54,9 @@ describe('Home: under-15 gate (H5)', () => {
   it('marks the chosen band and reports Under 15 when tapped', async () => {
     const onAge = vi.fn();
     r = await render(home('25-34', true, onAge));
-    const pressed = r.el.querySelectorAll('.ages button[aria-pressed="true"]');
+    const pressed = r.el.querySelectorAll('[role="radio"][aria-checked="true"]');
     expect([...pressed].map((b) => b.textContent)).toEqual(['25-34']);
-    await r.click([...r.el.querySelectorAll('.ages button')].find((b) => b.textContent === t('age_under_15'))!);
+    await r.click([...r.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === t('age_under_15'))!);
     expect(onAge).toHaveBeenCalledWith('under15');
   });
 });

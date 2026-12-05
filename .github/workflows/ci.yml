@@ -114,6 +114,9 @@ jobs:
         run: npx vitest run
       - name: Build
         run: npm run build
+      - name: Consult suggestion merge tests (E8-11, edge function, no dependencies)
+        working-directory: ${{ github.workspace }}
+        run: node --experimental-strip-types --test supabase/functions/consult-suggest/aggregate.test.ts
 
   bundle-budget:
     name: Bundle budget, app shell at most 300 KB gzip (TODO E13-03)

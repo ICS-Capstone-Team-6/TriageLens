@@ -1,6 +1,7 @@
 // The one path of the M2 slice (ADR-19): sign in, choose age band, photograph or upload
 // a chest X-ray, quality check, cxr-pre-2, TB model on the phone, zone, save the record.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { InferenceClient, ModelError, type Ready } from './inference/client';
 import type { Screened } from './inference/messages';
 import { createCase, finishCase, openCaseDb, type CaseResult, type LocalCase } from './lib/caseStore';
@@ -12,7 +13,10 @@ import { backendConfigured, supabase } from './lib/supabase';
 import { ageAfter, backendRequired, canScreen, modelMatches, type EndAction } from './lib/session';
 import { sigmoid, zoneFor, type Thresholds, type Zone } from './lib/triage';
 import { Monitor } from './screens/Monitor';
-import { Home } from './screens/Home';
+import { Home, useOnline } from './screens/Home';
+import { Start } from './screens/Start';
+import { Consult } from './screens/Consult';
+import { realConsult, type ConsultDeps } from './lib/dictation/consult';
 import { SignIn } from './screens/SignIn';
 import { Blocked, Checking, ErrorScreen, Retake, Result } from './screens/Flow';
 import { Referral, type ReferralDeps } from './screens/Referral';
@@ -53,10 +57,21 @@ export interface DemoHooks {
   facility: FacilityDeps;
   /** Demo only: a made-up heatmap so the receiving screen can be clicked through. */
   cam: (r: Screened) => CamForShare | null;
+  /** Demo only: made-up AI suggestions for the dictation screen (E8-11). */
+  consult: ConsultDeps;
 }
 
-function routeOf(hash: string): 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'app' {
-  return hash === '#/monitor' ? 'monitor' : hash === '#/referrals' ? 'referrals' : hash === '#/facility' ? 'facility' : hash === '#/map' ? 'map' : hash === '#/cases' ? 'cases' : 'app';
+type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start';
+const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan' };
+function routeOf(hash: string): Route {
+  return ROUTES[hash] ?? 'start';
+}
+
+/** Moves between Start and a mode with a view transition where the browser has one (sky.css). */
+function withTransition(update: () => void) {
+  const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (typeof d.startViewTransition === 'function') d.startViewTransition(() => flushSync(update));
+  else update();
 }
 
 const realReferral: ReferralDeps = { loadDirectory, ownFacilityId: loadOwnFacilityId, send: sendReferral, shareImage, canReceiveImages };
@@ -74,6 +89,7 @@ const MODEL_SHA256 = (import.meta.env.VITE_MODEL_SHA256 as string | undefined) ?
 
 export function App({ demo }: { demo?: DemoHooks }) {
   const [route, setRoute] = useState(routeOf(location.hash));
+  const routeNow = useRef(route);
   const [signedIn, setSignedIn] = useState<boolean | null>(backendConfigured && !demo ? null : false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [thresholds, setThresholds] = useState<ThresholdsState | null>(null);
@@ -118,7 +134,14 @@ export function App({ demo }: { demo?: DemoHooks }) {
   }, [model, demo]);
 
   useEffect(() => {
-    const onHash = () => setRoute(routeOf(location.hash));
+    const onHash = () => {
+      const next = routeOf(location.hash);
+      const now = routeNow.current;
+      if (now === next) return;
+      routeNow.current = next;
+      if (now === 'start' || next === 'start') withTransition(() => setRoute(next));
+      else setRoute(next);
+    };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -159,6 +182,13 @@ export function App({ demo }: { demo?: DemoHooks }) {
   }, []);
 
   const go = (hash: string) => { location.hash = hash; };
+  const online = useOnline();
+  const consultDeps = demo ? demo.consult : realConsult;
+  const [clinician, setClinician] = useState(false);
+  useEffect(() => {
+    if (!signedIn && !demo) return setClinician(false);
+    void consultDeps.isClinician().then(setClinician, () => setClinician(false));
+  }, [signedIn, demo, consultDeps]);
 
   async function screen(file: File) {
     if (!client.current || typeof model !== 'object' || !thresholds?.ok || !canScreen(true, true, age) || age === null || age === 'under15') return;
@@ -222,7 +252,12 @@ export function App({ demo }: { demo?: DemoHooks }) {
   if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
-  if (route === 'cases') return <Cases db={db} onScreen={() => go('#/')} dock={<Dock current="cases" tabs={tabs} />} />;
+  if (route === 'cases') return <Cases db={db} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
+  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} />;
+  if (route === 'consult') {
+    const dir = demo ? demo.referral : realReferral;
+    return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} />;
+  }
   if (route === 'map' && (demo || backendConfigured)) return <MapScreen deps={demo ? demo.referral : realReferral} dock={<Dock current="map" tabs={tabs} />} />;
   if (route === 'referrals' && (demo || backendConfigured)) return <Inbox deps={demo ? demo.inbox : realInbox} ambulance={amb} onBack={() => go('#/')} dock={<Dock current="referrals" tabs={tabs} />} />;
 

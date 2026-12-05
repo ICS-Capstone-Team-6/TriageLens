@@ -60,7 +60,9 @@ def serve():
         "--gpu-memory-utilization", "0.90",
         "--enable-prefix-caching",  # the five runs share the same prompt
         "--limit-mm-per-prompt", '{"image":0,"audio":0,"video":0}',  # text only: less memory
-        "--disable-log-requests",
+        # Never log request contents (consult text). vLLM 0.34 dropped --disable-log-requests and
+        # logs nothing by default; the explicit switch keeps it off if that default ever changes.
+        "--no-enable-log-requests",
         "--uvicorn-log-level", "warning",
     ]
     subprocess.Popen(" ".join(f"'{c}'" if c.startswith("{") else c for c in cmd), shell=True)

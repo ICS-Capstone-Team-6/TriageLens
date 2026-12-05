@@ -17,14 +17,14 @@ type Med = { choice: 'approved' | 'rejected' | 'changed' | null; dose: string; r
 type Ask =
   | { s: 'idle' }
   | { s: 'asking'; since: number }
-  | { s: 'error'; error: 'offline' | 'not_configured' | 'not_clinician' | 'no_answer' | 'failed' }
+  | { s: 'error'; error: 'offline' | 'not_configured' | 'not_clinician' | 'no_answer' | 'failed' | 'rate_limited'; wait?: number }
   | { s: 'done'; suggestion: Suggestion; modelVersion: string; promptVersion: string };
 
 const SAFETY: Action[] = ['refer_urgently', 'refer', 'manage_here'];
 const safer = (a: Action, b: Action) => (SAFETY.indexOf(a) <= SAFETY.indexOf(b) ? a : b);
 const ACT: Record<Action, StringKey> = { refer_urgently: 'ai_act_refer_urgently', refer: 'ai_act_refer', manage_here: 'ai_act_manage_here' };
 const ERR: Record<Exclude<Ask, { s: 'idle' | 'asking' | 'done' }>['error'], StringKey> = {
-  offline: 'ai_offline', not_configured: 'ai_err_not_configured', not_clinician: 'ai_err_not_clinician', no_answer: 'ai_err_no_answer', failed: 'ai_err_failed',
+  offline: 'ai_offline', rate_limited: 'ai_err_rate_limited', not_configured: 'ai_err_not_configured', not_clinician: 'ai_err_not_clinician', no_answer: 'ai_err_no_answer', failed: 'ai_err_failed',
 };
 const svc = (s: string) => t(`service_${s}` as StringKey) || s;
 
@@ -65,7 +65,7 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
     setNow(since);
     setAsk({ s: 'asking', since });
     const r = await deps.suggest({ transcript, notes, ageBand: age === null ? null : `${age} years` });
-    if (!r.ok) return setAsk({ s: 'error', error: r.error });
+    if (!r.ok) return setAsk({ s: 'error', error: r.error, wait: r.error === 'rate_limited' ? Math.ceil(r.retryAfter / 60) : undefined });
     id.current = crypto.randomUUID(); // one id per answer, so a retried save is a safe replay
     const sg = r.suggestion;
     setConds(Object.fromEntries(sg.conditions.map((c) => [c.item.name, 'kept'])));
@@ -99,7 +99,7 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
           </div>
         ) : (
           <>
-            {ask.s === 'error' && <Notice tone="warn" role="alert">{t(ERR[ask.error])}</Notice>}
+            {ask.s === 'error' && <Notice tone="warn" role="alert">{t(ERR[ask.error], { m: ask.wait ?? 0 })}</Notice>}
             {!online && ask.s === 'idle' && <p className="t-small">{t('ai_offline')}</p>}
             {online && short && <p className="t-small">{t('ai_short')}</p>}
             {online && !short && <p className="t-small">{t('ai_send_note')}</p>}

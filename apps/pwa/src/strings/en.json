@@ -640,5 +640,6 @@
   "ai_meds_hidden_age": "Medicines are not shown: no age was heard. Say the age and ask again.",
   "ai_meds_hidden_child": "Medicines are not shown for people under 15.",
   "ai_meds_hidden_urgent": "Medicines are not shown when the step is to refer urgently.",
-  "ai_send_note": "Asking sends the consult text to the team's server and the model. Do not say names."
+  "ai_send_note": "Asking sends the consult text to the team's server and the model. Do not say names.",
+  "ai_err_rate_limited": "You have asked for suggestions many times in a short while. Try again in {m} min. The phone's own next step above still applies."
 }

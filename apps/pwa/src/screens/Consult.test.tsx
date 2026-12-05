@@ -135,6 +135,15 @@ describe('Consult', () => {
     expect(button(r!.el, t('ai_act_refer')).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('AI panel says how long to wait when the per-user limit is reached', async () => {
+    const d = { ...deps(true), suggest: async (): Promise<SuggestResult> => ({ ok: false, error: 'rate_limited', retryAfter: 600 }) };
+    await talk(d);
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    expect(r!.el.querySelector('.ai [role="alert"]')?.textContent).toBe(t('ai_err_rate_limited', { m: 10 }));
+    expect(r!.el.querySelector('.dx-step')?.textContent).toContain(t('dx_refer')); // the phone's step still stands
+  });
+
   it('AI panel hides medicines when no age was heard (H24)', async () => {
     await talk(deps(true), 'Cough for three weeks with night sweats. Oxygen 86%.');
     await r!.click(button(r!.el, t('dx_finish')));

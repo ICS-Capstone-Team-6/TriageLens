@@ -24,15 +24,30 @@ const MAX_TRANSCRIPT = 12_000;
 const CORS = {
   'Access-Control-Allow-Origin': '*', // calls carry the user's token; no cookies are used
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Expose-Headers': 'retry-after',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Cross-Origin-Resource-Policy': 'cross-origin', // the app page is cross-origin isolated (COEP)
 };
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 
+const asUser = (auth: string) => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+
 async function isClinician(auth: string): Promise<boolean> {
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-  const { data, error } = await sb.rpc('my_role');
+  const { data, error } = await asUser(auth).rpc('my_role');
   return !error && (data as { clinician?: boolean } | null)?.clinician === true;
+}
+
+/**
+ * Takes one slot of the user's limit (take_consult_ai_call: 20 asks an hour, 60 a day). Fails
+ * closed: if the count cannot be checked, the model is not called. Null means go ahead.
+ */
+async function overLimit(auth: string, kind: 'ask' | 'warm'): Promise<Response | null> {
+  const { data, error } = await asUser(auth).rpc('take_consult_ai_call', { p_kind: kind });
+  if (error) return reply(503, { error: 'limit_unavailable' });
+  const r = data as { ok?: boolean; retry_after?: number } | null;
+  if (r?.ok === true) return null;
+  const wait = Math.max(1, Math.round(r?.retry_after ?? 3600));
+  return new Response(JSON.stringify({ error: 'rate_limited', retryAfter: wait }), { status: 429, headers: { ...CORS, 'content-type': 'application/json', 'retry-after': String(wait) } });
 }
 
 function ask(messages: unknown, seed: number, signal: AbortSignal): Promise<string | null> {
@@ -61,6 +76,8 @@ Deno.serve(async (req) => {
   // "warm" wakes the model server when the clinician opens the screen, so the first
   // answer does not wait for a cold start on top of the model's own time.
   if (input.action === 'warm') {
+    const limited = await overLimit(auth, 'warm');
+    if (limited) return reply(200, { ready: false });
     const ok = await fetch(`${BASE}/models`, { headers: { authorization: `Bearer ${KEY}` }, signal: AbortSignal.timeout(8_000) }).then((r) => r.ok, () => false);
     return reply(200, { ready: ok });
   }
@@ -72,6 +89,9 @@ Deno.serve(async (req) => {
       .map((n) => ({ label: n.label.slice(0, 60), value: n.value.slice(0, 120) }))
     : [];
   const ageBand = typeof input.ageBand === 'string' ? input.ageBand.slice(0, 12) : null;
+
+  const limited = await overLimit(auth, 'ask');
+  if (limited) return limited;
 
   const messages = buildMessages({ transcript, notes, ageBand });
   const signal = AbortSignal.timeout(140_000);

@@ -25,7 +25,8 @@ export interface Suggestion {
 
 export type SuggestResult =
   | { ok: true; suggestion: Suggestion; modelVersion: string; promptVersion: string }
-  | { ok: false; error: 'offline' | 'not_configured' | 'not_clinician' | 'no_answer' | 'failed' };
+  | { ok: false; error: 'offline' | 'not_configured' | 'not_clinician' | 'no_answer' | 'failed' }
+  | { ok: false; error: 'rate_limited'; retryAfter: number }; // seconds to wait (per-user limit)
 
 export interface SuggestInput { transcript: string; notes: { label: string; value: string }[]; ageBand: string | null }
 
@@ -85,7 +86,9 @@ export const realConsult: ConsultDeps = {
     if (!supabase) return { ok: false, error: 'not_configured' };
     const { data, error } = await supabase.functions.invoke('consult-suggest', { body: { action: 'suggest', ...input } });
     if (error) {
-      const status = (error as { context?: { status?: number } }).context?.status;
+      const ctx = (error as { context?: { status?: number; headers?: Headers } }).context;
+      const status = ctx?.status;
+      if (status === 429) return { ok: false, error: 'rate_limited', retryAfter: Number(ctx?.headers?.get('retry-after')) || 3600 };
       return { ok: false, error: status === 403 ? 'not_clinician' : status === 503 ? 'not_configured' : status === 502 ? 'no_answer' : 'failed' };
     }
     const d = data as { suggestion?: Suggestion; modelVersion?: string; promptVersion?: string };

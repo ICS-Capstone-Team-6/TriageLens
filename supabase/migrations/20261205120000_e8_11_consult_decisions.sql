@@ -87,3 +87,48 @@ revoke all on function public.save_consult_decision(jsonb), public.list_consult_
 grant execute on function public.save_consult_decision(jsonb), public.list_consult_decisions(integer) to authenticated;
 revoke all on function private.save_consult_decision(jsonb), private.list_consult_decisions(integer) from public, anon;
 grant execute on function private.save_consult_decision(jsonb), private.list_consult_decisions(integer) to authenticated;
+
+-- Per-user limit on AI requests (ADR-29, safety review). Each ask runs the GPU five times and a
+-- wake-up keeps it on for five minutes, so a stuck retry loop or a shared token could spend the
+-- monthly credit. The Edge Function takes a slot before calling the model; over the limit it
+-- answers 429 with the seconds to wait. Only the user id, the kind and the time are kept, for two days.
+create table private.consult_ai_calls (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null check (kind in ('ask', 'warm')),
+  at timestamptz not null default now()
+);
+create index consult_ai_calls_user_idx on private.consult_ai_calls(user_id, kind, at desc);
+alter table private.consult_ai_calls enable row level security;
+revoke all on private.consult_ai_calls from public, anon, authenticated;
+
+-- Limits: 20 asks an hour and 60 a day; 30 wake-ups an hour.
+create function private.take_consult_ai_call(p_kind text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me uuid := auth.uid();
+  per_hour integer := case p_kind when 'ask' then 20 when 'warm' then 30 end;
+  per_day integer := case p_kind when 'ask' then 60 when 'warm' then 240 end;
+  n_hour integer; n_day integer; oldest timestamptz;
+begin
+  if per_hour is null then raise exception 'Unknown kind' using errcode = '22023'; end if;
+  if not exists (select 1 from public.profiles where id = me and disabled_at is null and clinician) then
+    raise exception 'Only a clinician can ask for suggestions' using errcode = '42501';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('consult_ai:' || me::text)); -- parallel asks are counted one at a time
+  delete from private.consult_ai_calls where user_id = me and at < now() - interval '2 days';
+  select count(*) filter (where at > now() - interval '1 hour'), count(*) into n_hour, n_day
+    from private.consult_ai_calls where user_id = me and kind = p_kind and at > now() - interval '1 day';
+  if n_hour >= per_hour then
+    select at into oldest from private.consult_ai_calls where user_id = me and kind = p_kind and at > now() - interval '1 hour' order by at offset (n_hour - per_hour) limit 1;
+    return jsonb_build_object('ok', false, 'retry_after', greatest(1, ceil(extract(epoch from (oldest + interval '1 hour' - now())))::integer));
+  end if;
+  if n_day >= per_day then
+    select at into oldest from private.consult_ai_calls where user_id = me and kind = p_kind and at > now() - interval '1 day' order by at offset (n_day - per_day) limit 1;
+    return jsonb_build_object('ok', false, 'retry_after', greatest(1, ceil(extract(epoch from (oldest + interval '1 day' - now())))::integer));
+  end if;
+  insert into private.consult_ai_calls(user_id, kind) values (me, p_kind);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+create function public.take_consult_ai_call(p_kind text) returns jsonb language sql security invoker set search_path = '' as $$ select private.take_consult_ai_call(p_kind); $$;
+revoke all on function public.take_consult_ai_call(text), private.take_consult_ai_call(text) from public, anon;
+grant execute on function public.take_consult_ai_call(text), private.take_consult_ai_call(text) to authenticated;

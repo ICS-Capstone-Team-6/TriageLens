@@ -76,6 +76,17 @@ jobs:
       - run: pip install -r ml/requirements.txt
       - run: python -m unittest discover -s ml/tests -v
 
+  edge-functions:
+    name: Edge Function type-check (E8-11)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2.0.5
+        with:
+          deno-version: v2.x
+      - name: Type-check every Supabase Edge Function
+        run: for f in supabase/functions/*/index.ts; do deno check "$f"; done
+
   # ---------- TODO jobs: switched off until the code exists ----------
 
   lint-typecheck:

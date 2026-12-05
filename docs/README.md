@@ -62,6 +62,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [adr/0026-dr-data-aptos-eyepacs.md](adr/0026-dr-data-aptos-eyepacs.md) | ADR-26. DR training data: APTOS without patient IDs, EyePACS subsample, padded crop (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0027-calibration-v1-thresholds.md](adr/0027-calibration-v1-thresholds.md) | ADR-27. Thresholds v1: raw-scale cuts, temperature recorded, ECE target missed (proposed) | Chelsea | Living (supersede with a new ADR) |
 | [adr/0028-referral-routing-and-transfer.md](adr/0028-referral-routing-and-transfer.md) | ADR-28. Referral routing: nearest capable facility, case transfer, ambulance request (proposed) | Kweku | Living (supersede with a new ADR) |
+| [adr/0029-dictation-and-clinician-ai-suggestions.md](adr/0029-dictation-and-clinician-ai-suggestions.md) | ADR-29. Dictated consults, offline key points, clinician-only AI suggestions (proposed) | Kweku | Living (supersede with a new ADR) |
 
 ## Safety and ethics
 

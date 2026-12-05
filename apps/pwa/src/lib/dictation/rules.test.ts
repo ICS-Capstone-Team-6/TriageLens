@@ -63,6 +63,11 @@ describe('safety of the rules (H22, H23)', () => {
     expect(f).toEqual([expect.objectContaining({ findingId: 'vital:temp', level: 'watch' })]);
   });
 
+  it('a reading that cannot be real still asks for a check beside a good one', () => {
+    const f = flagsFor(extract('temperature 37, recheck temperature 102').findings, DICTATION_RULES);
+    expect(f).toEqual([expect.objectContaining({ findingId: 'vital:temp', level: 'watch' })]);
+  });
+
   it('property: adding a later reading never lowers the step', () => {
     const rank = { refer: 0, tb_test: 1, none_found: 2, no_rules: 3 } as const;
     for (const first of ['oxygen 85%', 'pulse 140', 'BP 190 over 100', 'respiratory rate 34', 'cough for 3 weeks']) {

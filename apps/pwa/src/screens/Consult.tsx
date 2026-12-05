@@ -99,6 +99,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [sure, setSure] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -234,16 +235,26 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
                   {list.map((f) => (
                     <li key={f.id} className="rv-row">
                       {editing === f.id ? (
-                        <form className="rv-edit" onSubmit={(e) => { e.preventDefault(); setEditing(null); }}>
+                        <>
+                        <form className="rv-edit" onSubmit={(e) => {
+                          e.preventDefault();
+                          // The change applies on Done. If it takes away a red flag, ask once more (TRD 7.2).
+                          const after = flagsFor(applyEdits([f], { [f.id]: editDraft }, new Set()), DICTATION_RULES);
+                          const losesRed = levels.get(f.id) === 'red' && !after.some((x) => x.level === 'red');
+                          if (losesRed && sure !== `edit:${f.id}`) return setSure(`edit:${f.id}`);
+                          setSure(null); setEdits((x) => ({ ...x, [f.id]: editDraft })); setEditing(null);
+                        }}>
                           <label className="field">{f.label}
-                            <input className="input" autoFocus value={edits[f.id] ?? f.value} inputMode={f.group === 'vital' ? 'decimal' : undefined}
-                              onChange={(e) => setEdits((x) => ({ ...x, [f.id]: e.target.value }))} />
+                            <input className="input" autoFocus value={editDraft} inputMode={f.group === 'vital' ? 'decimal' : undefined}
+                              onChange={(e) => { setEditDraft(e.target.value); if (sure === `edit:${f.id}`) setSure(null); }} />
                           </label>
                           <button className="btn btn-primary btn-sm" type="submit">{t('dx_edit_done')}</button>
                         </form>
+                        {sure === `edit:${f.id}` && <p className="t-small rv-warn" role="alert">{t('dx_edit_red')}</p>}
+                        </>
                       ) : (
                         <>
-                          <button className="rv-main" type="button" aria-label={t('dx_change', { label: f.label })} onClick={() => setEditing(f.id)}>
+                          <button className="rv-main" type="button" aria-label={t('dx_change', { label: f.label })} onClick={() => { setEditing(f.id); setEditDraft(edits[f.id] ?? f.value); setSure(null); }}>
                             <span className="rv-label">{f.label}</span>
                             <span className="rv-value num">{f.present ? f.value : t('dx_said_no')}{levels.get(f.id) && <FlagTag level={levels.get(f.id)!} />}</span>
                             {f.quote && f.source !== 'edited' && <span className="rv-quote">{t('dx_heard', { q: f.quote })}</span>}
@@ -412,6 +423,7 @@ function StepBlock({ step, directory }: { step: NextStep; directory: ConsultProp
         <h2 id="dx-next" className="dx-step-name"><Info size={22} />{t('dx_none')}</h2>
         <p className="t-lead">{t('dx_none_sub')}</p>
         {draftNote}
+        <p className="remind" style={{ textAlign: 'left' }}>{t('reminder')}</p>
       </section>
     );
   }
@@ -446,6 +458,7 @@ function StepBlock({ step, directory }: { step: NextStep; directory: ConsultProp
         )}
       </div>
       {draftNote}
+      <p className="remind" style={{ textAlign: 'left', color: 'inherit' }}>{t('reminder')}</p>
     </section>
   );
 }

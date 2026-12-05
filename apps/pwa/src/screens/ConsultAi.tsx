@@ -116,7 +116,7 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
   const n = sg.asked;
   const locked = save === 'saving' || save === 'saved';
   const split = sg.nextStep?.split ? SAFETY.filter((a) => sg.nextStep!.split![a] > 0) : [];
-  const medsWhy: StringKey | null = age === null ? 'ai_meds_hidden_age' : age < 15 ? 'ai_meds_hidden_child' : step === 'refer_urgently' ? 'ai_meds_hidden_urgent' : null;
+  const medsWhy: StringKey | null = age === null ? 'ai_meds_hidden_age' : age < 15 ? 'ai_meds_hidden_child' : step === 'refer_urgently' || (sg.nextStep?.split?.refer_urgently ?? 0) > 0 ? 'ai_meds_hidden_urgent' : null;
   const shownMeds = medsWhy ? [] : sg.medicines;
   const medList = shownMeds.map((m) => m.item.name);
   const complete = medList.every((name) => meds[name]?.choice && (meds[name].choice !== 'changed' || meds[name].dose.trim()));

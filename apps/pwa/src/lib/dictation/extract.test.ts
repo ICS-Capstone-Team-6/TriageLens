@@ -66,7 +66,10 @@ describe('unusual ways of saying vitals', () => {
     expect(p.check).toBe(true);
     expect(p.nums).toBeUndefined();
     expect(get('temperature 102', 'vital:temp')?.value).toBe('102? check'); // Fahrenheit said
-    expect(get('pulse 96, pulse 960', 'vital:pulse')?.check).toBeUndefined(); // a good reading wins
+    const mixed = get('temperature 37, recheck temperature 102', 'vital:temp')!; // never dropped beside a good reading
+    expect(mixed.check).toBe(true);
+    expect(mixed.value).toBe('37 °C; also heard 102? check');
+    expect(get('pressure was 20 over 300', 'vital:bp')?.check).toBe(true);
   });
 
   it('keeps every reading, latest last (H23)', () => {

@@ -86,6 +86,28 @@ describe('Consult', () => {
     expect(r!.el.querySelector('.ai')).toBeNull(); // a health worker never sees the AI panel
   });
 
+  it('shows the reminder with the next step on review', async () => {
+    await talk(deps(false));
+    await r!.click(button(r!.el, t('dx_finish')));
+    expect(r!.el.querySelector('.dx-step')?.textContent).toContain(t('reminder'));
+  });
+
+  it('asks twice before an edit takes away a red flag', async () => {
+    await talk(deps(false));
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('dx_change', { label: 'Oxygen' })));
+    const input = r!.el.querySelector('.rv-edit input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '97');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await r!.click(button(r!.el, t('dx_edit_done')));
+    expect(r!.el.querySelector('.rv-warn')?.textContent).toBe(t('dx_edit_red'));
+    expect(r!.el.querySelector('.dx-step')?.textContent).toContain(t('dx_refer')); // not changed yet
+    await r!.click(button(r!.el, t('dx_edit_done')));
+    expect(r!.el.querySelector('.rv-warn')).toBeNull();
+  });
+
   it('never reads as an all-clear when no red flag is heard', async () => {
     await talk(deps(false), 'She has a headache since yesterday, blood pressure 120 over 80.');
     await r!.click(button(r!.el, t('dx_finish')));

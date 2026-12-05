@@ -71,8 +71,8 @@ export function flagsFor(findings: Finding[], rules: DictationRules | null): Fla
   for (const f of findings) {
     if (f.group !== 'vital' || !f.present) continue;
     // A number heard but outside what a reading can be: never silently dropped (H22).
-    if (f.check) { flags.push({ findingId: f.id, label: `${f.label}: check the reading`, level: 'watch', needs: [] }); continue; }
-    if (!f.nums) continue;
+    const check: Flag = { findingId: f.id, label: `${f.label}: check the reading`, level: 'watch', needs: [] };
+    if (!f.nums) { if (f.check) flags.push(check); continue; }
     // Every reading said counts, so "85 over 50 ... repeated 120 over 80" still flags the 85 (H23).
     // The worst level per vital: a red flag hides the matching watch flag.
     const readings = f.readings?.length ? f.readings.map((r) => r.nums) : [f.nums];
@@ -83,6 +83,7 @@ export function flagsFor(findings: Finding[], rules: DictationRules | null): Fla
     }));
     const red = hits.filter((h) => h.level === 'red');
     for (const h of red.length ? red : hits.slice(0, 1)) flags.push({ findingId: f.id, label: h.label, level: h.level, needs: h.needs });
+    if (f.check && !red.length) flags.push(check);
   }
   const has = (k: string) => findings.find((f) => f.group === 'symptom' && f.key === k && f.present);
   for (const r of rules.symptoms) {

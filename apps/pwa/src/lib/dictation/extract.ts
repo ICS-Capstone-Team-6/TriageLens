@@ -143,7 +143,10 @@ function vitals(ctx: Ctx, out: Map<string, Finding>) {
       // Every reading is kept and shown; the rules flag on the worst one (H23).
       const last = said[said.length - 1];
       const shown = [...new Set(said.map((r) => v.show(r.nums)))];
-      out.set(`vital:${v.key}`, { id: `vital:${v.key}`, group: 'vital', key: v.key, label: v.label, value: `${shown.join(', then ')} ${v.unit}`, present: true, nums: last.nums, readings: said, span: last.span, quote: last.quote, source: 'rules' });
+      // A number that cannot be a reading is never dropped, even beside good ones ("temperature 37 ... 102"):
+      // it stays in the value and asks for a check (H22).
+      const value = `${shown.join(', then ')} ${v.unit}${odd ? `; also heard ${odd.raw}? check` : ''}`;
+      out.set(`vital:${v.key}`, { id: `vital:${v.key}`, group: 'vital', key: v.key, label: v.label, value, present: true, nums: last.nums, readings: said, span: last.span, quote: last.quote, ...(odd ? { check: true } : {}), source: 'rules' });
     } else if (odd) {
       out.set(`vital:${v.key}`, { id: `vital:${v.key}`, group: 'vital', key: v.key, label: v.label, value: `${odd.raw}? check`, present: true, check: true, ...at(ctx, odd.s, odd.e), source: 'rules' });
     }
@@ -151,9 +154,11 @@ function vitals(ctx: Ctx, out: Map<string, Finding>) {
   // A bare "118 over 76" with no word before it is still a blood pressure.
   if (!out.has('vital:bp')) {
     const m = /\b(\d{2,3})\s*(?:\/|over)\s*(\d{2,3})\b/.exec(ctx.low);
-    if (m && VITALS[0].ok([Number(m[1]), Number(m[2])])) {
+    if (m) {
       const nums = [Number(m[1]), Number(m[2])];
-      out.set('vital:bp', { id: 'vital:bp', group: 'vital', key: 'bp', label: 'Blood pressure', value: `${nums[0]}/${nums[1]} mmHg`, present: true, nums, ...at(ctx, m.index, m.index + m[0].length), source: 'rules' });
+      if (VITALS[0].ok(nums)) out.set('vital:bp', { id: 'vital:bp', group: 'vital', key: 'bp', label: 'Blood pressure', value: `${nums[0]}/${nums[1]} mmHg`, present: true, nums, ...at(ctx, m.index, m.index + m[0].length), source: 'rules' });
+      // "20 over 300" is not a blood pressure, but it may be a misheard one: ask (H22).
+      else if (/\bover\b/.test(m[0])) out.set('vital:bp', { id: 'vital:bp', group: 'vital', key: 'bp', label: 'Blood pressure', value: `${nums[0]}/${nums[1]}? check`, present: true, check: true, ...at(ctx, m.index, m.index + m[0].length), source: 'rules' });
     }
   }
 }

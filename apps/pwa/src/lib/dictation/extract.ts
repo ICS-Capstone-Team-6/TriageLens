@@ -126,6 +126,12 @@ const VITALS: VitalRule[] = [
     ok: ([n]) => n >= 1 && n <= 40, show: ([n]) => `${n}` },
 ];
 
+/** False when typed or heard numbers cannot be a reading of this vital ("pulse 960"). */
+export function plausible(key: string, nums: number[]): boolean {
+  const v = VITALS.find((x) => x.key === key);
+  return !v || (nums.length > 0 && v.ok(nums));
+}
+
 function vitals(ctx: Ctx, out: Map<string, Finding>) {
   for (const v of VITALS) {
     const said: { nums: number[]; span: [number, number]; quote: string }[] = [];

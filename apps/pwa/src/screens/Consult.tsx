@@ -5,7 +5,7 @@
 // clinician can ask MedGemma for suggestions (ConsultAi.tsx).
 // Nothing here is stored: no audio ever, and the text lives in memory until Finish.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { extract, GROUPS, type Finding, type Group } from '../lib/dictation/extract';
+import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
 import { DICTATION_RULES, flagsFor, nextStep, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
 import type { ConsultDeps } from '../lib/dictation/consult';
@@ -74,7 +74,9 @@ function applyEdits(found: Finding[], edits: Record<string, string>, removed: Se
     const v = edits[f.id];
     if (v === undefined) return f;
     const nums = f.group === 'vital' ? (v.match(/\d+(?:\.\d+)?/g) ?? []).map(Number) : f.nums;
-    return { ...f, value: v, nums, readings: undefined, check: undefined, source: 'edited' as const };
+    // A typed value is range-checked like a heard one; an impossible number asks for a check (H22).
+    const odd = f.group === 'vital' && nums && nums.length > 0 && !plausible(f.key, nums);
+    return { ...f, value: v, nums: odd ? undefined : nums, readings: undefined, check: odd || undefined, source: 'edited' as const };
   });
 }
 

@@ -1,6 +1,6 @@
 // Offline next step (E8-11): red flags refer, the TB screen suggests a test, nothing reassures.
 import { describe, expect, it } from 'vitest';
-import { extract } from './extract';
+import { extract, plausible } from './extract';
 import { DICTATION_RULES, flagsFor, nextStep, parseDictationRules, usableRules } from './rules';
 import file from './rules.v0.json';
 
@@ -66,6 +66,12 @@ describe('safety of the rules (H22, H23)', () => {
   it('a reading that cannot be real still asks for a check beside a good one', () => {
     const f = flagsFor(extract('temperature 37, recheck temperature 102').findings, DICTATION_RULES);
     expect(f).toEqual([expect.objectContaining({ findingId: 'vital:temp', level: 'watch' })]);
+  });
+
+  it('a typed reading that cannot be real asks for a check', () => {
+    expect(plausible('pulse', [960])).toBe(false);
+    expect(plausible('pulse', [96])).toBe(true);
+    expect(plausible('spo2', [850])).toBe(false);
   });
 
   it('property: adding a later reading never lowers the step', () => {

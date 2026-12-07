@@ -1,9 +1,7 @@
-import '@fontsource/manrope/500.css';
-import '@fontsource/manrope/600.css';
 import { StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import './styles.css';
+import './ui/sky.css';
 
 const root = createRoot(document.getElementById('root')!);
 const render = (node: ReactNode) => root.render(<StrictMode>{node}</StrictMode>);
@@ -14,7 +12,7 @@ const params = new URLSearchParams(location.search);
 if (import.meta.env.DEV && params.has('preview')) {
   void import('./screens/Preview').then(({ Preview }) => render(<Preview name={params.get('preview') ?? ''} />));
 } else if (import.meta.env.DEV && params.has('demo')) {
-  void Promise.all([import('./demo/demo'), import('./demo/DemoBar')]).then(([d, { DemoBar }]) =>
+  void Promise.all([import('./demo/demo'), import('./demo/DemoBar'), import('./demo/referralDemo')]).then(([d, { DemoBar }, r]) =>
     render(
       <App
         demo={{
@@ -24,6 +22,11 @@ if (import.meta.env.DEV && params.has('preview')) {
           record: d.recordDemo,
           rows: d.demoRows,
           banner: <DemoBar />,
+          referral: r.demoReferral,
+          inbox: r.demoInbox,
+          cam: r.demoCam,
+          ambulance: r.demoAmbulance,
+          facility: r.demoFacility,
         }}
       />,
     ),

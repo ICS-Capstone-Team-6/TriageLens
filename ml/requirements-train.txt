@@ -5,13 +5,13 @@
 # scikit-learn and scipy: baseline ladder. matplotlib: learning curves. numpy, pandas, pillow: same pins as ml/requirements.txt.
 torch==2.14.0
 torchvision==0.29.2
-timm==1.0.11
+timm==1.0.31
 # timm uses Hugging Face Hub to download pretrained weights and safetensors to read them.
-huggingface_hub==2.6.0
+huggingface_hub==2.4.0
 safetensors==0.4.5
 scikit-learn==1.9.1
 scipy==1.17.1
-matplotlib==3.9.2
+matplotlib==3.11.2
 numpy==2.4.6
 pandas==2.3.3
 pillow==12.3.0

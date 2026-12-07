@@ -5,7 +5,7 @@
   "type": "module",
   "description": "TriageLens M2 slice: TB screening on a chest X-ray, model on the phone (ADR-19).",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=24"
   },
   "scripts": {
     "copy-ort": "node scripts/copy-ort.mjs",
@@ -21,14 +21,14 @@
   },
   "dependencies": {
     "@capacitor/android": "9.0.0",
-    "@capacitor/core": "8.6.2",
+    "@capacitor/core": "9.0.0",
     "@supabase/supabase-js": "2.119.2",
     "onnxruntime-web": "1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.6.2",
+    "@capacitor/cli": "9.0.0",
     "@types/node": "26.6.11",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

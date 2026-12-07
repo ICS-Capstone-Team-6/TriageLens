@@ -61,6 +61,28 @@ For the ADR-4 comparison, train two single-task models with `train.py`: TB on Sh
 and pneumonia on the RSNA prepared folder. Compare each task's validation AUROC with the
 multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse.
 
+### Status on 7 December 2026
+
+| Step | Result |
+| --- | --- |
+| RSNA v1 data | Built 4 Dec 2026, version hash `174fd584284d944e`; 20,070 train, 4,301 validation, 4,300 test |
+| Modal smoke (RSNA, 2 epochs) | Passed; run `/runs/smoke/efficientnet_lite0_seed1_20261206T155547Z` |
+| Pneumonia single-task baseline, seed 1 | Validation AUROC **0.8804** [0.8690, 0.8916], best epoch 9 of 17, run `/runs/rsna/efficientnet_lite0_seed1_20261206T185916Z` |
+| Frozen TB baseline, Shenzhen v2 validation | 0.922 (sd 0.005) over three seeds, 94 images |
+
+ADR-4 targets for multi-task seed 1: TB at least 0.902 and pneumonia at least 0.8604. The TB
+validation set has only 94 images, so its 95% interval is about plus or minus 0.05. Report the
+interval and treat a small TB difference as inconclusive. The pneumonia comparison has 4,301
+images and is much tighter.
+
+External pneumonia validation is not available for this freeze. VinDr-CXR and BRAX both need
+PhysioNet credentialing, CITI training and a data use agreement, and neither was requested in
+time. Record external pneumonia as a gap in the model card; do not claim it.
+
+`train.py` emits a harmless `lr_scheduler.step()` warning at the start of full fine-tuning: the
+first call is detected before any optimizer step, so the first schedule value is skipped. Record
+it in the model card. Do not change the recipe during the freeze.
+
 ## What each run records
 
 Every run folder in the `triagelens-runs` volume holds `config.json` (recipe, seed, code commit, dataset version hash, preprocessing version), `history.csv`, `metrics.json`, `curves.png`, `val_predictions.csv` and `best.pt` (Team Rules 7). Download them with `modal volume get --force triagelens-runs /bakeoff ml/runs/` (`--force` because the folder exists after the first download). The test split is never read here. It is used once per frozen candidate (Team Rules 7).

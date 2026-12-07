@@ -11,7 +11,7 @@ Dataset version hash: `0445b087fed038c4`. Log this hash with every training run 
 | --- | --- |
 | Name | NLM Shenzhen Hospital CXR Set (China Set) |
 | Provider | US National Library of Medicine with Shenzhen No.3 People's Hospital, China |
-| Where from | [NLM public file index](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/index.html), downloaded 17 Oct 2026 |
+| Where from | [NLM public file index](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/index.html), downloaded 17 Oct 2026; re-downloaded 7 Dec 2026 and checked against the committed manifest |
 | Images | 662 PNG, about 3K by 3K, Philips digital X-ray, out-patient clinics |
 | Labels | In the file name: 0 = normal, 1 = abnormal lung. A text reading per image gives sex, age and finding. |
 | Ethics | De-identified by the provider. "The dataset use and public release were exempted from IRB review (No. 5357) by the NIH Office of Human Research Projections Programs" (ReadMe). |
@@ -19,6 +19,42 @@ Dataset version hash: `0445b087fed038c4`. Log this hash with every training run 
 | What we commit | File names, patient numbers (the provider's image sequence numbers, not personal identifiers), labels, splits, image sizes and SHA-256 and dHash fingerprints. No images, readings, ages or sexes. A fingerprint cannot be turned back into the image. The team agreed this is within the terms (21 Oct 2026, PR #78 review). |
 | Personal data | Sex and age per image. No names or IDs. Kept only in git-ignored `ml/data/`. Never redistributed (ML-DATA-07). |
 | Role (TRD Appendix A) | Train and validate for TB. The 15% split named `test` in the manifest is a **second held-out validation set**, not an internal test set (decision 21 Oct 2026, PR #78 review). It stays locked like a test set: no training, tuning or threshold setting on it. The name `test` is kept in the files because renaming it would change the dataset version hash. |
+
+## Local copy and rebuild
+
+The images and readings are not committed (Team Rules 6 and 8). The expected layout under
+git-ignored `ml/data/raw/shenzhen/` is:
+
+```
+CXR_png/           662 CHNCXR PNGs
+ClinicalReadings/  662 CHNCXR text files
+```
+
+The official archive is `ChinaSet_AllFiles.zip`, 3,770,205,534 bytes, from
+[Open-i](https://openi.nlm.nih.gov/imgs/collections/ChinaSet_AllFiles.zip). The NLM index page
+is a directory listing, not a zip. Re-downloaded 7 Dec 2026 and checked against the committed
+manifest: `CHNCXR_0001_0.png` has SHA-256 `e464a828425fe77ecebfcae955db4f9b9f1cf608a3fcb69a30e33a99eabd9459`
+and `CHNCXR_0002_0.png` has `961172cfd3c727cf06f208edca3b42000afde99fd870bbfdd9cecd543229a566`,
+both matching `manifest.csv`. A `Thumbs.db` inside `CXR_png/` is not part of the set and is
+ignored.
+
+On the current machine `ml/data/raw/shenzhen` is a directory junction to the extracted China
+set, so the documented path resolves without copying 3.6 GB. Recreate it elsewhere with:
+
+```powershell
+New-Item -ItemType Junction -Path ml\data\raw\shenzhen -Target "<extracted ChinaSet_AllFiles>"
+```
+
+Build the 320 px arrays used by training:
+
+```sh
+python3 ml/train/prepare_data.py --raw ml/data/raw/shenzhen \
+    --manifest ml/manifests/shenzhen_v2/manifest.csv --out ml/data/processed/shenzhen_v2_cxr-pre-2
+```
+
+`prepare_data.py` verifies every image's SHA-256 against the manifest and stops on the first
+mismatch, so it also proves the download is the right copy. Expected result: 618 images
+prepared, 431 train, 94 validation, 93 held-out.
 
 ## Version 2 contents
 

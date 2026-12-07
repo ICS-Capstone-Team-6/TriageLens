@@ -2,7 +2,7 @@
 
 Story `E1-01`. Owner: Micheal. Support: Chelsea (data facts), Kweku (ethics and agreements). Requirement: ML-DATA-01, NFR-PRIV. Sources: TRD Appendix A, TRD 9.2.
 
-**Status: skeleton.** Two rows (Shenzhen and RSNA Pneumonia Detection) have been checked against a source. Every "To verify" cell is a gap, not a claim. Do not use this register to justify using a dataset until its row is filled in.
+**Status: skeleton.** Three rows (Shenzhen, RSNA Pneumonia Detection and VinDr-CXR) have been checked against a source. Every "To verify" cell is a gap, not a claim. Do not use this register to justify using a dataset until its row is filled in.
 
 ## What this register is for
 
@@ -32,11 +32,11 @@ TRD Appendix A points at this file: "Check each dataset's current licence and ac
 | Dataset | Type | Licence or terms | Access status | Allowed use | Handling notes | Checked (who, date) | Source |
 |--------------------------------|------------------------|------------------|---------------|-----------------|----------------|-------------------|--------|
 | TBX11K | Chest X-ray | To verify | Unknown | Train, validate, internal test (TB) | Check overlap with Shenzhen and Montgomery by hash and metadata (TRD Appendix A). | Not checked | To add |
-| Shenzhen Hospital CXR Set | Chest X-ray | Do not share outside the research group. Report errors to NLM. Cite Jaeger et al. 2014 and Candemir et al. 2014. De-identified by the provider; NIH IRB exemption No. 5357. | Public. Downloaded 17 Oct 2026. | Train, validate (TB) | The text reading gives sex and age per image. Keep the images in git-ignored `ml/data/`. Data card v1 also assigns an internal test split; TRD Appendix A does not. Confirm which is right. | Chelsea, 17 Oct 2026 (data card v1) | [NLM file index](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/index.html) |
+| Shenzhen Hospital CXR Set | Chest X-ray | Do not share outside the research group. Report errors to NLM. Cite Jaeger et al. 2014 and Candemir et al. 2014. De-identified by the provider; NIH IRB exemption No. 5357. | Public. Downloaded 17 Oct 2026; re-downloaded 7 Dec 2026 and checked against the committed manifest hashes. | Train, validate (TB) | The text reading gives sex and age per image. Keep the images in git-ignored `ml/data/`. Data card v1 also assigns an internal test split; TRD Appendix A does not. Confirm which is right. | Chelsea, 17 Oct 2026 (data card v1); Micheal, 7 Dec 2026 (re-download check) | [NLM file index](https://data.lhncbc.nlm.nih.gov/public/Tuberculosis-Chest-X-ray-Datasets/Shenzhen-Hospital-CXR-Set/index.html) |
 | Montgomery County set | Chest X-ray | To verify | Unknown | Locked external test (TB) | US source. Lung masks available. | Not checked | To add |
 | India TB sets (DA, DB) | Chest X-ray | To verify | Unknown | Locked external test (TB) | India source. Small. | Not checked | To add |
 | RSNA Pneumonia Detection | Chest X-ray | RSNA Terms of Use and Attribution: academic research and education, and other commercial or non-commercial use, if the user does not try to identify or contact subjects and meets the attribution requirements when sharing. The project will not redistribute the data (ML-DATA-07). | MD.ai project export of the RSNA adjudicated set, received 2 Dec 2026. The RSNA S3 route was not used. Images `pneumonia-challenge-dataset-adjudicated-kaggle_2018.zip`, SHA-256 `96b97d81eb042c6513196e01079a060a980d5e62502c3266527dd9c0b2a63b50`. Labels `pneumonia-challenge-annotations-adjudicated-kaggle_2018.json`, SHA-256 `f8f5c54bae158fc0e2f019af979471803151a5922463ff3a378d7734e01b18fb`. | Train, validate, internal test (pneumonia) | Derived from the NIH Chest X-ray dataset. Cite Wang et al., CVPR 2017, and acknowledge the NIH Clinical Center. Cite Shih et al., Radiology: AI 2019, https://doi.org/10.1148/ryai.2019180041. Adults only. Keep in git-ignored `ml/data/`. Check overlap with the TB sets by hash. | Micheal, 28 Nov 2026 (terms); Micheal, 2 Dec 2026 (access and hashes) | [RSNA challenge page](https://www.rsna.org/artificial-intelligence/ai-image-challenge/rsna-pneumonia-detection-challenge-2018) |
-| VinDr-CXR | Chest X-ray | To verify | Unknown | Locked external test (pneumonia) | Vietnam source. About 18,000 images. | Not checked | To add |
+| VinDr-CXR | Chest X-ray | PhysioNet Credentialed Health Data License 1.5.0 and Data Use Agreement 1.5.0. Research use only; no redistribution; do not try to identify subjects. | Credentialed access only: PhysioNet account, CITI "Data or Specimens Only Research" certificate, signed data use agreement. Not requested. | Locked external test (pneumonia) | Vietnam source, adults, 18,000 images (15,000 train, 3,000 test). Pneumonia is one of the six global diagnosis labels, not one of the 22 local findings. Training labels: three radiologist rows per image, collapse by majority vote. Test labels: one consensus row per image. Keep in git-ignored storage; never redistribute. | Micheal, 6 Dec 2026 (terms); access not requested | [PhysioNet](https://physionet.org/content/vindr-cxr/1.0.0/) |
 | CheXphoto | Phone photos of chest X-rays | To verify. TRD Appendix A notes research terms apply. | Unknown | Robustness test | Stanford. Photos and transformations of CheXpert images. | Not checked | To add |
 | CheXpert | Chest X-ray | To verify | Registration required (TRD Appendix A). Not requested. | Optional teacher pretraining | Optional. Not on the critical path. | Not checked | To add |
 | JSRT with masks, Montgomery masks | Chest X-ray | To verify | Unknown | Optional lung segmentation (icebox E15-03) | Only if the icebox story is picked up. | Not checked | To add |
@@ -60,7 +60,7 @@ TRD Appendix A already says which datasets are not a plain download. Start with 
 | Messidor-2 | Access request | To add | | | Needed for the DR external test. |
 | EyePACS | Check and accept the competition terms | Kaggle | | | Needed before DR training (E3-01, Sprint 1). |
 | IDRiD | Confirm the access route | To add | | | Needed for the DR external test. |
-| VinDr-CXR | Confirm the terms | To add | | | Needed for the pneumonia external test. |
+| VinDr-CXR | PhysioNet credentialing, CITI training, signed data use agreement | [PhysioNet](https://physionet.org/content/vindr-cxr/1.0.0/) | | | Not requested. Deferred: external pneumonia validation is a recorded gap for the sprint 4 freeze. |
 | CheXpert | Registration | To add | | | Lowest priority. Optional pretraining only. |
 
 ## 3. Open questions
@@ -75,3 +75,5 @@ TRD Appendix A already says which datasets are not a plain download. Start with 
 | 21 Oct 2026 | Michael Sylvester | Skeleton. All 18 datasets from TRD Appendix A listed. Shenzhen row filled from data card v1. Everything else marked "To verify". |
 | 28 Nov 2026 | Michael Sylvester | Filled the RSNA Pneumonia Detection row from the RSNA Terms of Use and Attribution and Acknowledgements PDFs. |
 | 4 Dec 2026 | Michael Sylvester | Corrected the RSNA access status to the MD.ai adjudicated export and recorded the image and label SHA-256 values (E2-03). |
+| 6 Dec 2026 | Michael Sylvester | Filled the VinDr-CXR row from the PhysioNet page and the VinDr-CXR paper. Recorded the credentialing route, the data use agreement and the pneumonia label definition. Access not requested; external pneumonia validation is deferred. |
+| 7 Dec 2026 | Michael Sylvester | Shenzhen re-downloaded and checked against the committed manifest (E2-03). |

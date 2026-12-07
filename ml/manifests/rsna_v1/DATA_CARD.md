@@ -125,6 +125,10 @@ and every split is non-empty.
 - **Hash-based overlap check.** It finds copies and resized copies, not crops or re-processed
   versions of the same film.
 - **The 316 unlabelled DICOMs are unused.** They are quarantined and never staged.
+- **External pneumonia validation is not available for this freeze.** VinDr-CXR and BRAX both
+  need PhysioNet credentialing, CITI training and a data use agreement, and neither was
+  requested in time. Record external pneumonia as a gap in the model card. The internal test
+  split in this set is not external validation.
 
 ## Revision history
 
@@ -132,3 +136,4 @@ and every split is non-empty.
 | --- | --- | --- |
 | 2 Dec 2026 | Micheal | Source facts, licence and policy recorded; split counts pending the first complete pipeline run. |
 | 4 Dec 2026 | Micheal | First complete run. 28,671 kept, version hash `174fd584284d944e`; split counts filled from `run_report.json`. |
+| 7 Dec 2026 | Micheal | Recorded that external pneumonia validation (VinDr-CXR or BRAX) is deferred, and that the internal test split is not external validation. |

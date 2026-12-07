@@ -7,7 +7,16 @@ Rules: TRD 9.2 (ML-DATA-01 to 07), Team Rules 7 and 8.
 
 ## Run
 
-From the repo root, with the raw data in `ml/data/raw/shenzhen/` (git-ignored):
+Get the raw set first. The official archive is `ChinaSet_AllFiles.zip` (3,770,205,534 bytes)
+from [Open-i](https://openi.nlm.nih.gov/imgs/collections/ChinaSet_AllFiles.zip). The NLM index
+page is a directory listing, not a zip. Extract it so the raw folder contains `CXR_png/` and
+`ClinicalReadings/`, then place it at `ml/data/raw/shenzhen/` or link it there:
+
+```powershell
+New-Item -ItemType Junction -Path ml\data\raw\shenzhen -Target "<extracted ChinaSet_AllFiles>"
+```
+
+Then, from the repo root:
 
 ```bash
 pip install -r ml/requirements.txt

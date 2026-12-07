@@ -200,6 +200,15 @@ class PhotoSimMix(unittest.TestCase):
         with self.assertRaises(ValueError):
             PhotoSim(max_strength=2.0)
 
+    def test_probabilities_outside_0_to_1_refused(self):
+        # PR #141 review: NaN or a negative value silently disabled an effect; above 1 forced it on
+        for bad in (-0.1, 1.1, float("nan"), float("inf"), float("-inf"), "high", None):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                PhotoSim(p={"glare": bad})
+        for ok in (0, 0.0, 0.5, 1, 1.0):
+            with self.subTest(ok=ok):
+                self.assertEqual(PhotoSim(p={"glare": ok}).p["glare"], float(ok))
+
     def test_no_horizontal_flip_effect(self):
         self.assertFalse(any("flip" in name for name in EFFECTS))
 

@@ -218,7 +218,15 @@ class PhotoSim:
             unknown = set(p) - set(EFFECTS)
             if unknown:
                 raise ValueError(f"unknown effects: {sorted(unknown)}")
-            self.p.update(p)
+            for name, prob in p.items():
+                # NaN or a value below 0 would silently turn the effect off; above 1, always on
+                try:
+                    prob = float(prob)
+                except (TypeError, ValueError):
+                    raise ValueError(f"probability for {name!r} must be a number from 0 to 1") from None
+                if not (np.isfinite(prob) and 0.0 <= prob <= 1.0):
+                    raise ValueError(f"probability for {name!r} must be from 0 to 1, got {prob}")
+                self.p[name] = prob
         if not 0.0 <= max_strength <= 1.0:
             raise ValueError("max_strength must be between 0 and 1")
         self.max_strength = max_strength

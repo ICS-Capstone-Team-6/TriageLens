@@ -75,7 +75,9 @@ How AUPRC was computed (27 Nov 2026): average precision, from the fp32 scores sa
 | Metric | Target | Floor | Result |
 |--------|--------|-------|--------|
 | External AUROC | 0.90 | 0.80 | Montgomery 0.887, India DA 0.846, India DB 0.908. All above the floor; only DB meets the target |
-| External sensitivity (specificity at least 70%) | 90% | 85% | Montgomery 70.2% at `v0`: below the floor. India 100% of TB films kept out of Low risk at `v1` |
+| External sensitivity (specificity at least 70%) | 90% | 85% | Below the floor on every external set. Montgomery 70.2% at `v0` (specificity 90.0%). At the `v1` refer cut: India DA sensitivity 55/78 = 70.5% (95% CI 59.6 to 79.5) with specificity 69/78 = 88.5%; India DB 35/45 = 77.8% (95% CI 63.7 to 87.5) with specificity 60/69 = 87.0% |
+
+A separate result, not the TRD 3.4 metric: at the `v1` screen-out cut, no TB film reached Low risk in the two India samples (DA 0 of 78, DB 0 of 45). Their TB films below the refer cut landed in Unsure.
 | int8 AUROC drop | 0.015 | 0.03 | Fails on India (0.040, 0.052). See Robustness |
 | ECE after calibration | 0.05 | 0.10 | 0.099 (95% CI 0.075 to 0.181): misses the target. See Calibration |
 
@@ -104,7 +106,7 @@ These are worked out with Bayes' rule from the sensitivity and specificity count
 | | 5% | 1.000 [0.924 to 1.000] | 0 [0 to 76] |
 | | 10% | 1.000 [0.851 to 1.000] | 0 [0 to 149] |
 
-On India, the point estimate of 1.000 only means no TB film reached Low risk. So few films reached Low risk (3 and 7) that the range is very wide. **Do not read it as evidence that Low risk is safe on new sites.**
+On India, the point estimate of 1.000 only means no TB film reached Low risk. So few films reached Low risk (3 and 7) that the range is very wide. **It does not show that Low risk will keep TB films out at other sites.**
 
 **Refer now (`v1` refer cut)**
 
@@ -180,7 +182,7 @@ Missing groups:
 ## Limits and known failure modes
 
 - **The threshold does not transfer between sites.** At the Shenzhen-set threshold the model caught 70% of Montgomery TB against a 90% target (hazards H1, H4).
-- **The `v1` cuts are safe but cautious on new sites.** On India, no TB film reached Low risk, but more than half of all films were Unsure. Only 4% (DA) and 10% (DB) of normal films reached Low risk, so the model saves the clinic little work there. The open fix is per-site calibration (H4).
+- **The `v1` cuts are cautious on new sites.** In the two India samples, no TB film reached Low risk. The samples are small (78 and 45 TB films), so this does not show the same will hold at other sites. More than half of all films were Unsure. Only 4% (DA) and 10% (DB) of normal films reached Low risk, so the model saves the clinic little work there. The open fix is per-site calibration (H4).
 - **Landscape films score worse** (Montgomery AUROC 0.80 against 0.92 for portrait).
 - **Shortcut checks:**
   - Aspect-ratio (shape) shortcut: found and removed by stretching instead of padding ([ADR-16](../adr/0016-stretch-not-pad-preprocessing.md)). Film shape alone gives AUROC 0.51 and 0.50 on India.

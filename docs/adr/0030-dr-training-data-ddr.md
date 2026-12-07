@@ -1,4 +1,4 @@
-# ADR-29. DR training data: DDR in place of APTOS and EyePACS until their terms are checked
+# ADR-30. DR training data: DDR in place of APTOS and EyePACS until their terms are checked
 
 - **Status:** Proposed
 - **Date:** 7 Dec 2026
@@ -29,7 +29,7 @@ Option 2.
 - DDR becomes the DR training and validation source. APTOS and EyePACS are paused, not dropped: either can rejoin once its register row allows use, through a new ADR.
 - IDRiD stays a locked external test (ML-DATA-04). All 516 graded images are used only for evaluation, including the 413 the release labels "train".
 - Everything else in ADR-26 stays: split 70/15/15 by group, stratified by worst grade, seed 591; near-duplicate grouping with dHash; preprocessing `dr-pre-1` (crop the black border, pad to a square, resize); thresholds and calibration from the validation split only.
-- **Patient IDs:** check on download. If DDR has them, split by patient. If not, use the ADR-26 APTOS rule (each image is its own group, near-identical images grouped), and record the ML-DATA-02 exception in the change log.
+- **Patient IDs:** check on download. If DDR has them, split by patient. If it does not, **no training starts until the team approves an ML-DATA-02 exception** and records it in the change log. That exception would use the ADR-26 APTOS rule: each image is its own group, and near-identical images are grouped. Grouping only catches copies of the same image. Different photos of the same patient or eye can still land in different splits, so validation results would likely be optimistic. The approval must state this limit, and the report must repeat it.
 - **Ungradable images:** if DDR has an ungradable class, those images are not used for grade training. They go to quarantine with their reason.
 
 ## Consequences
@@ -41,7 +41,8 @@ Option 2.
 - **Licence question for Kweku:** CC BY-NC-SA says shared adaptations must use the same licence. It is not settled whether model weights trained on DDR count as an adaptation. The app serves the model to phones, so answer this before any public release. Datasets are never redistributed in any case (ML-DATA-07).
 - Age and sex are probably missing, as in ADR-26. Report them as a missing subgroup (E6-03).
 - Change-log entry in `docs/planning/04_Team_Rules_and_Requirements.md`: TRD Appendix A roles for DDR change.
+- The licence rows for DDR and IDRiD are confirmed in a separate PR by the E1-01 owner (#156). This ADR does not edit the register.
 
 ## Revisit trigger
 
-Any one of: the APTOS or EyePACS register row is filled and allows use; the DDR licence check (or the model-weights question) rules DDR out; DDR has neither patient IDs nor a usable image-level grouping; or the IDRiD referable AUROC falls below the floor (0.85).
+Any one of: the APTOS or EyePACS register row is filled and allows use; the DDR licence check (or the model-weights question) rules DDR out; DDR has no patient IDs and the team does not approve the ML-DATA-02 exception; or the IDRiD referable AUROC falls below the floor (0.85).

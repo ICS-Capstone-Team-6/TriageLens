@@ -44,9 +44,9 @@ TRD Appendix A points at this file: "Check each dataset's current licence and ac
 | APTOS 2019 | Retinal | To verify | Unknown | Train, validate (DR) | India source. About 3,700 images. | Not checked | To add |
 | EyePACS (Kaggle DR 2015) | Retinal | To verify. Check the competition terms (TRD Appendix A). | Unknown | Train, validate (DR) | Use about 20,000 of 88,000 images. | Not checked | To add |
 | Messidor-2 | Retinal | To verify | Access on request (TRD Appendix A). Not requested. | Locked external test (DR) | France source. 1,748 images. | Not checked | To add |
-| IDRiD | Retinal | Draft, to confirm: IEEE DataPort lists "Creative Commons Attribution", linking to CC BY 4.0. Cite Porwal et al., IEEE DataPort 2018, doi:10.21227/H25W98. The data paper (MDPI Data 3(3):25) was not read. | Open access with a free IEEE account, but the same page also says a DataPort subscription is needed. Confirm by signing in. Not downloaded. | Locked external test (DR) (ADR-29) | India source. Grading subset 516 images (413 train, 103 test as shipped); all 516 are used only as an external test. DR and macular edema grades in CSV. Grading scale and patient IDs not stated on the page. | Not checked. Draft from the source page read on 7 Dec 2026 (Claude, for Chelsea). A person must confirm. | [IEEE DataPort](https://ieee-dataport.org/open-access/indian-diabetic-retinopathy-image-dataset-idrid) |
+| IDRiD | Retinal | To verify | Unknown | Locked external test (DR) | India source. Lesion and grade labels. | Not checked | To add |
 | mBRSET | Retinal, handheld device | To verify | Credentialed access (TRD Appendix A). Not requested. | Locked external test (DR) | Brazil source. About 5,000 images. Allow weeks for approval. | Not checked | To add |
-| DDR (OIA-DDR) | Retinal | Draft, to confirm: CC BY-NC-SA 4.0 for the dataset (README). No commercial use without written permission; shared adaptations use the same licence. Repository code is MIT. Cite Li et al., Information Sciences 501 (2019), 511-522. | Public. Google Drive or Baidu Drive, no registration stated. Not downloaded. | Train, validate (DR) (ADR-29, proposed). Was: optional extra external test. | China source. About 13,700 images (TRD Appendix A); the README does not state the count, grading scale, an ungradable class or patient IDs. Check these on download. Open question: does a model trained on DDR count as shared adapted material? Ask Kweku before any public model release. | Not checked. Draft from the source page read on 7 Dec 2026 (Claude, for Chelsea). A person must confirm. | [GitHub README](https://github.com/nkicsl/DDR-dataset) |
+| DDR | Retinal | To verify | Unknown | Optional extra external test (DR) | China source. Only if time allows. | Not checked | To add |
 | Team phone-photo set | Phone photos of displayed or printed X-rays | Built by the team, so no third-party licence. Consent and privacy rules still apply. | Not built yet (story E1-05) | Robustness test | 300 or more photos of distinct X-rays. No personal data in the images. Team storage only. | Not applicable | Product backlog E1-05 |
 | Gate negatives | Mixed | To verify per source. Must have clear licences (TRD Appendix A). | Not selected | Gate training | Non-medical and other medical images. | Not checked | To add |
 
@@ -59,8 +59,7 @@ TRD Appendix A already says which datasets are not a plain download. Start with 
 | mBRSET | Credentialed access | To add | | | Longest lead time. Needed for the DR external test. Start first. |
 | Messidor-2 | Access request | To add | | | Needed for the DR external test. |
 | EyePACS | Check and accept the competition terms | Kaggle | | | Needed before DR training (E3-01, Sprint 1). |
-| IDRiD | Free IEEE account; confirm whether a subscription is needed | [IEEE DataPort](https://ieee-dataport.org/open-access/indian-diabetic-retinopathy-image-dataset-idrid) | | | Sign in and check the download button. Needed for the DR external test. |
-| DDR | None stated (public download) | [GitHub README](https://github.com/nkicsl/DDR-dataset) | Not needed | Not needed | Confirm the licence, then download for DR training (ADR-29). |
+| IDRiD | Confirm the access route | To add | | | Needed for the DR external test. |
 | VinDr-CXR | Confirm the terms | To add | | | Needed for the pneumonia external test. |
 | CheXpert | Registration | To add | | | Lowest priority. Optional pretraining only. |
 
@@ -74,4 +73,3 @@ TRD Appendix A already says which datasets are not a plain download. Start with 
 | Date | By | Change |
 |------------|--------------------|--------|
 | 21 Oct 2026 | Michael Sylvester | Skeleton. All 18 datasets from TRD Appendix A listed. Shenzhen row filled from data card v1. Everything else marked "To verify". |
-| 7 Dec 2026 | Chelsea (drafted with Claude) | DDR and IDRiD rows drafted from their source pages, still marked "Not checked" until a person confirms them. DDR moved to train and validate (ADR-29, proposed). Access log rows for IDRiD and DDR. |

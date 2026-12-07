@@ -20,7 +20,7 @@
     "android:apk": "npm run android:sync && cd android && bash gradlew assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "9.0.0",
     "@capacitor/core": "8.6.2",
     "@supabase/supabase-js": "2.119.2",
     "onnxruntime-web": "1.31.1",

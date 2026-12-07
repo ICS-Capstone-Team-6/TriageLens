@@ -179,6 +179,43 @@ class TestCoralLoss(unittest.TestCase):
         with self.assertRaises(ValueError):
             coral_loss(torch.zeros(2, 4), torch.tensor([0, 5]))
 
+    def test_grades_must_be_one_integer_per_row(self):
+        # PR #155 review: fractional grades and NaN used to become 0/1 targets silently
+        import torch
+
+        from dr_model import coral_loss
+
+        z = torch.zeros(2, 4)
+        bad = {
+            "fractional": torch.tensor([1.5, 2.0]),
+            "nan": torch.tensor([float("nan"), 1.0]),
+            "whole floats": torch.tensor([1.0, 2.0]),
+            "boolean": torch.tensor([True, False]),
+            "too few": torch.tensor([1]),
+            "too many": torch.tensor([1, 2, 3]),
+            "2-D": torch.tensor([[1], [2]]),
+            "negative": torch.tensor([-1, 2]),
+        }
+        for name, g in bad.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                coral_loss(z, g)
+        for dtype in (torch.int64, torch.int32, torch.uint8):
+            with self.subTest(dtype=dtype):
+                self.assertTrue(torch.isfinite(coral_loss(z, torch.tensor([0, 4], dtype=dtype))))
+
+    def test_step_weights_must_be_four_finite_non_negative_with_positive_sum(self):
+        # PR #155 review: all-zero weights used to give a NaN loss
+        import torch
+
+        from dr_model import coral_loss
+
+        z, g = torch.zeros(1, 4), torch.tensor([2])
+        for bad in ([0, 0, 0, 0], [1, -1, 1, 1], [1, float("nan"), 1, 1], [1, float("inf"), 1, 1], [1, 1, 1], [[1, 1, 1, 1]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                coral_loss(z, g, step_weights=bad)
+        # a zero on some steps is fine while the sum stays positive
+        self.assertTrue(torch.isfinite(coral_loss(z, g, step_weights=[0, 1, 0, 0])))
+
 
 if __name__ == "__main__":
     unittest.main()

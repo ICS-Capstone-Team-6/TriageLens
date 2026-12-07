@@ -100,7 +100,11 @@ def coral_loss(logits, grades, smoothing=0.0, step_weights=None):
     """
     if logits.ndim != 2 or logits.shape[1] != N_STEPS:
         raise ValueError(f"logits must have shape (B, {N_STEPS})")
-    if grades.min() < 0 or grades.max() > N_STEPS:
+    # integer dtype rules out fractional grades and NaN, which the comparison below would
+    # otherwise turn into 0/1 targets without complaint
+    if grades.ndim != 1 or len(grades) != len(logits) or grades.dtype.is_floating_point or grades.dtype == torch.bool:
+        raise ValueError("grades must be a 1-D integer tensor with one grade per logit row")
+    if len(grades) and (grades.min() < 0 or grades.max() > N_STEPS):
         raise ValueError(f"grades must be 0 to {N_STEPS}")
     steps = torch.arange(N_STEPS, device=logits.device)
     target = (grades[:, None] > steps[None, :]).to(logits.dtype)
@@ -109,4 +113,6 @@ def coral_loss(logits, grades, smoothing=0.0, step_weights=None):
     if step_weights is None:
         return per_step.mean()
     w = torch.as_tensor(step_weights, dtype=logits.dtype, device=logits.device)
+    if w.shape != (N_STEPS,) or not torch.all(torch.isfinite(w)) or torch.any(w < 0) or w.sum() <= 0:
+        raise ValueError(f"step_weights must be {N_STEPS} finite, non-negative values with a positive sum")
     return (per_step * w).sum() / w.sum()

@@ -20,26 +20,49 @@ const STOPS: { id: AgeChoice; label: () => string }[] = [
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function AgeDial({ value, onChange }: { value: AgeChoice; onChange: (a: AgeChoice) => void }) {
+export function AgeDial({ value, onChange, onSettlingChange }: {
+  value: AgeChoice;
+  onChange: (age: AgeChoice) => void;
+  onSettlingChange?: (settling: boolean) => void;
+}) {
   const strip = useRef<HTMLDivElement>(null);
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const settle = useRef<number | undefined>(undefined);
-  const steering = useRef(false); // true while the code itself moves the strip
+  const settling = useRef(false);
+  const touching = useRef(false);
+  const steering = useRef<number | undefined>(undefined); // timer while the code moves the strip
   const index = Math.max(0, STOPS.findIndex((s) => s.id === value));
   const [near, setNear] = useState(index); // the stop under the centre mark while sliding
 
   const centreOn = useCallback((i: number, smooth: boolean) => {
     const el = strip.current, it = items.current[i];
     if (!el || !it) return;
-    steering.current = true;
+    window.clearTimeout(steering.current);
     const left = it.offsetLeft + it.offsetWidth / 2 - el.clientWidth / 2;
     if (typeof el.scrollTo === 'function') el.scrollTo({ left, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
     else el.scrollLeft = left;
-    window.setTimeout(() => { steering.current = false; }, smooth ? 400 : 50);
+    steering.current = window.setTimeout(() => { steering.current = undefined; }, smooth ? 400 : 50);
   }, []);
 
+  const cancelSettle = useCallback(() => {
+    window.clearTimeout(settle.current);
+    settle.current = undefined;
+    if (!settling.current) return;
+    settling.current = false;
+    onSettlingChange?.(false);
+  }, [onSettlingChange]);
+
   // Follow the value from outside, e.g. the reset to the blank stop after each screening.
-  useLayoutEffect(() => { setNear(index); centreOn(index, false); }, [index, centreOn]);
+  useLayoutEffect(() => {
+    cancelSettle();
+    setNear(index);
+    centreOn(index, false);
+  }, [index, centreOn, cancelSettle]);
+
+  useEffect(() => () => {
+    window.clearTimeout(settle.current);
+    window.clearTimeout(steering.current);
+  }, []);
 
   const nearest = () => {
     const el = strip.current;
@@ -62,16 +85,45 @@ export function AgeDial({ value, onChange }: { value: AgeChoice; onChange: (a: A
     }
   };
 
-  const onScroll = () => {
-    if (steering.current) return;
-    setNear(nearest());
+  const scheduleSettle = () => {
     window.clearTimeout(settle.current);
-    settle.current = window.setTimeout(() => commit(nearest()), 140); // at rest: then it counts
+    if (touching.current) return;
+    settle.current = window.setTimeout(() => {
+      commit(nearest());
+      cancelSettle();
+    }, 140);
   };
-  useEffect(() => () => window.clearTimeout(settle.current), []);
+
+  const onScroll = () => {
+    if (steering.current !== undefined) return;
+    setNear(nearest());
+    if (!settling.current) {
+      settling.current = true;
+      onSettlingChange?.(true);
+    }
+    scheduleSettle();
+  };
+
+  const takeControl = () => {
+    window.clearTimeout(steering.current);
+    steering.current = undefined;
+  };
+
+  const startTouch = () => {
+    takeControl();
+    touching.current = true;
+    window.clearTimeout(settle.current);
+  };
+
+  const endTouch = (e: React.TouchEvent) => {
+    if (e.touches.length > 0) return;
+    touching.current = false;
+    if (settling.current) scheduleSettle();
+  };
 
   const choose = (i: number) => {
     const j = Math.min(STOPS.length - 1, Math.max(0, i));
+    cancelSettle();
     commit(j);
     centreOn(j, true);
     items.current[j]?.focus({ preventScroll: true });
@@ -88,7 +140,9 @@ export function AgeDial({ value, onChange }: { value: AgeChoice; onChange: (a: A
 
   return (
     <div className="dial">
-      <div ref={strip} className="dial-strip" role="radiogroup" aria-label={t('age_question')} onScroll={onScroll} onKeyDown={onKey}>
+      <div ref={strip} className="dial-strip" role="radiogroup" aria-label={t('age_question')}
+        onScroll={onScroll} onKeyDown={onKey} onPointerDown={takeControl} onWheel={takeControl}
+        onTouchStart={startTouch} onTouchEnd={endTouch} onTouchCancel={endTouch}>
         {STOPS.map((s, i) => (
           <button className={`dial-stop${i === near ? ' near' : ''}${s.id === null ? ' blank' : ''}`}
             key={s.id ?? 'blank'}

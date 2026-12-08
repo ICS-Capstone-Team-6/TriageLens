@@ -25,7 +25,7 @@ Dataset version hash: `0445b087fed038c4`. Log this hash with every training run 
 The images and readings are not committed (Team Rules 6 and 8). The expected layout under
 git-ignored `ml/data/raw/shenzhen/` is:
 
-```
+```text
 CXR_png/           662 CHNCXR PNGs
 ClinicalReadings/  662 CHNCXR text files
 ```

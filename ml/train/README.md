@@ -61,7 +61,7 @@ For the ADR-4 comparison, train two single-task models with `train.py`: TB on Sh
 and pneumonia on the RSNA prepared folder. Compare each task's validation AUROC with the
 multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse.
 
-### Status on 7 December 2026
+### Status on 8 December 2026
 
 | Step | Result |
 | --- | --- |
@@ -69,11 +69,21 @@ multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse
 | Modal smoke (RSNA, 2 epochs) | Passed; run `/runs/smoke/efficientnet_lite0_seed1_20261206T155547Z` |
 | Pneumonia single-task baseline, seed 1 | Validation AUROC **0.8804** [0.8690, 0.8916], best epoch 9 of 17, run `/runs/rsna/efficientnet_lite0_seed1_20261206T185916Z` |
 | Frozen TB baseline, Shenzhen v2 validation | 0.922 (sd 0.005) over three seeds, 94 images |
+| Multi-task, three seeds | TB **0.9188** (sd 0.0182), pneumonia **0.8808** (sd 0.0046); median seed 2, mean validation AUROC 0.9013 |
 
-ADR-4 targets for multi-task seed 1: TB at least 0.902 and pneumonia at least 0.8604. The TB
-validation set has only 94 images, so its 95% interval is about plus or minus 0.05. Report the
-interval and treat a small TB difference as inconclusive. The pneumonia comparison has 4,301
-images and is much tighter.
+**ADR-4 decision (8 Dec 2026): keep multi-task.** The multi-task mean over three seeds is TB
+0.9188 (sd 0.0182) and pneumonia 0.8808 (sd 0.0046). The separate baselines are TB 0.922
+(sd 0.005) and pneumonia 0.8804. TB is 0.0032 below and pneumonia 0.0004 above, both inside the
+0.02 tolerance, so the fallback to two models is not triggered. Combined data hash
+`4ca0cd37b46e7fdd`. Runs
+`/runs/multitask/efficientnet_lite0_multitask_seed1_20261208T001519Z`,
+`..._seed2_20261208T012008Z` and `..._seed3_20261208T012013Z`.
+
+Freeze the median seed by mean validation AUROC, which is **seed 2 (0.9013)**, not the best
+seed. The TB comparison is noisy: 94 validation images, 49 with TB, so a 0.02 difference sits
+below the interval. The TB score still follows image shape: within-class correlations -0.21 to
+-0.43 and aspect alone 0.697 AUROC. Report both limits in the model card. The test splits were
+not read.
 
 External pneumonia validation is not available for this freeze. VinDr-CXR and BRAX both need
 PhysioNet credentialing, CITI training and a data use agreement, and neither was requested in

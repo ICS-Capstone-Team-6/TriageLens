@@ -62,6 +62,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [adr/0026-dr-data-aptos-eyepacs.md](adr/0026-dr-data-aptos-eyepacs.md) | ADR-26. DR training data: APTOS without patient IDs, EyePACS subsample, padded crop (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0027-calibration-v1-thresholds.md](adr/0027-calibration-v1-thresholds.md) | ADR-27. Thresholds v1: raw-scale cuts, temperature recorded, ECE target missed (proposed) | Chelsea | Living (supersede with a new ADR) |
 | [adr/0028-referral-routing-and-transfer.md](adr/0028-referral-routing-and-transfer.md) | ADR-28. Referral routing: nearest capable facility, case transfer, ambulance request (proposed) | Kweku | Living (supersede with a new ADR) |
+| [adr/0029-dictation-and-clinician-ai-suggestions.md](adr/0029-dictation-and-clinician-ai-suggestions.md) | ADR-29. Dictated consults, offline key points, clinician-only AI suggestions (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0030-dr-training-data-ddr.md](adr/0030-dr-training-data-ddr.md) | ADR-30. DR training data: DDR in place of APTOS and EyePACS until their terms are checked (proposed) | Kweku | Living (supersede with a new ADR) |
 
 ## Safety and ethics
@@ -80,6 +81,7 @@ Every document in `docs/`, who owns it and how it changes.
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [model-cards/TEMPLATE.md](model-cards/TEMPLATE.md) | Model card template (TRD 9.10) | Chelsea | Template |
+| [model-cards/cxr-tb-m2-slice.md](model-cards/cxr-tb-m2-slice.md) | E11-03 model card for the M2 slice TB model (run `efficientnet_lite0_seed1_20261021T114608Z`, fp32, thresholds `v1-calibrated`) | Chelsea | Living until E2-05 freezes a release model |
 | [benchmarks/README.md](benchmarks/README.md) | Where device benchmark reports go | Nana Yaw | Living |
 | [usability/ux-plan/README.md](usability/ux-plan/README.md) | E8-01 UX plan: interview guide, notes and synthesis templates, user journeys, low-fi flows | Kweku | Living |
 | [usability/test-plan.md](usability/test-plan.md) | Usability test plan (TRD 13.4) | Kweku | Living |

@@ -127,6 +127,7 @@ export class MoonshineEngine implements Engine {
   private seg: Segmenter;
   private paused = false;
   private draftBusy = false;
+  private stopped = false;
   private pending = Promise.resolve();
   constructor(private ev: EngineEvents) {
     this.seg = new Segmenter(
@@ -139,7 +140,10 @@ export class MoonshineEngine implements Engine {
     // Drafts are skipped while the model is busy: the finished phrase matters more.
     if (this.draftBusy) return;
     this.draftBusy = true;
-    void asr.transcribe(a).then((t) => { this.draftBusy = false; this.ev.onDraft(t); });
+    void asr.transcribe(a).then((t) => {
+      this.draftBusy = false;
+      if (!this.paused) this.ev.onDraft(t);
+    });
   }
 
   private phrase(a: Float32Array) {
@@ -147,37 +151,69 @@ export class MoonshineEngine implements Engine {
   }
 
   async start() {
+    if (this.stopped) return;
     try {
       await asr.load();
     } catch (code) {
-      return this.ev.onError(code === 'asr_checksum' ? 'model_checksum' : code === 'asr_unreachable' ? 'model_unreachable' : 'model_load');
+      if (!this.stopped) this.ev.onError(code === 'asr_checksum' ? 'model_checksum' : code === 'asr_unreachable' ? 'model_unreachable' : 'model_load');
+      return;
     }
+    if (this.stopped) return;
+
+    let stream: MediaStream;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e) {
-      return this.ev.onError((e as { name?: string })?.name === 'NotFoundError' ? 'mic_missing' : 'mic_denied');
+      if (!this.stopped) this.ev.onError((e as { name?: string })?.name === 'NotFoundError' ? 'mic_missing' : 'mic_denied');
+      return;
     }
-    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
-    this.ctx = ctx;
-    await ctx.audioWorklet.addModule('/audio/capture-worklet.js');
-    const src = ctx.createMediaStreamSource(this.stream);
-    const node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 0 });
-    node.port.onmessage = (e: MessageEvent<Float32Array>) => {
-      if (this.paused) return;
-      this.seg.push(e.data);
-      this.ev.onLevel?.(this.seg.level);
-    };
-    src.connect(node);
-    this.node = node;
+    // The browser may grant permission after the worker has left or switched to typing.
+    if (this.stopped) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.stream = stream;
+    try {
+      const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
+      this.ctx = ctx;
+      await ctx.audioWorklet.addModule('/audio/capture-worklet.js');
+      if (this.stopped) return;
+
+      const src = ctx.createMediaStreamSource(stream);
+      const node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 0 });
+      this.node = node;
+      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        if (this.paused) return;
+        this.seg.push(e.data);
+        this.ev.onLevel?.(this.seg.level);
+      };
+      src.connect(node);
+    } catch {
+      await this.releaseCapture();
+      if (!this.stopped) this.ev.onError('engine');
+    }
   }
+
+  private async releaseCapture() {
+    const { node, stream, ctx } = this;
+    this.node = null;
+    this.stream = null;
+    this.ctx = null;
+    if (node) {
+      node.port.onmessage = null;
+      node.disconnect();
+    }
+    stream?.getTracks().forEach((track) => track.stop());
+    await ctx?.close().catch(() => {});
+  }
+
   pause() { this.paused = true; this.seg.end(); this.ev.onLevel?.(0); }
-  resume() { this.paused = false; }
+  resume() { if (!this.stopped) this.paused = false; }
   async stop() {
+    this.stopped = true;
     this.paused = true;
     this.seg.end();
-    this.node?.disconnect();
-    this.stream?.getTracks().forEach((t) => t.stop());
-    await this.ctx?.close().catch(() => {});
+    await this.releaseCapture();
     await this.pending; // the last phrase is in the transcript before stop returns
     this.ev.onLevel?.(0);
   }

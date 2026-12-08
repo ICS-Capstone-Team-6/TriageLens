@@ -157,6 +157,53 @@ describe('Consult', () => {
     expect(button(r!.el, t('ai_act_refer')).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('requires a new AI request after editing a reviewed finding', async () => {
+    const d = deps(true);
+    await talk(d);
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    expect(button(r!.el, t('ai_save'))).toBeTruthy();
+
+    await r!.click(button(r!.el, t('dx_change', { label: 'Oxygen' })));
+    const input = r!.el.querySelector('.rv-edit input') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '97');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await r!.click(button(r!.el, t('dx_edit_done')));
+    await r!.click(button(r!.el, t('dx_edit_done')));
+
+    expect(button(r!.el, t('ai_ask'))).toBeTruthy();
+    expect(button(r!.el, t('ai_save'))).toBeUndefined();
+    expect(r!.el.querySelector('.ai')?.textContent).not.toContain('Pulmonary tuberculosis');
+    expect(d.save).not.toHaveBeenCalled();
+  });
+
+  it('discards a late AI answer after the transcript changes', async () => {
+    let deliver!: (result: SuggestResult) => void;
+    const oldAnswer = new Promise<SuggestResult>((resolve) => { deliver = resolve; });
+    const suggest = vi.fn<ConsultDeps['suggest']>().mockResolvedValue(answer).mockReturnValueOnce(oldAnswer);
+    const d = { ...deps(true), suggest };
+    await talk(d);
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    expect(suggest).toHaveBeenCalledOnce();
+
+    const edit = r!.el.querySelector('textarea.dx-text') as HTMLTextAreaElement;
+    const revised = '34-year-old man, headache since yesterday. Oxygen 97%, pulse 80.';
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(edit, revised);
+      edit.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { deliver(answer); });
+
+    expect(button(r!.el, t('ai_save'))).toBeUndefined();
+    expect(r!.el.querySelector('.ai')?.textContent).not.toContain('Pulmonary tuberculosis');
+    await r!.click(button(r!.el, t('ai_ask')));
+    expect(suggest).toHaveBeenLastCalledWith(expect.objectContaining({ transcript: revised }));
+    expect(button(r!.el, t('ai_save'))).toBeTruthy();
+  });
+
   it('AI panel says how long to wait when the per-user limit is reached', async () => {
     const d = { ...deps(true), suggest: async (): Promise<SuggestResult> => ({ ok: false, error: 'rate_limited', retryAfter: 600 }) };
     await talk(d);

@@ -4,7 +4,7 @@
 // from the versioned rules with the nearest facilities that have the services, and a
 // clinician can ask MedGemma for suggestions (ConsultAi.tsx).
 // Nothing here is stored: no audio ever, and the text lives in memory until Finish.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
 import { DICTATION_RULES, flagsFor, nextStep, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
@@ -100,6 +100,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const [secs, setSecs] = useState(0);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [consultRevision, invalidateSuggestions] = useReducer((revision: number) => revision + 1, 0);
   const [sure, setSure] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -142,7 +143,11 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   }, [found]);
 
   const events: EngineEvents = {
-    onFinal: (s) => { if (s) setText((x) => (x ? `${x} ${s}` : s)); },
+    onFinal: (s) => {
+      if (!s) return;
+      setText((x) => (x ? `${x} ${s}` : s));
+      invalidateSuggestions();
+    },
     onDraft: setDraft,
     onLevel: (l) => {
       const el = ring.current;
@@ -155,17 +160,23 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
     setError(null);
     setTyped(false);
     setPaused(false);
-    if (engineId === 'moonshine-tiny-int8') {
-      setLoadPct(0);
-      asr.onProgress = (l, tot) => setLoadPct(Math.round((l / Math.max(1, tot)) * 100));
-    }
     const e = makeEngine(engineId, events);
     engine.current = e;
+    const onProgress = (loaded: number, total: number) => {
+      if (engine.current === e) setLoadPct(Math.round((loaded / Math.max(1, total)) * 100));
+    };
+    if (engineId === 'moonshine-tiny-int8') {
+      setLoadPct(0);
+      asr.onProgress = onProgress;
+    }
     setUsedEngine(e.id);
     setPhase('live');
-    await e.start();
-    setLoadPct(null);
-    asr.onProgress = null;
+    try {
+      await e.start();
+    } finally {
+      if (asr.onProgress === onProgress) asr.onProgress = null;
+      if (engine.current === e) setLoadPct(null);
+    }
   }
   function pause() { engine.current?.pause(); setPaused(true); }
   function resume() { setError(null); engine.current?.resume(); setPaused(false); }
@@ -176,9 +187,14 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
     setPhase('review');
     scrollTo({ top: 0 });
   }
+  function changeTranscript(value: string) {
+    setText(value);
+    invalidateSuggestions();
+  }
   function typeInstead() {
     void engine.current?.stop();
     engine.current = null;
+    setLoadPct(null);
     setDraft('');
     setTyped(true);
     setPaused(true);
@@ -245,6 +261,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
                           const losesRed = levels.get(f.id) === 'red' && !after.some((x) => x.level === 'red');
                           if (losesRed && sure !== `edit:${f.id}`) return setSure(`edit:${f.id}`);
                           setSure(null); setEdits((x) => ({ ...x, [f.id]: editDraft })); setEditing(null);
+                          invalidateSuggestions();
                         }}>
                           <label className="field">{f.label}
                             <input className="input" autoFocus value={editDraft} inputMode={f.group === 'vital' ? 'decimal' : undefined}
@@ -266,6 +283,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
                               // Removing a red flag can lower the next step: ask once more (TRD 7.2).
                               if (levels.get(f.id) === 'red' && sure !== f.id) return setSure(f.id);
                               setSure(null); setRemoved((x) => new Set(x).add(f.id));
+                              invalidateSuggestions();
                             }}><Close size={16} /></button>
                           {sure === f.id && <p className="t-small rv-warn" role="alert">{t('dx_remove_red')}</p>}
                         </>
@@ -281,12 +299,13 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
             <summary>{t('dx_transcript')}</summary>
             <label className="field" style={{ padding: '0 16px 16px' }}>
               <span className="hint">{t('dx_transcript_hint')}</span>
-              <textarea className="input dx-text" value={text} onChange={(e) => setText(e.target.value)} rows={8} />
+              <textarea className="input dx-text" value={text} onChange={(e) => changeTranscript(e.target.value)} rows={8} />
             </label>
           </details>
 
+          {/* Each input revision owns its requests and save state. An old reply cannot update the new panel. */}
           {clinician && consultAiOn && (
-            <ConsultAi deps={deps} transcript={text} engine={usedEngine} online={online} rulesStep={step.kind}
+            <ConsultAi key={consultRevision} deps={deps} transcript={text} engine={usedEngine} online={online} rulesStep={step.kind}
               age={found.find((f) => f.id === 'bio:age')?.nums?.[0] ?? null}
               notes={found.map((f) => ({ label: `${t(GROUP_KEY[f.group])}: ${f.label}`, value: f.present ? f.value : t('dx_said_no') }))} />
           )}
@@ -336,7 +355,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
         {typed ? (
           <label className="dx-typed">
             <span className="sr">{t('dx_type_label')}</span>
-            <textarea className="input dx-text" autoFocus placeholder={t('dx_type_hint')} value={text} onChange={(e) => setText(e.target.value)} />
+            <textarea className="input dx-text" autoFocus placeholder={t('dx_type_hint')} value={text} onChange={(e) => changeTranscript(e.target.value)} />
           </label>
         ) : (
           <div className="dx-words" ref={scroller} aria-live="off">

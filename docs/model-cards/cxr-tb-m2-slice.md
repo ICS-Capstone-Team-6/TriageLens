@@ -75,11 +75,11 @@ How AUPRC was computed (27 Nov 2026): average precision, from the fp32 scores sa
 | Metric | Target | Floor | Result |
 |--------|--------|-------|--------|
 | External AUROC | 0.90 | 0.80 | Montgomery 0.887, India DA 0.846, India DB 0.908. All above the floor; only DB meets the target |
-| External sensitivity (specificity at least 70%) | 90% | 85% | Below the floor on every external set. Montgomery 70.2% at `v0` (specificity 90.0%). At the `v1` refer cut: India DA sensitivity 55/78 = 70.5% (95% CI 59.6 to 79.5) with specificity 69/78 = 88.5%; India DB 35/45 = 77.8% (95% CI 63.7 to 87.5) with specificity 60/69 = 87.0% |
-
-A separate result, not the TRD 3.4 metric: at the `v1` screen-out cut, no TB film reached Low risk in the two India samples (DA 0 of 78, DB 0 of 45). Their TB films below the refer cut landed in Unsure.
+| External sensitivity (specificity at least 70%) | 90% | 85% | Sensitivity fell below the 85% floor at each evaluated cutoff. Montgomery 70.2% at `v0` (specificity 90.0%). At the `v1` refer cut: India DA sensitivity 55/78 = 70.5% (95% CI 59.6 to 79.5) with specificity 69/78 = 88.5%; India DB 35/45 = 77.8% (95% CI 63.7 to 87.5) with specificity 60/69 = 87.0% |
 | int8 AUROC drop | 0.015 | 0.03 | Fails on India (0.040, 0.052). See Robustness |
 | ECE after calibration | 0.05 | 0.10 | 0.099 (95% CI 0.075 to 0.181): misses the target. See Calibration |
+
+A separate result, not the TRD 3.4 metric: at the `v1` screen-out cut, no TB film reached Low risk in the two India samples (DA 0 of 78, DB 0 of 45). Their TB films below the refer cut landed in Unsure.
 
 **Phone photos:** Not measured.
 

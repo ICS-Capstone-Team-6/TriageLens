@@ -179,6 +179,14 @@ class TestCoralLoss(unittest.TestCase):
         with self.assertRaises(ValueError):
             coral_loss(torch.zeros(2, 4), torch.tensor([0, 5]))
 
+    def test_empty_batch_is_rejected_before_reduction(self):
+        import torch
+
+        from dr_model import coral_loss
+
+        with self.assertRaisesRegex(ValueError, "non-empty batch"):
+            coral_loss(torch.empty(0, 4), torch.empty(0, dtype=torch.long))
+
     def test_grades_must_be_one_integer_per_row(self):
         # PR #155 review: fractional grades and NaN used to become 0/1 targets silently
         import torch

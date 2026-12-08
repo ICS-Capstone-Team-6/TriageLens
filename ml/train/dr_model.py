@@ -100,11 +100,13 @@ def coral_loss(logits, grades, smoothing=0.0, step_weights=None):
     """
     if logits.ndim != 2 or logits.shape[1] != N_STEPS:
         raise ValueError(f"logits must have shape (B, {N_STEPS})")
+    if logits.shape[0] == 0:
+        raise ValueError("coral_loss requires a non-empty batch")
     # integer dtype rules out fractional grades and NaN, which the comparison below would
     # otherwise turn into 0/1 targets without complaint
     if grades.ndim != 1 or len(grades) != len(logits) or grades.dtype.is_floating_point or grades.dtype == torch.bool:
         raise ValueError("grades must be a 1-D integer tensor with one grade per logit row")
-    if len(grades) and (grades.min() < 0 or grades.max() > N_STEPS):
+    if grades.min() < 0 or grades.max() > N_STEPS:
         raise ValueError(f"grades must be 0 to {N_STEPS}")
     steps = torch.arange(N_STEPS, device=logits.device)
     target = (grades[:, None] > steps[None, :]).to(logits.dtype)

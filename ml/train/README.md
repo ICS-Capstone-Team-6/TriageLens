@@ -20,6 +20,41 @@ Trains the chest X-ray TB model for the M2 slice (story `E2-01`). One TB output 
 | `train.py` | One run: head warm-up, full fine-tune, early stopping, shortcut check, run log | Yes |
 | `baselines.py` | Baseline ladder: image size only, 64 px pixels, frozen backbone | Yes |
 | `plot_curves.py` | Learning curves per run (`curves.png`) and the bake-off comparison | matplotlib |
+| `photo_sim.py` | Phone-photo simulation (`E7-01`, ML-ROBUST-01): uneven light, glare, moire, tilt, crop, blur, JPEG, and a random mix for training | No |
+| `ordinal.py` | DR grade maths (`E3-02`): step targets, grade probabilities, predicted grade, referable score, starting priors, quadratic weighted kappa | No |
+| `dr_model.py` | `DRNet`: backbone, pooling, rank-consistent ordinal head (4 step logits), class activation map; `coral_loss` | Yes |
+
+## Phone-photo simulation (E7-01)
+
+`photo_sim.py` makes a clean X-ray look like a phone photo of a film on a light box or screen (TRD 9.7, ML-ROBUST-01). It is for E7-02: training on clean plus simulated images, and building the simulated test set for the ablation (ML-ROBUST-03).
+
+- Seven effects, each `effect(img, rng, strength)`: `uneven_light`, `glare`, `moire`, `tilt`, `crop`, `blur`, `jpeg`. The input is an 8-bit grayscale array. Strength 0 returns the input; 1 is the strongest. The output keeps the shape and dtype, and the same seed gives the same result.
+- `PhotoSim(p=..., max_strength=..., seed=...)` applies each effect with probability `p` (default 0.5) at a random strength. Use it for training. For a test set, call single effects at fixed strengths so results can be reported per effect.
+- No horizontal flip (TRD 9.4). The tilt surround is dark or bright at random, and crops cut each side independently, so neither can track the label (ADR-16).
+- **The strength ranges are first guesses.** Check them against the real photo set (`E1-05`) before E7-02, and record any change here.
+- Not wired into `data.py` yet. E7-02 adds it next to `Augment`, seeding its numpy generator from the run seed.
+
+Sample sheet for team review, one row per effect at strengths 0.33, 0.66 and 1.0, plus four random mixes:
+
+```sh
+python3 ml/train/photo_sim.py --sheet docs/figures/photo-sim-samples.png        # synthetic phantom
+python3 ml/train/photo_sim.py --sheet /tmp/sheet.png --image <local Shenzhen PNG>  # real film: keep it local
+```
+
+The committed sheet ([photo-sim-samples.png](../../docs/figures/photo-sim-samples.png)) uses a synthetic phantom only. Never commit a sheet made from a dataset image (ML-DATA-07, Team Rules 8).
+
+## DR model core (E3-02)
+
+The DR model grades a retinal image 0 to 4 with the rank-consistent ordinal method in TRD 9.3 (Cao et al. 2020). It has 4 outputs, one per grade step: logit k means "grade is above k" (TRD 10.6).
+
+- **Referable score** = P(grade 2 or higher) = sigmoid(logit 1) (`ordinal.referable_score`). The DR thresholds and zones will use this score. Grade 2 is the same constant as `ml/pipeline/build_dr.py`, and a test checks they match.
+- **Ordered by construction.** `CoralHead` shares one weight across the 4 steps and keeps the biases non-increasing (bias k+1 = bias k - softplus(gap)). So P(grade > k) never rises with k, and grade probabilities are never negative, even early in training. This goes one step beyond the paper, which only shows the order tends to emerge.
+- **One heatmap for every step**, because the weight is shared (ADR-9).
+- **Starting biases** come from the training grade mix (`CoralHead.set_priors(ordinal.step_priors(train_grades))`).
+- **Loss:** `coral_loss` is the mean binary cross-entropy over the 4 steps. It takes the same label smoothing as the TB recipe, and optional per-step weights.
+- **Kappa:** `ordinal.quadratic_weighted_kappa` is the E3-02 acceptance metric, next to referable AUROC with its 95% CI (`metrics.py`).
+
+Not here yet: the DR data loader and augmentation, the training run, and the Modal entry. That is the next E3-02 change. It is blocked on real data until the APTOS and EyePACS licences are checked ([ADR-26](../../docs/adr/0026-dr-data-aptos-eyepacs.md), licence register).
 
 ## Run on Modal
 
@@ -212,10 +247,36 @@ for s in da db; do
     --manifest ml/manifests/india_tb_v1/$s/manifest.csv --out ml/data/processed/india_${s}_v1_cxr-pre-2 --splits external
 done
 python3 ml/train/evaluate_external.py --check-only   # touches no locked data
-python3 ml/train/evaluate_external.py                # ONE time, after E6-01 is merged
+python3 ml/train/evaluate_external.py                # ONE time per frozen run (done 25 Nov 2026)
 ```
 
 For each set, it reports AUROC with its 95% CI and the three zones: TB films in low risk, sensitivity of "not low risk", specificity of "not refer", and the share of Unsure. Results go to `ml/runs/eval/<run>_india/`. The zone code is in `zones.py`, which has no torch dependency, so CI tests it.
+
+**Result (25 Nov 2026), scored once.** Frozen run `efficientnet_lite0_seed1_20261021T114608Z`, fp32, thresholds `v1-calibrated` (screen-out 0.088844, refer 0.901772, raw scale), code at `717ef6f`. DA and DB are now locked for this run. One seed only. Per-film scores stay on the team's machine (ADR-24).
+
+| Item | India DA (156 films, 78 TB) | India DB (114 films, 45 TB) |
+| --- | --- | --- |
+| AUROC (95% CI) | 0.846 (0.780 to 0.906) | 0.908 (0.851 to 0.957) |
+| AUROC with film borders masked | 0.866 | 0.898 |
+| TB films in Low risk | 0 | 0 |
+| Sensitivity of "not low risk" | 78/78 = 1.000 (95% CI 0.953 to 1.000) | 45/45 = 1.000 (95% CI 0.921 to 1.000) |
+| Sensitivity at the refer cut (TB films in Refer) | 55/78 = 0.705 (95% CI 0.596 to 0.795) | 35/45 = 0.778 (95% CI 0.637 to 0.875) |
+| Specificity below refer | 69/78 = 0.885 (95% CI 0.795 to 0.938) | 60/69 = 0.870 (95% CI 0.770 to 0.930) |
+| Normal films in Low risk | 3/78 = 0.038 (95% CI 0.013 to 0.107) | 7/69 = 0.101 (95% CI 0.050 to 0.195) |
+| Unsure share | 89/156 = 57.1% | 63/114 = 55.3% |
+| Zones, TB films (Low, Unsure, Refer) | 0, 23, 55 | 0, 10, 35 |
+| Zones, normal films (Low, Unsure, Refer) | 3, 66, 9 | 7, 53, 9 |
+| int8 AUROC (drop from fp32) | 0.805 (0.040) | 0.856 (0.052) |
+
+What it shows:
+
+- **No TB film reached Low risk** in these two samples (0 of 78 and 0 of 45). The samples are small: the 95% CIs for the share kept out of Low risk still go down to 0.953 (DA) and 0.921 (DB). This does not show the same will hold at other sites.
+- **Ranking:** DB (0.908) meets the 0.90 TB target (TRD 3.4). DA (0.846) is above the 0.80 floor but below the target. Masking the borders barely moves AUROC, so the borders are not driving the score.
+- **Low risk is almost never given.** Only 4% (DA) and 10% (DB) of normal films reach Low risk, and more than half of all films are Unsure, against 43% on Shenzhen validation. Normal films score higher here than on Shenzhen, so specificity below refer also falls, from 0.956 to about 0.87. Few films are sent to Low risk, so the model saves little work on these sets. Per-site calibration (H4) is the open fix.
+- **Shape:** film shape alone gives AUROC 0.51 (DA) and 0.50 (DB), so there is no shape shortcut (ADR-16). On DA, the 46 non-square films scored AUROC 0.945 and the 110 square films 0.806 (cause not tested).
+- **int8:** the drop is 0.040 (DA) and 0.052 (DB). Both are above the 0.03 floor (TRD 3.4), which supports shipping fp32 for now (ADR-18).
+- **Sensitivity at the refer cut** is 0.705 (DA) and 0.778 (DB): about 3 in 10 and 2 in 10 TB films do not get Refer now. They land in Unsure, not Low risk. This is not the TRD 3.4 sensitivity metric. That one (target 90%, floor 85%) is read at a cut that keeps specificity at 70% or more, while the refer cut is stricter (specificity below refer about 0.87 to 0.89). It was not computed here, so the locked sets were not scored again.
+- **Limits:** one seed, small sets, wide CIs. DA and DB have no age data, so the age 15 and over rule cannot be checked. Their labels come from radiologist reading only, with no lab confirmation (ADR-24).
 
 ## Calibration and three-zone thresholds (E6-01)
 

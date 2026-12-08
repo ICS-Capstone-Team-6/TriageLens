@@ -20,6 +20,14 @@ Combined Shenzhen + TBX11K training (story E1-03, ADR-23), after uploading TBX11
     modal run ml/modal/train_app.py::evaluate     # ONE-TIME score of the frozen model on the locked sets
     modal run ml/modal/train_app.py::review       # heatmaps of the worst errors, for human tagging
 
+Multi-task TB + pneumonia (story E2-03, ADR-4), after uploading the RSNA arrays:
+
+    modal volume put triagelens-data ml/data/processed/rsna_v1_cxr-pre-2 /rsna/processed_v1_cxr-pre-2
+    modal run ml/modal/train_app.py::combine_multitask   # join Shenzhen and RSNA, masked labels
+    modal run ml/modal/train_app.py::train_multitask --smoke
+    modal run ml/modal/train_app.py::train_multitask --seed 1 \
+        --init-from /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
+
 The training code is plain Python in ml/train/ (ADR-13). This file only moves it to a GPU.
 Raw images are read from the triagelens-data volume, runs are written to triagelens-runs.
 Nothing here reads the test split (ML-DATA-04).
@@ -51,9 +59,14 @@ TBX_RAW = f"{DATA_DIR}/tbx11k/raw"
 TBX_PROCESSED = f"{DATA_DIR}/tbx11k/processed_v1_cxr-pre-2"  # dataset v1 (2c2a19943177fa2f)
 TBX_MANIFEST = "/root/ml/manifests/tbx11k_v1/manifest.csv"
 COMBINED = f"{DATA_DIR}/combined/shenzhen_v2+tbx11k_v1_cxr-pre-2"
-DATA_SETS = {"shenzhen": PROCESSED, "combined": COMBINED}
+# Pneumonia source (E2-03), uploaded with
+#   modal volume put triagelens-data ml/data/processed/rsna_v1_cxr-pre-2 /rsna/processed_v1_cxr-pre-2
+RSNA_PROCESSED = f"{DATA_DIR}/rsna/processed_v1_cxr-pre-2"
+MULTITASK = f"{DATA_DIR}/multitask/shenzhen_v2+rsna_v1_cxr-pre-2"
+# "rsna" is the single-task pneumonia baseline for the ADR-4 comparison (train.py).
+DATA_SETS = {"shenzhen": PROCESSED, "combined": COMBINED, "rsna": RSNA_PROCESSED}
 # Run folders per data set, so the Shenzhen bake-off history stays as it was.
-RUN_GROUPS = {"shenzhen": "bakeoff", "combined": "combined"}
+RUN_GROUPS = {"shenzhen": "bakeoff", "combined": "combined", "rsna": "rsna"}
 GPU = "T4"  # same as app.py; enough for MobileNet-sized backbones
 BACKBONES = ("mobilenetv3_large", "efficientnet_lite0")
 SEEDS = (1, 2, 3)  # TRD 9.4: three seeds per configuration
@@ -109,6 +122,19 @@ def combine_remote() -> dict:
     return report
 
 
+@app.function(cpu=2, memory=32768, timeout=30 * 60, volumes={DATA_DIR: data_volume})
+def combine_multitask_remote() -> dict:
+    """E2-03: join Shenzhen (TB) and RSNA (pneumonia) with masked two-task labels."""
+    _train_code()
+    import combine_data
+
+    data_volume.reload()
+    report = combine_data.combine_tasks(
+        {"shenzhen": ("tb", PROCESSED), "rsna": ("pneumonia", RSNA_PROCESSED)}, MULTITASK)
+    data_volume.commit()
+    return report
+
+
 @app.function(gpu=GPU, cpu=4, timeout=30 * 60, volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
 def baselines_remote(stamp: str) -> dict:
     _train_code()
@@ -143,6 +169,27 @@ def train_remote(backbone: str, seed: int, git_commit: str, git_dirty: bool,
         cfg = Config(backbone=backbone, seed=seed, sampler=sampler, epochs_head=1, epochs_max=1)
         group = "smoke"
     run_dir, metrics = run(cfg, DATA_SETS[data], f"{RUNS_DIR}/{group}",
+                           git_commit=git_commit, git_dirty=git_dirty)
+    runs_volume.commit()
+    return {"run_dir": str(run_dir), **metrics}
+
+
+@app.function(gpu=GPU, cpu=4, memory=32768, timeout=4 * 60 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def train_multitask_remote(backbone: str, seed: int, git_commit: str, git_dirty: bool,
+                           init_from: str = "", sampler: str = "natural",
+                           smoke: bool = False) -> dict:
+    """E2-03: one two-task run (TB + pneumonia), masked loss, ADR-4 head."""
+    _train_code()
+    from train_multitask import Config, run
+
+    cfg = Config(backbone=backbone, seed=seed, sampler=sampler, init_from=init_from)
+    group = "multitask"
+    if smoke:  # pipeline check only: one warm-up and one full epoch
+        cfg = Config(backbone=backbone, seed=seed, sampler=sampler, init_from=init_from,
+                     epochs_head=1, epochs_max=1)
+        group = "smoke"
+    run_dir, metrics = run(cfg, MULTITASK, f"{RUNS_DIR}/{group}",
                            git_commit=git_commit, git_dirty=git_dirty)
     runs_volume.commit()
     return {"run_dir": str(run_dir), **metrics}
@@ -262,6 +309,11 @@ def combine():
     print(json.dumps(combine_remote.remote(), indent=2))
 
 
+@app.local_entrypoint()
+def combine_multitask():
+    print(json.dumps(combine_multitask_remote.remote(), indent=2))
+
+
 def _check_data(data, sampler):
     if data not in DATA_SETS:
         raise SystemExit(f"unknown data {data!r}, expected one of {sorted(DATA_SETS)}")
@@ -287,6 +339,19 @@ def train_one(backbone: str = "mobilenetv3_large", seed: int = 1, data: str = "s
     _check_data(data, sampler)
     commit, dirty = _git_state()
     print(json.dumps(train_remote.remote(backbone, seed, commit, dirty, data, sampler, smoke), indent=2))
+
+
+@app.local_entrypoint()
+def train_multitask(backbone: str = "efficientnet_lite0", seed: int = 1,
+                    init_from: str = "", sampler: str = "natural", smoke: bool = False):
+    """E2-03: one two-task run. --smoke checks the pipeline; its numbers are not results.
+
+    init_from: a frozen TBNet run folder on the runs volume, e.g.
+    /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z (copies the backbone and TB row).
+    """
+    commit, dirty = _git_state()
+    print(json.dumps(train_multitask_remote.remote(backbone, seed, commit, dirty,
+                                                   init_from, sampler, smoke), indent=2))
 
 
 @app.local_entrypoint()

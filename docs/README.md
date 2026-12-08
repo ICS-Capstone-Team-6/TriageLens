@@ -123,3 +123,4 @@ Each folder has a `README.md` with its purpose, owner, and what must not go in i
 |----------|-------------|-------|-------------|
 | [adr/0021-android-test-apks.md](adr/0021-android-test-apks.md) | Proposed Android test packaging decision | Nana Yaw | Living |
 | [runbook/android-apk.md](runbook/android-apk.md) | Build, download, signing and device checks | Nana Yaw | Living |
+| [runbook/frozen-tb-checkpoint.md](runbook/frozen-tb-checkpoint.md) | Frozen TB checkpoint: run ID, hash, settings, preprocessing, how to load and build on it (E2-03) | Chelsea | Living |

@@ -19,6 +19,8 @@ Trains the chest X-ray TB model for the M2 slice (story `E2-01`). One TB output 
 | `baselines.py` | Baseline ladder: image size only, 64 px pixels, frozen backbone | Yes |
 | `plot_curves.py` | Learning curves per run (`curves.png`) and the bake-off comparison | matplotlib |
 | `photo_sim.py` | Phone-photo simulation (`E7-01`, ML-ROBUST-01): uneven light, glare, moire, tilt, crop, blur, JPEG, and a random mix for training | No |
+| `ordinal.py` | DR grade maths (`E3-02`): step targets, grade probabilities, predicted grade, referable score, starting priors, quadratic weighted kappa | No |
+| `dr_model.py` | `DRNet`: backbone, pooling, rank-consistent ordinal head (4 step logits), class activation map; `coral_loss` | Yes |
 
 ## Phone-photo simulation (E7-01)
 
@@ -38,6 +40,19 @@ python3 ml/train/photo_sim.py --sheet /tmp/sheet.png --image <local Shenzhen PNG
 ```
 
 The committed sheet ([photo-sim-samples.png](../../docs/figures/photo-sim-samples.png)) uses a synthetic phantom only. Never commit a sheet made from a dataset image (ML-DATA-07, Team Rules 8).
+
+## DR model core (E3-02)
+
+The DR model grades a retinal image 0 to 4 with the rank-consistent ordinal method in TRD 9.3 (Cao et al. 2020). It has 4 outputs, one per grade step: logit k means "grade is above k" (TRD 10.6).
+
+- **Referable score** = P(grade 2 or higher) = sigmoid(logit 1) (`ordinal.referable_score`). The DR thresholds and zones will use this score. Grade 2 is the same constant as `ml/pipeline/build_dr.py`, and a test checks they match.
+- **Ordered by construction.** `CoralHead` shares one weight across the 4 steps and keeps the biases non-increasing (bias k+1 = bias k - softplus(gap)). So P(grade > k) never rises with k, and grade probabilities are never negative, even early in training. This goes one step beyond the paper, which only shows the order tends to emerge.
+- **One heatmap for every step**, because the weight is shared (ADR-9).
+- **Starting biases** come from the training grade mix (`CoralHead.set_priors(ordinal.step_priors(train_grades))`).
+- **Loss:** `coral_loss` is the mean binary cross-entropy over the 4 steps. It takes the same label smoothing as the TB recipe, and optional per-step weights.
+- **Kappa:** `ordinal.quadratic_weighted_kappa` is the E3-02 acceptance metric, next to referable AUROC with its 95% CI (`metrics.py`).
+
+Not here yet: the DR data loader and augmentation, the training run, and the Modal entry. That is the next E3-02 change. It is blocked on real data until the APTOS and EyePACS licences are checked ([ADR-26](../../docs/adr/0026-dr-data-aptos-eyepacs.md), licence register).
 
 ## Run on Modal
 

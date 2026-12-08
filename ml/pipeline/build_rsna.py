@@ -577,6 +577,7 @@ def run(raw, annotations, out, stage, other_manifests, expected=EXPECTED,
             "annotations_sha256": sha256_file(annotations),
             "label_group": LABEL_GROUP,
         },
+        "overlap_manifests": {name: str(path) for name, path in other_manifests.items()},
         "staging": {"stage_size": stage_size, "format": "PNG, 8-bit grayscale",
                     "source_modes": df["mode"].value_counts().to_dict()},
         "images_found": found["dicom_files"],
@@ -624,8 +625,11 @@ def main(argv=None):
     others = {"Shenzhen": Path(a.shenzhen_manifest), "Montgomery": Path(a.montgomery_manifest),
               "TBX11K": Path(a.tbx11k_manifest), "India DA": Path(a.india_da_manifest),
               "India DB": Path(a.india_db_manifest)}
-    others = {k: v for k, v in others.items() if v.exists()}
     try:
+        # A missing reference set must stop the run, not quietly shrink the overlap check.
+        missing = [f"{name} ({path})" for name, path in others.items() if not path.exists()]
+        if missing:
+            raise HardFail("expected overlap manifest(s) missing: " + ", ".join(missing))
         annotations = find_annotations(Path(a.raw), a.annotations)
         report = run(Path(a.raw), annotations, Path(a.out), Path(a.stage), others,
                      workers=a.workers, stage_size=a.stage_size, progress=not a.quiet)

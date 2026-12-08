@@ -26,7 +26,9 @@ Not stated separately in the baseline. Add consequences here as they are learned
   baseline and pneumonia 0.0004 above, so neither task is worse by more than 0.02 and the
   fallback to two models is not triggered. Validation only; the test splits were not read.
   Combined data hash `4ca0cd37b46e7fdd` (Shenzhen v2 `0445b087fed038c4` plus RSNA v1
-  `174fd584284d944e`). Runs `/runs/multitask/efficientnet_lite0_multitask_seed1_20261208T001519Z`,
+  `174fd584284d944e`; the formula was corrected on 8 Dec 2026 to include the source-to-task
+  mapping, so a re-combine gives a different hash for the same data and the three runs
+  recorded the pre-fix value). Runs `/runs/multitask/efficientnet_lite0_multitask_seed1_20261208T001519Z`,
   `..._seed2_20261208T012008Z` and `..._seed3_20261208T012013Z`. The median seed by mean
   validation AUROC is seed 2 (0.9013), the freeze candidate. The TB comparison is noisy
   (94 validation images, 49 with TB), and the score still follows image shape (within-class

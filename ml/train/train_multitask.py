@@ -44,6 +44,7 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from combine_data import source_balanced_weights  # noqa: E402
 from data import Augment, MultiTaskDataset, load_split  # noqa: E402
+from load_frozen import sha256_of, verify  # noqa: E402
 from metrics import auroc, bootstrap_ci, shape_check  # noqa: E402
 from models import BACKBONES, TASKS, ChestNet, load_tb_row  # noqa: E402
 from train import SAMPLERS, mask_border, set_seed  # noqa: E402
@@ -172,10 +173,18 @@ def run(cfg, data_dir, runs_dir, git_commit="unknown", git_dirty=None, log=print
                                    num_workers=cfg.num_workers)
 
     model = ChestNet(cfg.backbone, pretrained=cfg.pretrained).to(device)
+    init_checkpoint_sha256 = None
     if cfg.init_from:
-        state = torch.load(Path(cfg.init_from) / "best.pt", map_location="cpu", weights_only=True)
+        init_dir = Path(cfg.init_from)
+        frozen_cfg = verify(init_dir)  # SHA-256, preprocessing and backbone checks
+        if cfg.backbone != frozen_cfg["backbone"]:
+            raise ValueError(f"--init-from is {frozen_cfg['backbone']!r}, "
+                             f"but --backbone is {cfg.backbone!r}")
+        init_checkpoint_sha256 = sha256_of(init_dir / "best.pt")
+        state = torch.load(init_dir / "best.pt", map_location="cpu", weights_only=True)
         load_tb_row(model, state)
-        log(f"initialised the backbone and the TB row from {cfg.init_from}")
+        log(f"initialised the backbone and the TB row from {init_dir} "
+            f"(verified SHA-256 {init_checkpoint_sha256})")
 
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -185,6 +194,7 @@ def run(cfg, data_dir, runs_dir, git_commit="unknown", git_dirty=None, log=print
     (run_dir / "config.json").write_text(json.dumps({
         **dataclasses.asdict(cfg),
         "tasks": list(TASKS),
+        "init_checkpoint_sha256": init_checkpoint_sha256,
         "git_commit": git_commit, "git_dirty": git_dirty,
         "dataset_version_hash": prep["dataset_version_hash"],
         "dataset_components": prep.get("components"),

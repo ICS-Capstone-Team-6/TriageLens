@@ -1,6 +1,8 @@
 """Tests for the RSNA pneumonia pipeline (story E2-03). Synthetic DICOMs and made-up
 annotations only: no real data."""
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -148,6 +150,7 @@ class PipelineTests(unittest.TestCase):
                              {"no_final_label": 1, "intended_population": 2, "age_unknown": 2})
             self.assertEqual(report["label_counts"], {"1": 159, "0": 157})
             self.assertTrue(all(c["passed"] for c in report["batch_checks"]))
+            self.assertEqual(report["overlap_manifests"], {})
 
             import pandas as pd
             m = pd.read_csv(out / "manifest.csv")
@@ -201,6 +204,17 @@ class PipelineTests(unittest.TestCase):
             bad = {"dicom_files": 1, "labels": {"Lung Opacity": 1}}
             with self.assertRaises(br.HardFail):
                 br.run(tmp / "raw", ann, tmp / "out", tmp / "stage", {}, expected=bad, workers=1)
+
+    def test_missing_overlap_manifest_is_a_hard_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = br.main(["--raw", str(tmp / "raw"),
+                                "--annotations", str(tmp / "annotations.json"),
+                                "--shenzhen-manifest", str(tmp / "missing.csv")])
+            self.assertEqual(code, 1)
+            self.assertIn("missing", err.getvalue().lower())
 
 
 if __name__ == "__main__":

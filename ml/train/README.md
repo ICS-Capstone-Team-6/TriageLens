@@ -110,7 +110,8 @@ multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse
 0.9188 (sd 0.0182) and pneumonia 0.8808 (sd 0.0046). The separate baselines are TB 0.922
 (sd 0.005) and pneumonia 0.8804. TB is 0.0032 below and pneumonia 0.0004 above, both inside the
 0.02 tolerance, so the fallback to two models is not triggered. Combined data hash
-`4ca0cd37b46e7fdd`. Runs
+`4ca0cd37b46e7fdd` (pre-fix formula; the review fix now includes the source-to-task mapping
+in the hash, so a re-combine of the same data gives a different value). Runs
 `/runs/multitask/efficientnet_lite0_multitask_seed1_20261208T001519Z`,
 `..._seed2_20261208T012008Z` and `..._seed3_20261208T012013Z`.
 

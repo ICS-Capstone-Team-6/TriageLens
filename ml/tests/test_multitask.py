@@ -75,6 +75,16 @@ class TestCombineTasks(unittest.TestCase):
             with np.load(out / "train.npz") as z:
                 self.assertEqual(z["mask"].shape[1], 2)
 
+    def test_task_mapping_changes_the_version_hash(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            sources = prepared_pair(root)
+            a = combine_data.combine_tasks(sources, root / "a")
+            swapped = {"shenzhen": ("pneumonia", sources["shenzhen"][1]),
+                       "rsna": ("tb", sources["rsna"][1])}
+            b = combine_data.combine_tasks(swapped, root / "b")
+            self.assertNotEqual(a["dataset_version_hash"], b["dataset_version_hash"])
+
     def test_unknown_task_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -153,6 +163,22 @@ class TestMultiTaskRun(unittest.TestCase):
             for key in ("seed", "git_commit", "dataset_version_hash", "preprocess_spec", "tasks"):
                 self.assertIn(key, config)  # Team Rules 7: every run logs these
             self.assertEqual(set(config["dataset_components"]), {"shenzhen", "rsna"})
+
+    def test_training_path_rejects_a_mismatched_checkpoint(self):
+        from load_frozen import CheckpointError
+        from train_multitask import Config, run
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            combine_data.combine_tasks(prepared_pair(root), root / "combined")
+            bad = root / "bad_init"
+            bad.mkdir()
+            (bad / "best.pt").write_bytes(b"not the frozen checkpoint")
+            (bad / "config.json").write_text("{}")
+            cfg = Config(pretrained=False, epochs_head=1, epochs_max=1, num_workers=0,
+                         init_from=str(bad))
+            with self.assertRaises(CheckpointError):
+                run(cfg, root / "combined", root / "runs", log=lambda *_: None)
 
 
 if __name__ == "__main__":

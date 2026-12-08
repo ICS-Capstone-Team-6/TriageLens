@@ -144,7 +144,9 @@ def combine_tasks(sources, out):
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    components = {n: r["dataset_version_hash"] for n, r in reports.items()}
+    # Include the source-to-task mapping: the same two sources assigned to the other tasks
+    # write different y/mask columns and must not share a dataset version hash.
+    components = {n: f"{task_of[n]}:{r['dataset_version_hash']}" for n, r in reports.items()}
     report = {
         "tasks": list(TASKS),
         "dataset_version_hash": combined_version_hash(components),

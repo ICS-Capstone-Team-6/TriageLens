@@ -64,6 +64,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [adr/0028-referral-routing-and-transfer.md](adr/0028-referral-routing-and-transfer.md) | ADR-28. Referral routing: nearest capable facility, case transfer, ambulance request (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0029-dictation-and-clinician-ai-suggestions.md](adr/0029-dictation-and-clinician-ai-suggestions.md) | ADR-29. Dictated consults, offline key points, clinician-only AI suggestions (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0030-dr-training-data-ddr.md](adr/0030-dr-training-data-ddr.md) | ADR-30. DR training data: DDR in place of APTOS and EyePACS until their terms are checked (proposed) | Kweku | Living (supersede with a new ADR) |
+| [adr/0031-multitask-thresholds-v1.md](adr/0031-multitask-thresholds-v1.md) | ADR-31. Multi-task thresholds: per-condition 95/95 cuts, TB ECE missed (proposed) | Kweku | Living (supersede with a new ADR) |
 
 ## Safety and ethics
 

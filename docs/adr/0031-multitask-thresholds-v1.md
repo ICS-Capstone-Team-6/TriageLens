@@ -1,0 +1,112 @@
+# ADR-31. Multi-task thresholds v1: per-condition 95/95 cuts, TB ECE missed
+
+- **Status:** Proposed
+- **Date:** 9 Dec 2026
+- **Decided by:** Kweku (safety and ethics) with Chelsea (E6-01 owner since 24 Nov 2026). Needs team agreement; the team lead decides if there is no agreement (Team Rules 2).
+- **Related:** E6-01, E2-03, E11-01, E8-05, TRD 7.2, TRD 9.6, ADR-8, ADR-20, ADR-27, hazard H1, H7
+
+## Summary for review
+
+The multi-task model is calibrated per condition on validation. Pneumonia meets the ECE
+target (0.032, 95% CI 0.024 to 0.043). TB does not (0.139, 95% CI 0.103 to 0.215 on 94
+images), and the calibrated value is worse than the raw 0.109. Both conditions meet the
+95/95 ADR-20 rules on validation, but the cost is a high unsure share: 35.1% for TB and
+42.9% for pneumonia. The app applies the raw cuts, so the zones are unaffected by the
+temperature. Kweku needs to decide whether to keep 95/95 or relax the screen-out to the
+TRD 90% sensitivity target, and whether the unsure workload is acceptable for E8-05.
+
+## Context
+
+The frozen candidate is seed 2 of the multi-task chest X-ray model (`E2-03`, ADR-4), the
+median seed by mean validation AUROC. Its one-shot internal test is in PR #158: TB 0.9847
+[0.9604, 0.9991] on 93 images, pneumonia 0.8744 [0.8627, 0.8859] on 4,300 images. The model
+has two head rows, TB and pneumonia. The existing thresholds file is single-condition and
+bound to the frozen TB-only model, so it cannot describe this model.
+
+E6-01 needs two cuts per condition, fitted on validation only (TRD 9.6, ML-CALIB-01/02).
+The ADR-20 rule is used unchanged: screen-out is placed so at least 95% of validation
+positives are not low risk, and refer so at least 95% of validation normals are below it.
+Cuts stay on the raw sigmoid scale the app uses, and temperature scaling is recorded
+information only (ADR-27).
+
+Calibration run: 9 Dec 2026, checkpoint
+`cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d`, trained on combined
+data `4ca0cd37b46e7fdd`. Validation counts: Shenzhen TB 94 images (49 TB), RSNA pneumonia
+4,301 images (1,017 pneumonia). The proposed file is `thresholds-multitask.json`
+(version `v2-multitask`). The app still reads the single-condition `thresholds.json`; E8-05
+switches it.
+
+| Task | n (positives) | Temperature | screen-out | refer | ECE raw to calibrated | Not-sure share |
+| --- | --- | --- | --- | --- | --- | --- |
+| TB | 94 (49) | 1.3119 | 0.06057 | 0.624419 | 0.1087 to 0.1394 [0.1034, 0.2145] | 35.1% |
+| Pneumonia | 4,301 (1,017) | 1.0975 | 0.056074 | 0.477053 | 0.0347 to 0.0322 [0.0239, 0.0425] | 42.9% |
+
+Validation zones and rule results:
+
+| Task | Low risk (pos / normal) | Unsure (pos / normal) | Refer (pos / normal) | Screen-out sensitivity | Refer specificity |
+| --- | --- | --- | --- | --- | --- |
+| TB | 2 / 25 | 15 / 18 | 32 / 2 | 47 of 49 = 95.9% [86.3, 98.9] | 43 of 45 = 95.6% [85.2, 98.8] |
+| Pneumonia | 50 / 1,773 | 496 / 1,347 | 471 / 164 | 967 of 1,017 = 95.1% | 3,120 of 3,284 = 95.0% |
+
+The 2 TB and 50 pneumonia in low risk are the 5% missed by the 95% rule. The screen-out cut
+also leaves 25 of 45 normals (55.6%) in low risk for TB, and 1,773 of 3,284 (54.0%) for
+pneumonia. The refer cut sends 32 of 49 TB (65.3%) and 471 of 1,017 pneumonia (46.3%) to
+refer.
+
+## Options considered
+
+1. **Keep 95/95 for both conditions.** Safest for missed positives; the current calibration
+   already meets both rules on validation. Cost: 35.1% TB and 42.9% pneumonia unsure, which
+   is a workload and usability risk for a screening tool.
+2. **Relax the screen-out to the TRD 90% sensitivity target for TB, and optionally for
+   pneumonia.** Fewer unsure and fewer referrals, but more missed positives (up to 10%).
+   This needs a recalibration run to produce exact cuts, zone counts and intervals. The TRD
+   sets a 90% sensitivity target for TB and no sensitivity target for pneumonia.
+3. **Do not ship the multi-task thresholds this sprint.** Keep the app on the frozen TB-only
+   `thresholds.json` and leave the pneumonia condition out until usability data exists. This
+   is the lowest clinical risk for the app, but it does not deliver the two-condition G4
+   goal and leaves the pneumonia model unused.
+
+## Decision
+
+Option 1 for the freeze, subject to Kweku's approval. Keep the 95/95 cuts per condition and
+write the proposed `v2-multitask` file. Record the TB ECE as missed and do not claim TB
+calibration. Record the pneumonia ECE as met. The app applies the raw cuts; the calibrated
+values stay information only (ADR-27). The high unsure share is a known cost, handed to
+E8-05 usability rather than tuned away on 94 TB images.
+
+If Kweku chooses option 2, the calibration is rerun with a 90% sensitivity screen-out and
+this ADR is superseded by the result. No baseline requirement changes, so no change-log
+entry is needed. A change to the ADR-20 95/95 rule itself would be a separate decision.
+
+## Consequences
+
+- **App (E8-05):** the thresholds schema becomes per condition. `triage.ts` must produce a
+  zone per condition, and the case zone is the worst condition (TRD 7.2). The result screen
+  and referral must handle two conditions. The current single-condition file stays for the
+  frozen TB-only model until the switch.
+- **Model card (E11-03):** record the calibration table, the TB ECE miss and its interval,
+  the pneumonia ECE, both unsure shares, the internal test, the TB shape limit and the
+  missing external pneumonia validation.
+- **Export (E5-02):** `model_sha256` in the thresholds file is filled after the two-task
+  ONNX export.
+- **Usability:** 42.9% pneumonia unsure is the main workload risk. Usability round 1 should
+  test how often a health worker retakes versus refers, and whether the unsure text is
+  clear.
+- **Safety:** the TB and pneumonia missed-positive shares are inside the 5% allowance of the
+  rule, but the clinical team should see the numbers. The hazard log entry for missed
+  positives stays open.
+
+## Revisit trigger
+
+Any one of: usability round 1 shows the unsure workload is unacceptable; TB validation
+reaches 300 or more films, enough to judge ECE properly; external pneumonia data arrives;
+the ADR-20 rule changes; or a new model version replaces this checkpoint.
+
+## Review questions for Kweku
+
+1. Keep 95/95, or relax the screen-out to 90% sensitivity for TB and pneumonia?
+2. Is a 42.9% pneumonia unsure share acceptable for the clinic workflow?
+3. Does the TB ECE miss block the app, given the app uses raw cuts and does not display
+   probabilities to health workers?
+4. Does the per-condition zone design (case zone is the worst) stay as TRD 7.2 says?

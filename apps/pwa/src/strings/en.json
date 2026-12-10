@@ -649,5 +649,8 @@
   "dx_ai_offline": "Offline: key points come from the phone's word list only.",
   "dx_ai_failed": "MedGemma could not read the notes just now. Key points come from the word list.",
   "dx_heard_ai": "MedGemma, from “{q}”",
-  "dx_consent_hint_ai": "Audio is never saved. Online, the speech goes to Google's speech service to become text, and MedGemma reads the text to find key points; the text is not stored. On this phone, nothing leaves the phone."
+  "dx_consent_hint_ai": "Audio is never saved. Online, the speech goes to Google's speech service to become text, and MedGemma reads the text to find key points; the text is not stored. On this phone, nothing leaves the phone, not even to MedGemma.",
+  "dx_ai_on_phone": "Recorded on this phone, so the notes stay on the phone. Key points come from the word list only.",
+  "dx_ai_mark": "MedGemma",
+  "dx_ai_versions": "key points {v}"
 }

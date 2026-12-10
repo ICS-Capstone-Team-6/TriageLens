@@ -6,6 +6,11 @@
 import type { AiPoint } from './consult';
 import { extract, type Finding } from './extract';
 
+// The same measurement filter as the server (keypoints.ts), checked again here (H1, H8).
+const MEASURE = /\b(temperature|temp|blood pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+const DURATION = /^(?:about |over |for )?\d{1,3}(?:\.\d)? ?(?:hours?|days?|weeks?|months?|years?)$/i;
+const measurement = (p: AiPoint) => MEASURE.test(p.label) || MEASURE.test(p.value) || MEASURE.test(p.quote) || /\d/.test(p.label) || (/\d/.test(p.value) && !DURATION.test(p.value.trim()));
+
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '').slice(0, 40);
 
 /** Where the quote is in the transcript, ignoring case, commas and spacing; null if not said. */
@@ -21,11 +26,15 @@ export function mergeAiPoints(rules: Finding[], ai: AiPoint[], transcript: strin
   const out = [...rules];
   const ids = new Set(rules.map((f) => f.id));
   for (const p of ai) {
+    if (measurement(p)) continue;
     const span = findQuote(transcript, p.quote);
     if (!span) continue;
     // Words the word list already turned into a key point: keep the word list's version.
     if (rules.some((f) => f.group === p.group && f.span[0] < span[1] && f.span[1] > span[0])) continue;
     const known = extract(p.label).findings.find((f) => f.group === p.group);
+    // "Said no" for a word-list symptom is left to the word list, which reads negation itself:
+    // a MedGemma "no" could hide a red flag that was really said (H28).
+    if (known && !p.present) continue;
     const key = known?.key ?? `ai_${slug(p.label)}`;
     const id = `${p.group}:${key}`;
     if (ids.has(id)) continue;

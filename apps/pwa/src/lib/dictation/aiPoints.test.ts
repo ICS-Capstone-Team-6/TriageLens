@@ -35,6 +35,16 @@ describe('MedGemma key points', () => {
     expect(mergeAiPoints([], [pt('history', 'Diabetes', 'she is diabetic')], said)).toEqual([]);
   });
 
+  it('never takes a number, and leaves "said no" on a known symptom to the word list', () => {
+    const t = 'Pressure was one eighty two over one twelve. He had a fit this morning.';
+    const got = mergeAiPoints([], [
+      { group: 'history', label: 'BP 182/112', value: 'Yes', present: true, quote: 'one eighty two over one twelve' },
+      { group: 'complaint', label: 'High pressure', value: '182 over 112', present: true, quote: 'Pressure was one eighty two' },
+      pt('symptom', 'Convulsions', 'had a fit this morning', false),
+    ], t);
+    expect(got).toEqual([]);
+  });
+
   it('gives a word-list key to a point named like a known symptom, so rules can see it', () => {
     const t = 'He had a fit this morning and has not woken properly.';
     const got = mergeAiPoints(extract(t).findings, [pt('symptom', 'Convulsions', 'had a fit this morning')], t);

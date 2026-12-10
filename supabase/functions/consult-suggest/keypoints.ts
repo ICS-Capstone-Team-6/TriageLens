@@ -33,7 +33,13 @@ export function keypointMessages(transcript: string) {
 }
 
 const FORBIDDEN = /\b(diagnos\w*|positive|negative|healthy)\b|you do not have/i;
-const MEASURE = /\b(temperature|blood pressure|bp|pulse|heart rate|breathing rate|respiratory rate|oxygen|spo2|saturation|sugar|glucose)\b|\d/i;
+const MEASURE = /\b(temperature|temp|blood pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+/** A number is allowed only as a duration ("3 days"); any other number is a measurement. */
+const DURATION = /^(?:about |over |for )?\d{1,3}(?:\.\d)? ?(?:hours?|days?|weeks?|months?|years?)$/i;
+/** True when a point carries a measurement in any field: those stay with the phone's word list (H1, H8). */
+export function isMeasurement(label: string, value: string, quote: string): boolean {
+  return MEASURE.test(label) || MEASURE.test(value) || MEASURE.test(quote) || /\d/.test(label) || (/\d/.test(value) && !DURATION.test(value.trim()));
+}
 /** Lower case, letters and digits only, one space: so a quote matches despite commas or case. */
 export const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -54,7 +60,7 @@ export function checkPoints(raw: unknown, transcript: string): KeyPoint[] {
     if (!KP_GROUPS.includes(group) || !label || label.length > 40 || !q || quote.length > 160) continue;
     if (!said.includes(` ${q} `)) continue; // not said: dropped
     if (FORBIDDEN.test(label) || FORBIDDEN.test(value)) continue;
-    if (group === 'symptom' && MEASURE.test(label)) continue; // measurements stay with the word list
+    if (isMeasurement(label, value, quote)) continue; // measurements stay with the word list, any group
     const key = `${group}:${flat(label)}`;
     if (seen.has(key)) continue;
     seen.add(key);

@@ -7,7 +7,7 @@ import { Start } from './Start';
 import { Consult } from './Consult';
 import { demoConsult } from '../demo/consultDemo';
 import { demoReferral } from '../demo/referralDemo';
-import type { Engine, EngineEvents } from '../lib/dictation/speech';
+import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
 
 const versions = { model: 'efficientnet_lite0_seed1_20261021T114608Z', thresholds: 'v1-calibrated', preprocess: 'cxr-pre-2' };
@@ -25,7 +25,9 @@ const SCRIPTS: Record<string, string[]> = {
   calm: ['Twenty eight year old woman with a headache since yesterday.', 'No fever, no cough.', 'Blood pressure 118 over 76, pulse 78, temperature 36.8.', 'Oxygen 98 percent. No known allergies, on no medicines.'],
 };
 const params = new URLSearchParams(location.search);
-function scripted(_id: unknown, ev: EngineEvents): Engine {
+// The scripted speaker plays the engine that was chosen, so the preview behaves like the app
+// (ADR-30: only online speech goes on to MedGemma for key points).
+function scripted(id: EngineId, ev: EngineEvents): Engine {
   const name = params.get('s') ?? 'tb';
   const lines = SCRIPTS[name] ?? SCRIPTS.tb;
   let i = 0, timer: ReturnType<typeof setInterval> | undefined;
@@ -37,7 +39,7 @@ function scripted(_id: unknown, ev: EngineEvents): Engine {
     setTimeout(() => { ev.onDraft(''); ev.onFinal(said); }, 600);
     ev.onLevel?.(0.12);
   };
-  return { id: 'moonshine-tiny-int8', start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
+  return { id, start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
 }
 const previewConsult = params.get('role') === 'worker' ? { ...demoConsult, isClinician: async () => false } : demoConsult;
 

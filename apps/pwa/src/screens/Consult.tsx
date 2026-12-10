@@ -110,7 +110,8 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const [copied, setCopied] = useState(false);
   const [clinician, setClinician] = useState(false);
   const [aiPts, setAiPts] = useState<AiPoint[]>([]);
-  const [aiState, setAiState] = useState<'idle' | 'reading' | 'done' | 'offline' | 'failed'>('idle');
+  const [aiState, setAiState] = useState<'idle' | 'reading' | 'done' | 'offline' | 'failed' | 'on_phone'>('idle');
+  const [aiVersion, setAiVersion] = useState<string | null>(null);
   const engine = useRef<Engine | null>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -143,17 +144,20 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   // ADR-30: on review, MedGemma reads the transcript once (again after the text is changed).
   useEffect(() => {
     if (phase !== 'review' || !aiKeyPointsOn || !deps.extract || text.trim().length < 20) return;
+    // Only when the speech already went online (Web Speech). "On this phone" and typed notes
+    // promise that nothing leaves the phone, so they never go to MedGemma (H27).
+    if (usedEngine !== 'web-speech') { setAiState('on_phone'); return; }
     if (!online) { setAiState('offline'); return; }
     let on = true;
     setAiState('reading');
     const id = setTimeout(() => {
       void deps.extract!(text).then((r) => {
         if (!on) return;
-        if (r.ok) { setAiPts(r.points); setAiState('done'); } else setAiState(r.error === 'offline' ? 'offline' : 'failed');
+        if (r.ok) { setAiPts(r.points); setAiVersion(`${r.modelVersion} · ${r.promptVersion}`); setAiState('done'); } else setAiState(r.error === 'offline' ? 'offline' : 'failed');
       });
     }, 700);
     return () => { on = false; clearTimeout(id); };
-  }, [phase, text, online, deps]);
+  }, [phase, text, online, deps, usedEngine]);
   const missing = useMemo(() => (phase === 'review' ? extract(text).missing : heard.missing), [phase, text, heard]);
   const step: NextStep = useMemo(() => nextStep(found, DICTATION_RULES), [found]);
   const levels = useMemo(() => {
@@ -230,7 +234,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const askLeave = () => (text.trim() ? setLeaving(true) : leave());
 
   async function copyNotes() {
-    const lines = grouped(found).flatMap(([g, l]) => [`${t(GROUP_KEY[g])}:`, ...l.map((f) => `  ${f.label}: ${f.present ? f.value : t('dx_said_no')}`)]);
+    const lines = grouped(found).flatMap(([g, l]) => [`${t(GROUP_KEY[g])}:`, ...l.map((f) => `  ${f.label}: ${f.present ? f.value : t('dx_said_no')}${f.source === 'medgemma' ? ` (${t('dx_ai_mark')})` : ''}`)]);
     try { await navigator.clipboard.writeText(lines.join('\n')); setCopied(true); setTimeout(() => setCopied(false), 2400); } catch { /* clipboard blocked: nothing to do */ }
   }
 
@@ -266,7 +270,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
           <section className="stack" aria-labelledby="dx-points">
             <h2 id="dx-points" className="t-sub">{t('dx_points')}</h2>
             {aiKeyPointsOn && aiState !== 'idle' && (
-              <p className="t-small" role="status">{aiState === 'reading' ? t('dx_ai_reading') : aiState === 'offline' ? t('dx_ai_offline') : aiState === 'failed' ? t('dx_ai_failed') : aiAdded ? t('dx_ai_added', { n: aiAdded }) : t('dx_ai_none')}</p>
+              <p className="t-small" role="status">{aiState === 'reading' ? t('dx_ai_reading') : aiState === 'offline' ? t('dx_ai_offline') : aiState === 'on_phone' ? t('dx_ai_on_phone') : aiState === 'failed' ? t('dx_ai_failed') : aiAdded ? t('dx_ai_added', { n: aiAdded }) : t('dx_ai_none')}</p>
             )}
             {found.length === 0 && <p className="t-small">{t('dx_empty')}</p>}
             {grouped(found).map(([g, list]) => (
@@ -333,7 +337,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
               notes={found.map((f) => ({ label: `${t(GROUP_KEY[f.group])}: ${f.label}`, value: f.present ? f.value : t('dx_said_no') }))} />
           )}
 
-          <p className="t-cap">{t('dx_versions', { e: usedEngine, r: DICTATION_RULES?.version ?? '–' })}</p>
+          <p className="t-cap">{t('dx_versions', { e: usedEngine, r: DICTATION_RULES?.version ?? '–' })}{aiVersion && aiAdded > 0 ? ` · ${t('dx_ai_versions', { v: aiVersion })}` : ''}</p>
         </div>
         <Foot>
           <div className="grid2">

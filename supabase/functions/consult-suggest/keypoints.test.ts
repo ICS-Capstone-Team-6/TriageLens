@@ -33,6 +33,17 @@ test('never takes measurements, unknown groups or forbidden words', () => {
   assert.equal(got.length, 0);
 });
 
+test('drops a number in any group or field, keeps a duration', () => {
+  const t = 'She says pressure was one eighty two over one twelve at the pharmacy. Headache for 3 days. Temperature 39.';
+  const got = checkPoints(answer([
+    p('history', 'BP 182 over 112', 'one eighty two over one twelve'),
+    p('complaint', 'High pressure', 'pressure was one eighty two', { value: '182/112' }),
+    p('symptom', 'Fever', 'Temperature 39', { value: '39' }),
+    p('symptom', 'Headache', 'Headache for 3 days', { value: '3 days' }),
+  ]), t);
+  assert.deepEqual(got.map((x) => x.label), ['Headache']);
+});
+
 test('a broken or empty answer gives no points, and duplicates are merged', () => {
   assert.deepEqual(checkPoints('not json', said), []);
   assert.deepEqual(checkPoints(null, said), []);

@@ -47,7 +47,15 @@ export interface Decision {
   aiStep: { action: Action; agree: number; split?: Record<Action, number> } | null;
 }
 
+/** A key point MedGemma heard (ADR-30). The quote was checked against the transcript on the server. */
+export interface AiPoint { group: 'complaint' | 'symptom' | 'history' | 'medicine' | 'allergy'; label: string; value: string; present: boolean; quote: string }
+export type ExtractResult =
+  | { ok: true; points: AiPoint[]; modelVersion: string; promptVersion: string }
+  | { ok: false; error: 'offline' | 'not_configured' | 'rate_limited' | 'failed' };
+
 export interface ConsultDeps {
+  /** Key points from MedGemma when online, for any signed-in worker (ADR-30). Missing in older tests. */
+  extract?(transcript: string): Promise<ExtractResult>;
   isClinician(): Promise<boolean>;
   warm(): Promise<void>;
   suggest(i: SuggestInput): Promise<SuggestResult>;
@@ -80,6 +88,18 @@ export const realConsult: ConsultDeps = {
   async warm() {
     if (!supabase || !navigator.onLine) return;
     await supabase.functions.invoke('consult-suggest', { body: { action: 'warm' } }).catch(() => {});
+  },
+  async extract(transcript) {
+    if (!navigator.onLine) return { ok: false, error: 'offline' };
+    if (!supabase) return { ok: false, error: 'not_configured' };
+    const { data, error } = await supabase.functions.invoke('consult-suggest', { body: { action: 'extract', transcript } });
+    if (error) {
+      const status = (error as { context?: { status?: number } }).context?.status;
+      return { ok: false, error: status === 429 ? 'rate_limited' : status === 503 ? 'not_configured' : 'failed' };
+    }
+    const d = data as { points?: AiPoint[]; modelVersion?: string; promptVersion?: string };
+    if (!Array.isArray(d?.points) || !d.modelVersion || !d.promptVersion) return { ok: false, error: 'failed' };
+    return { ok: true, points: d.points, modelVersion: d.modelVersion, promptVersion: d.promptVersion };
   },
   async suggest(input) {
     if (!navigator.onLine) return { ok: false, error: 'offline' };

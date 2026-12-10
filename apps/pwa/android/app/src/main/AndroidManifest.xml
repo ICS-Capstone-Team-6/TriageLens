@@ -43,4 +43,9 @@
          WebView's camera request and the app falls back to the file picker. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Dictation (E8-11) records from the microphone. Without RECORD_AUDIO, Capacitor never
+         forwards the WebView's microphone request, so Android refuses it without asking. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 </manifest>

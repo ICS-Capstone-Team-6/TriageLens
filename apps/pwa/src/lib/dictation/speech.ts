@@ -41,13 +41,34 @@ export function webSpeechAvailable(): boolean {
   return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
 }
 
+/**
+ * The new words in `next` that are not already at the end of `said`. Chrome on Android often
+ * sends the whole sentence again as each final result ("they have a" then "they have a
+ * hemorrhage"), so appending every result repeats it. An overlap counts only when it is at
+ * least 2 words, so a real "no" before "no fever" is never dropped.
+ */
+export function newWords(said: string, next: string): string {
+  const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}%]/gu, '');
+  const a = said.split(/\s+/).filter(Boolean).slice(-60).map(norm);
+  const raw = next.split(/\s+/).filter(Boolean);
+  const b = raw.map(norm);
+  // `next` is already wholly inside the end of what was said: nothing new.
+  for (let k = Math.min(a.length, b.length); k >= 2; k--) {
+    if (a.slice(-k).join(' ') === b.slice(0, k).join(' ')) return raw.slice(k).join(' ');
+  }
+  if (b.length >= 2 && a.join(' ').includes(b.join(' '))) return '';
+  return raw.join(' ');
+}
+
 export class WebSpeechEngine implements Engine {
   id: EngineId = 'web-speech';
   private rec: Recognition | null = null;
   private wanted = false;
+  private said = ''; // the last words sent on, to drop the repeats Chrome on Android sends
   constructor(private ev: EngineEvents) {}
 
   async start() {
+    this.said = '';
     const w = globalThis as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition };
     const R = w.SpeechRecognition ?? w.webkitSpeechRecognition;
     if (!R) return this.ev.onError('engine');
@@ -60,7 +81,10 @@ export class WebSpeechEngine implements Engine {
       let draft = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) this.ev.onFinal(r[0].transcript.trim());
+        if (r.isFinal) {
+          const fresh = newWords(this.said, r[0].transcript.trim());
+          if (fresh) { this.said = `${this.said} ${fresh}`.split(' ').slice(-60).join(' '); this.ev.onFinal(fresh); }
+        }
         else draft += r[0].transcript;
       }
       this.ev.onDraft(draft.trim());

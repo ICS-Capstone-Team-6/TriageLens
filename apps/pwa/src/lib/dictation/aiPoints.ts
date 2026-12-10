@@ -7,9 +7,11 @@ import type { AiPoint } from './consult';
 import { extract, type Finding } from './extract';
 
 // The same measurement filter as the server (keypoints.ts), checked again here (H1, H8).
-const MEASURE = /\b(temperature|temp|blood pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+const MEASURE = /\b(temperature|temp|blood pressure|pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+// A number said in words ("one eighty two over one twelve") counts as a number too, unless it is a duration.
+const SPOKEN = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b(?![\s-]*(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)[\s-]*)*(?:hours?|days?|weeks?|months?|years?)\b)/i;
 const DURATION = /^(?:about |over |for )?\d{1,3}(?:\.\d)? ?(?:hours?|days?|weeks?|months?|years?)$/i;
-const measurement = (p: AiPoint) => MEASURE.test(p.label) || MEASURE.test(p.value) || MEASURE.test(p.quote) || /\d/.test(p.label) || (/\d/.test(p.value) && !DURATION.test(p.value.trim()));
+const measurement = (p: AiPoint) => MEASURE.test(p.label) || MEASURE.test(p.value) || MEASURE.test(p.quote) || /\d/.test(p.label) || SPOKEN.test(p.label) || SPOKEN.test(p.value) || /\bover\b/i.test(p.quote) && SPOKEN.test(p.quote) || (/\d/.test(p.value) && !DURATION.test(p.value.trim()));
 
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '').slice(0, 40);
 

@@ -33,12 +33,14 @@ export function keypointMessages(transcript: string) {
 }
 
 const FORBIDDEN = /\b(diagnos\w*|positive|negative|healthy)\b|you do not have/i;
-const MEASURE = /\b(temperature|temp|blood pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+const MEASURE = /\b(temperature|temp|blood pressure|pressure|bp|pulse|heart rate|breathing rate|respiratory rate|resp rate|oxygen|spo2|sats?|saturation|sugar|glucose|weight|kg|mmhg|degrees?)\b|°|%/i;
+// A number said in words ("one eighty two over one twelve") counts as a number too, unless it is a duration.
+const SPOKEN = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b(?![\s-]*(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)[\s-]*)*(?:hours?|days?|weeks?|months?|years?)\b)/i;
 /** A number is allowed only as a duration ("3 days"); any other number is a measurement. */
 const DURATION = /^(?:about |over |for )?\d{1,3}(?:\.\d)? ?(?:hours?|days?|weeks?|months?|years?)$/i;
 /** True when a point carries a measurement in any field: those stay with the phone's word list (H1, H8). */
 export function isMeasurement(label: string, value: string, quote: string): boolean {
-  return MEASURE.test(label) || MEASURE.test(value) || MEASURE.test(quote) || /\d/.test(label) || (/\d/.test(value) && !DURATION.test(value.trim()));
+  return MEASURE.test(label) || MEASURE.test(value) || MEASURE.test(quote) || /\d/.test(label) || SPOKEN.test(label) || SPOKEN.test(value) || /\bover\b/i.test(quote) && SPOKEN.test(quote) || (/\d/.test(value) && !DURATION.test(value.trim()));
 }
 /** Lower case, letters and digits only, one space: so a quote matches despite commas or case. */
 export const flat = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

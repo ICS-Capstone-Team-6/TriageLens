@@ -39,6 +39,8 @@ test('drops a number in any group or field, keeps a duration', () => {
     p('history', 'BP 182 over 112', 'one eighty two over one twelve'),
     p('complaint', 'High pressure', 'pressure was one eighty two', { value: '182/112' }),
     p('symptom', 'Fever', 'Temperature 39', { value: '39' }),
+    p('symptom', 'High pressure', 'pressure was one eighty two over one twelve'),
+    p('symptom', 'Raised reading', 'one eighty two over one twelve'),
     p('symptom', 'Headache', 'Headache for 3 days', { value: '3 days' }),
   ]), t);
   assert.deepEqual(got.map((x) => x.label), ['Headache']);
@@ -49,4 +51,9 @@ test('a broken or empty answer gives no points, and duplicates are merged', () =
   assert.deepEqual(checkPoints(null, said), []);
   const twice = checkPoints('```json\n' + answer([p('symptom', 'Headache', 'severe headache'), p('symptom', 'headache', 'a severe headache')]) + '\n```', said);
   assert.equal(twice.length, 1);
+});
+
+test('a duration in words is kept', () => {
+  const got = checkPoints(answer([p('symptom', 'Cough', 'coughing for three weeks', { value: 'three weeks' })]), 'He has been coughing for three weeks now.');
+  assert.equal(got.length, 1);
 });

@@ -27,6 +27,8 @@ Multi-task TB + pneumonia (story E2-03, ADR-4), after uploading the RSNA arrays:
     modal run ml/modal/train_app.py::train_multitask --smoke
     modal run ml/modal/train_app.py::train_multitask --seed 1 \
         --init-from /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
+    modal run ml/modal/train_app.py::evaluate_multitask \
+        --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
     modal run ml/modal/train_app.py::calibrate_multitask \
         --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
 
@@ -258,6 +260,31 @@ def evaluate_remote(run_dir: str) -> dict:
     runs_volume.reload()
     report = ev.evaluate(run_dir, {"shenzhen_test": (PROCESSED, "test"), "montgomery": (MONT_PROCESSED, "external")},
                          f"{RUNS_DIR}/eval/{Path(run_dir).name}", PROCESSED)
+    runs_volume.commit()
+    return report
+
+
+@app.function(cpu=4, memory=16384, timeout=60 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def evaluate_multitask_remote(run_dir: str) -> dict:
+    """E11-01: score the frozen two-task model once on the combined locked test split.
+
+    The combined set holds the Shenzhen held-out TB rows and the RSNA test rows. The
+    per-task operating points are provisional (90% sensitivity on validation) until E6-01
+    writes the shipped cuts. Refuses if this run was already scored.
+    """
+    _train_code()
+    import evaluate as ev
+
+    runs_volume.reload()
+    data_volume.reload()
+    report = ev.evaluate_multitask(
+        run_dir,
+        {"combined_test": (MULTITASK, "test")},
+        f"{RUNS_DIR}/eval_multitask/{Path(run_dir).name}",
+        MULTITASK,
+        int8=False,
+    )
     runs_volume.commit()
     return report
 
@@ -571,6 +598,17 @@ def evaluate(summary: str = "", backbone: str = "efficientnet_lite0"):
     print(f"\nSaved to {dest.relative_to(REPO)}. Then, for subgroups (personal data stays on this machine):")
     print("    modal volume get --force triagelens-runs /eval ml/runs/")
     print(f"    python3 ml/train/subgroups.py ml/runs/eval/{Path(run_dir).name}")
+
+
+@app.local_entrypoint()
+def evaluate_multitask(run_dir: str):
+    """ONE-TIME score of the frozen two-task model on the combined test split.
+
+    run_dir is the frozen seed on the runs volume, for example
+    /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z.
+    The operating points are provisional until E6-01 writes the shipped cuts.
+    """
+    print(json.dumps(evaluate_multitask_remote.remote(run_dir), indent=2))
 
 
 @app.local_entrypoint()

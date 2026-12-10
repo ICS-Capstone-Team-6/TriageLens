@@ -2,6 +2,7 @@
 // large targets that fill the screen (Fitts; Hick: two choices). The scan tile shows a film
 // being swept, the dictation tile a voice; each grows into its screen through a view
 // transition where the browser has one (sky.css), and simply opens where it does not.
+import { readDraft } from '../lib/dictation/draft';
 import { t } from '../strings';
 import { ArrowRight, Film, Mark, Wifi, WifiOff } from '../ui/icons';
 import { Dock, type Tab } from '../ui/kit';
@@ -42,7 +43,7 @@ export function Start({ tabs, online, clinician, onPick }: { tabs: { id: Tab; hr
           </span>
           <span className="mode-text">
             <span className="mode-name">{t('start_dictate')}</span>
-            <span className="mode-sub">{t(online ? 'start_dictate_on' : 'start_dictate_off')}</span>
+            <span className="mode-sub">{readDraft() ? t('start_dictate_draft') : t(online ? 'start_dictate_on' : 'start_dictate_off')}</span>
           </span>
           <span className="mode-go" aria-hidden="true"><ArrowRight size={20} /></span>
         </a>

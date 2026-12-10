@@ -96,7 +96,7 @@ For the ADR-4 comparison, train two single-task models with `train.py`: TB on Sh
 and pneumonia on the RSNA prepared folder. Compare each task's validation AUROC with the
 multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse.
 
-### Status on 8 December 2026
+### Status on 9 December 2026
 
 | Step | Result |
 | --- | --- |
@@ -105,6 +105,7 @@ multi-task run. Multi-task is kept if neither task is more than 0.02 AUROC worse
 | Pneumonia single-task baseline, seed 1 | Validation AUROC **0.8804** [0.8690, 0.8916], best epoch 9 of 17, run `/runs/rsna/efficientnet_lite0_seed1_20261206T185916Z` |
 | Frozen TB baseline, Shenzhen v2 validation | 0.922 (sd 0.005) over three seeds, 94 images |
 | Multi-task, three seeds | TB **0.9188** (sd 0.0182), pneumonia **0.8808** (sd 0.0046); median seed 2, mean validation AUROC 0.9013 |
+| Internal test, seed 2 (one-shot) | TB **0.9847** [0.9604, 0.9991], n=93; pneumonia **0.8744** [0.8627, 0.8859], n=4,300; checkpoint `cb581468...` |
 
 **ADR-4 decision (8 Dec 2026): keep multi-task.** The multi-task mean over three seeds is TB
 0.9188 (sd 0.0182) and pneumonia 0.8808 (sd 0.0046). The separate baselines are TB 0.922
@@ -119,7 +120,25 @@ Freeze the median seed by mean validation AUROC, which is **seed 2 (0.9013)**, n
 seed. The TB comparison is noisy: 94 validation images, 49 with TB, so a 0.02 difference sits
 below the interval. The TB score still follows image shape: within-class correlations -0.21 to
 -0.43 and aspect alone 0.697 AUROC. Report both limits in the model card. The test splits were
-not read.
+not read at the time of the ADR-4 decision; they were scored once for seed 2 on 9 Dec 2026.
+
+**Internal test (9 Dec 2026, one-shot).** Seed 2, checkpoint
+`cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d`, code commit `31e7fc0`,
+trained on the pre-fix combined hash `4ca0cd37b46e7fdd`. Run
+`/runs/eval_multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z`.
+
+| Task | n | Positives | AUROC [95% CI] | Sensitivity at cut | Specificity at cut |
+| --- | --- | --- | --- | --- | --- |
+| TB (Shenzhen held-out) | 93 | 47 | **0.9847** [0.9604, 0.9991] | 0.957 [0.858, 0.988] | 0.783 [0.644, 0.877] |
+| Pneumonia (RSNA test) | 4,300 | 1,016 | **0.8744** [0.8627, 0.8859] | 0.900 [0.880, 0.917] | 0.643 [0.627, 0.660] |
+
+The operating points are the provisional 90%-sensitivity validation cuts (TB probability
+0.1238, pneumonia 0.0913); E6-01 sets the shipped three-zone cuts. Border-masked AUROC: TB
+0.9713 (drop 0.0134), pneumonia 0.8746 (drop -0.0001). TB shape check: aspect alone 0.7158,
+within-class correlations -0.090 (normal) and -0.123 (TB), better than validation but still a
+limit. The pneumonia shape check is undefined because every RSNA image is square. These are
+internal test numbers, not external validation. The test splits are now locked for this
+candidate.
 
 External pneumonia validation is not available for this freeze. VinDr-CXR and BRAX both need
 PhysioNet credentialing, CITI training and a data use agreement, and neither was requested in

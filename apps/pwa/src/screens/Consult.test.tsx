@@ -3,23 +3,24 @@
 // next step (never an all-clear), and AI suggestions only for clinicians, each medicine
 // decided before saving, nothing of the transcript in what is saved.
 import { act } from 'react';
+import { clearDraft } from '../lib/dictation/draft';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultDeps, Decision, SuggestResult } from '../lib/dictation/consult';
-import type { Engine, EngineEvents } from '../lib/dictation/speech';
+import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
 import { FORBIDDEN, render, type Rendered } from '../test/render';
 import { Consult } from './Consult';
 
 let r: Rendered | undefined;
-afterEach(() => { r?.unmount(); r = undefined; });
+afterEach(() => { r?.unmount(); r = undefined; clearDraft(); });
 
 const TALK = '34-year-old man, coughing for three weeks with night sweats. Oxygen 86%, pulse 104.';
 
-function fakeEngine() {
+function fakeEngine(id: EngineId = 'moonshine-tiny-int8') {
   const box: { ev: EngineEvents | null; started: number } = { ev: null, started: 0 };
   const make = (_id: unknown, ev: EngineEvents): Engine => {
     box.ev = ev;
-    return { id: 'moonshine-tiny-int8', start: async () => { box.started++; }, pause() {}, resume() {}, stop: async () => {} };
+    return { id, start: async () => { box.started++; }, pause() {}, resume() {}, stop: async () => {} };
   };
   return { box, make };
 }
@@ -40,8 +41,8 @@ function deps(clinician: boolean, save = vi.fn(async (_d: Decision) => true)): C
 const directory = { load: async () => ({ savedAt: '', facilities: [] }), ownFacilityId: async () => null };
 const button = (el: HTMLElement, name: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === name || b.getAttribute('aria-label') === name) as HTMLButtonElement;
 
-async function talk(d: ConsultDeps, words = TALK) {
-  const { box, make } = fakeEngine();
+async function talk(d: ConsultDeps, words = TALK, engineId?: EngineId) {
+  const { box, make } = fakeEngine(engineId);
   r = await render(<Consult deps={d} directory={directory} onLeave={() => {}} makeEngine={make} />);
   const start = button(r.el, t('dx_start'));
   expect(start.disabled).toBe(true); // consent first
@@ -220,5 +221,163 @@ describe('Consult', () => {
     expect(r!.text()).toContain(t('ai_meds_hidden_age'));
     expect(r!.text()).not.toContain('Paracetamol');
     expect(button(r!.el, t('ai_save')).disabled).toBe(false);
+  });
+
+  it('online, adds the key points MedGemma heard that the word list missed, marked and removable (ADR-30)', async () => {
+    const extract = vi.fn(async () => ({ ok: true as const, modelVersion: 'm', promptVersion: 'keypoints-prompt-v1', points: [
+      { group: 'symptom' as const, label: 'Gums oozing', value: 'Yes', present: true, quote: 'gums oozing since Sunday' },
+      { group: 'history' as const, label: 'Invented thing', value: 'Yes', present: true, quote: 'words nobody said at all' },
+    ] }));
+    await talk({ ...deps(false), extract }, `${TALK} Her gums oozing since Sunday.`, 'web-speech');
+    await r!.click(button(r!.el, t('dx_finish')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+    expect(extract).toHaveBeenCalledTimes(1);
+    const list = () => r!.el.querySelector('[aria-labelledby="dx-points"]')!.textContent!;
+    expect(list()).not.toContain('Invented thing'); // its words are not in the transcript
+    expect(list()).toContain('Gums oozing');
+    expect(list()).toContain(t('dx_heard_ai', { q: 'gums oozing since Sunday' }));
+    expect(list()).toContain(t('dx_ai_added', { n: 1 }));
+    await r!.click(button(r!.el, t('dx_remove', { label: 'Gums oozing' })));
+    expect(list()).not.toContain('Gums oozing');
+  });
+
+  it('recorded "on this phone": the notes never go to MedGemma, even with signal (H27)', async () => {
+    const extract = vi.fn();
+    await talk({ ...deps(false), extract });
+    await r!.click(button(r!.el, t('dx_finish')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+    expect(extract).not.toHaveBeenCalled();
+    expect(r!.el.textContent).toContain(t('dx_ai_on_phone'));
+  });
+
+  it('offline, says the key points come from the word list only and does not call MedGemma', async () => {
+    const extract = vi.fn();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    try {
+      await talk({ ...deps(false), extract }, TALK, 'web-speech');
+      await r!.click(button(r!.el, t('dx_finish')));
+      await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+      expect(extract).not.toHaveBeenCalled();
+      expect(r!.el.textContent).toContain(t('dx_ai_offline'));
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    }
+  });
+
+  it('AI answer says how serious it is and lists the nearest facilities with the services it named', async () => {
+    const own = { id: 'own', name: 'FAKE Own Clinic', district: 'Demo', region: 'Demo', lat: 5.6, lng: -0.19, phone: '+233000000001', openingHours: null, services: [], servicesConfirmedAt: null };
+    const far = { ...own, id: 'far', name: 'FAKE Far Hospital', lat: 6.7, lng: -1.6, services: ['oxygen', 'inpatient'] };
+    const near = { ...own, id: 'near', name: 'FAKE Near Hospital', lat: 5.65, lng: -0.2, services: ['oxygen', 'inpatient'] };
+    const dir = { load: async () => ({ savedAt: '', facilities: [own, far, near] }), ownFacilityId: async () => 'own' };
+    const urgent = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'refer_urgently', agree: 2, split: { refer_urgently: 2, refer: 0, manage_here: 3 }, reason: 'r', services: ['oxygen', 'teleport'], tests: [] }, redFlags: ['low oxygen'] } } as SuggestResult;
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={{ ...deps(true), suggest: async () => urgent }} directory={dir} onLeave={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('ai_ask')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 0)); });
+    const head = r.el.querySelector('.ai .dx-step')!;
+    expect(head.className).toContain('zone-refer_now');
+    expect(head.textContent).toContain(t('ai_serious_refer_urgently'));
+    expect(head.textContent).toContain('low oxygen');
+    const places = [...r.el.querySelectorAll('.ai .place-list b')].map((b) => b.textContent);
+    expect(places).toEqual(['FAKE Near Hospital', 'FAKE Far Hospital']); // nearest first; the clinic itself is left out
+    await r.click(button(r.el, t('ai_act_manage_here')));
+    expect(r.el.querySelector('.ai .place-list')).toBeNull(); // only a referral lists facilities
+  });
+
+  it('AI "manage here" is never shown as low risk', async () => {
+    const calm = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'manage_here', agree: 5, split: { refer_urgently: 0, refer: 0, manage_here: 5 }, reason: 'r', services: [], tests: [] } } } as SuggestResult;
+    await talk({ ...deps(true), suggest: async () => calm }, '40 year old woman with a headache since yesterday, blood pressure 120 over 80.');
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    const head = r!.el.querySelector('.ai .dx-step')!;
+    expect(head.textContent).toContain(t('ai_serious_manage_here'));
+    expect(head.className).not.toContain('zone-low');
+  });
+
+  it('AI heading follows the rules up: rules say refer, AI says manage here', async () => {
+    const calm = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'manage_here', agree: 5, split: { refer_urgently: 0, refer: 0, manage_here: 5 }, reason: 'r', services: ['herbalist'], tests: [] } } } as SuggestResult;
+    await talk({ ...deps(true), suggest: async () => calm }); // TALK has oxygen 86%: the rules refer
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    const head = r!.el.querySelector('.ai .dx-step')!;
+    expect(head.textContent).toContain(t('ai_serious_refer'));
+    expect(head.className).toContain('zone-unsure');
+    expect(r!.el.querySelector('.ai')!.textContent).toContain('herbalist'); // unknown services still shown
+    expect(r!.el.querySelector('.ai')!.textContent).toContain(t('ai_places_unknown'));
+  });
+
+  it('keeps the notes when the worker leaves to scan, and brings them back (memory only)', async () => {
+    const { box, make } = fakeEngine();
+    const onScan = vi.fn();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={onScan} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_scan')));
+    expect(onScan).toHaveBeenCalledTimes(1);
+    r.unmount();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    // Back again: first asked whether this is the same person; nothing else shows until then (H29).
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={onScan} makeEngine={make} />);
+    expect(r.el.textContent).toContain(t('dx_back_body'));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')).toBeNull();
+    expect(r.el.textContent).not.toContain('Oxygen');
+    await r.click(button(r.el, t('dx_back_yes')));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).toContain('Oxygen');
+    expect(r.el.querySelector('textarea')!.value).toContain('night sweats');
+  });
+
+  it('leaving asks: keep the notes, clear them, or stay; clearing drops them', async () => {
+    const { box, make } = fakeEngine();
+    const onLeave = vi.fn();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={onLeave} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_finish_consult')));
+    await r.click(button(r.el, t('dx_leave_yes')));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={onLeave} makeEngine={make} />);
+    expect(r.el.querySelector('textarea')).toBeNull(); // a fresh consult
+  });
+
+  it('a removed red flag stays removed after leaving and coming back', async () => {
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    const x = button(r.el, t('dx_remove', { label: 'Pulse' }));
+    await r.click(x);
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).not.toContain('Pulse');
+    await r.click(button(r.el, t('dx_scan')));
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} makeEngine={make} />);
+    await r.click(button(r.el, t('dx_back_yes')));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).not.toContain('Pulse');
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).toContain('Oxygen');
+  });
+
+  it('not the same person: clears the notes and asks for consent again', async () => {
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_scan')));
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} makeEngine={make} />);
+    await r.click(button(r.el, t('dx_back_no')));
+    expect(button(r.el, t('dx_start')).disabled).toBe(true); // consent first, again
+    expect(r.el.textContent).not.toContain('night sweats');
   });
 });

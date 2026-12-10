@@ -1,7 +1,7 @@
 // Development-only stand-in for the clinician AI suggestions (E8-11), so the screen can be
 // clicked through with no model server. Every answer is made up and labelled as a demo; the
 // demo user is a clinician. Nothing is sent anywhere and nothing is saved.
-import type { ConsultDeps, Suggestion } from '../lib/dictation/consult';
+import type { AiPoint, ConsultDeps, Suggestion } from '../lib/dictation/consult';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -40,7 +40,25 @@ function made(transcript: string): Suggestion {
   };
 }
 
+// Made-up key points, as MedGemma would return them: only phrases that are in the transcript.
+const DEMO_POINTS: [RegExp, AiPoint['group'], string][] = [
+  [/(?:hemorrhage|haemorrhage|bleeding) in (?:her|his|their|the) (?:right |left )?eye/i, 'symptom', 'Bleeding in the eye'],
+  [/internal bleeding/i, 'symptom', 'Internal bleeding'],
+  [/seemed confused|is confused/i, 'symptom', 'Confusion'],
+  [/stopped (?:her|his|their) blood pressure tablets[^.]*/i, 'history', 'Stopped blood pressure tablets'],
+  [/chest pain when she breathes in/i, 'symptom', 'Chest pain on breathing in'],
+  [/since this morning/i, 'complaint', 'Started this morning'],
+];
+
 export const demoConsult: ConsultDeps = {
+  async extract(transcript) {
+    await wait(1800);
+    const points = DEMO_POINTS.flatMap(([re, group, label]) => {
+      const m = re.exec(transcript);
+      return m ? [{ group, label, value: 'Yes', present: true, quote: m[0] }] : [];
+    });
+    return { ok: true, points, modelVersion: 'demo-stand-in', promptVersion: 'demo' };
+  },
   isClinician: async () => true,
   warm: async () => {},
   async suggest(input) {

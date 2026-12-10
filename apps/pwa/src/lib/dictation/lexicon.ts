@@ -9,20 +9,23 @@ export interface Term {
 }
 
 export const SYMPTOMS: Term[] = [
-  { key: 'cough_blood', label: 'Coughing blood', says: ['cough(?:ing|s|ed)? (?:up )?blood', 'blood in (?:the |his |her )?(?:sputum|phlegm|spit)', 'ha?emoptysis', 'spit(?:s|ting)? blood'] },
+  { key: 'cough_blood', label: 'Coughing blood', says: ['cough(?:ing|s|ed)? (?:up )?blood', 'blood in (?:the |his |her |their )?(?:sputum|phlegm|spit)', 'ha?emoptysis', 'spit(?:s|ting)? blood'] },
+  { key: 'eye_bleeding', label: 'Bleeding in the eye', says: ['(?:ha?emorrhag(?:e|ing)|bleed(?:s|ing)?|blood) (?:in|from|into) (?:the |his |her |their |my )?(?:right |left |both )?eyes?', '(?:right |left )?eyes? (?:is |are |was |were )?bleeding', '(?:vitreous|retinal|subconjunctival) (?:ha?emorrhage|bleed(?:ing)?)'] },
+  { key: 'internal_bleeding', label: 'Internal bleeding', says: ['internal(?:ly)? (?:bleed(?:s|ing)?|ha?emorrhag(?:e|ing))', 'bleed(?:s|ing)? internally'] },
+  { key: 'bleeding', label: 'Bleeding', says: ['bleed(?:s|ing)?', 'bled', 'ha?emorrhag(?:e|es|ing)', 'blood loss', '(?:losing|lost) (?:a lot of |much )?blood', 'vomit(?:s|ed|ing)? blood', 'blood in (?:the |his |her |their )?(?:stool|stools|urine|vomit)'] },
   { key: 'cough', label: 'Cough', says: ['cough(?:ing|s|ed)?'] },
   { key: 'fever', label: 'Fever', says: ['fevers?', 'feverish', 'hot body', 'body (?:is |was |feels |feeling )?hot', 'pyrexi(?:a|al)', 'high temperature'] },
   { key: 'night_sweats', label: 'Night sweats', says: ['night sweats?', 'sweat(?:s|ing)? (?:a lot )?(?:at|in the) night', 'wakes? up (?:wet|sweating|soaked)'] },
   { key: 'weight_loss', label: 'Weight loss', says: ['weight loss', '(?:has |have |had )?lost (?:some |a lot of )?weight', 'losing weight', '(?:getting|becoming|become|became|grown) (?:very )?thin', 'clothes (?:are|have become) (?:loose|big)'] },
   { key: 'breathless', label: 'Difficulty breathing', says: ['short(?:ness)? of breath', 'breathless(?:ness)?', 'difficulty (?:in )?breathing', "(?:can't|cannot|can not) breathe(?: well)?", 'hard to breathe', 'dyspno?ea', 'struggling to breathe', 'breathing (?:is )?(?:fast|difficult|hard)'] },
-  { key: 'chest_pain', label: 'Chest pain', says: ['chest pains?', 'pain in (?:the |his |her |my )?chest', 'chest (?:is |was )?paining'] },
-  { key: 'headache', label: 'Headache', says: ['headaches?', 'head (?:is |was )?(?:paining|aching)', 'pain in (?:the |his |her |my )?head'] },
+  { key: 'chest_pain', label: 'Chest pain', says: ['chest pains?', 'pain in (?:the |his |her |their |my )?chest', 'chest (?:is |was )?paining'] },
+  { key: 'headache', label: 'Headache', says: ['headaches?', 'head (?:is |was )?(?:paining|aching)', 'pain in (?:the |his |her |their |my )?head'] },
   { key: 'body_pains', label: 'Body pains', says: ['body pains?', '(?:whole )?body (?:is |was )?paining', 'body aches?', 'joint pains?'] },
   { key: 'vomiting', label: 'Vomiting', says: ['vomit(?:ing|s|ed)?', 'throwing up'] },
   { key: 'diarrhoea', label: 'Diarrhoea', says: ['diarrh?o?ea', 'running stomach', 'loose stools?', 'watery stools?'] },
-  { key: 'abdominal_pain', label: 'Abdominal pain', says: ['abdominal pains?', 'stomach (?:pain|ache)s?', 'stomach (?:is |was )?paining', 'pain in (?:the |his |her |my )?(?:stomach|belly|abdomen)'] },
+  { key: 'abdominal_pain', label: 'Abdominal pain', says: ['abdominal pains?', 'stomach (?:pain|ache)s?', 'stomach (?:is |was )?paining', 'pain in (?:the |his |her |their |my )?(?:stomach|belly|abdomen)'] },
   { key: 'tiredness', label: 'Tiredness', says: ['tired(?:ness)?', 'fatigue', 'weak(?:ness)?', 'no strength', 'lack of energy'] },
-  { key: 'poor_appetite', label: 'Poor appetite', says: ['(?:loss of|lost (?:his |her |the )?|no |poor )appetite', 'not eating(?: well)?'] },
+  { key: 'poor_appetite', label: 'Poor appetite', says: ['(?:loss of|lost (?:his |her |their |the )?|no |poor )appetite', 'not eating(?: well)?'] },
   { key: 'dizziness', label: 'Dizziness', says: ['dizz(?:y|iness)', 'light ?headed'] },
   { key: 'blurred_vision', label: 'Blurred vision', says: ['blurr?(?:ed|y) (?:vision|eyes?)', "(?:can't|cannot) see (?:well|clearly)", 'eyes? (?:are |is )?blurr?(?:y|ed)', 'vision (?:is )?(?:poor|bad|blurr?(?:y|ed))'] },
   { key: 'frequent_urination', label: 'Passing urine often', says: ['frequent urination', 'urinat(?:es|ing) (?:a lot|often|frequently)', 'passing urine (?:a lot|often|frequently)', 'polyuria'] },
@@ -32,6 +35,9 @@ export const SYMPTOMS: Term[] = [
   { key: 'convulsions', label: 'Convulsions', says: ['convulsions?', 'convulsing', 'fits', 'seizures?'] },
   { key: 'jaundice', label: 'Yellow eyes', says: ['jaundice(?:d)?', 'yellow (?:eyes|skin)', 'eyes (?:are |look )?yellow'] },
   { key: 'sore_throat', label: 'Sore throat', says: ['sore throat', 'throat (?:is )?paining'] },
+  { key: 'eye_pain', label: 'Eye pain', says: ['eye pains?', 'pain in (?:the |his |her |their |my )?(?:right |left |both )?eyes?', 'eyes? (?:is |are )?paining', 'painful (?:right |left )?eyes?'] },
+  { key: 'vision_loss', label: 'Sudden loss of sight', says: ['(?:sudden(?:ly)? )?(?:loss of |lost (?:his |her |their )?)(?:vision|sight)', "(?:can't|cannot|can not) see(?! (?:well|clearly))", 'gone blind', 'went blind'] },
+  { key: 'confusion', label: 'Confused or very drowsy', says: ['confus(?:ed|ion)', 'unconscious(?:ness)?', 'not (?:fully )?conscious', '(?:very )?drowsy', 'not responding', 'unresponsive', '(?:collapsed|fainted|passed out)'] },
   { key: 'rash', label: 'Rash', says: ['rash(?:es)?', 'skin eruption'] },
 ];
 

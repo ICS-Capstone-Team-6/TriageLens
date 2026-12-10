@@ -17,6 +17,7 @@ import { Home, useOnline } from './screens/Home';
 import { Start } from './screens/Start';
 import { Consult } from './screens/Consult';
 import { realConsult, type ConsultDeps } from './lib/dictation/consult';
+import { clearDraft } from './lib/dictation/draft';
 import { SignIn } from './screens/SignIn';
 import { Blocked, Checking, ErrorScreen, Retake, Result } from './screens/Flow';
 import { Referral, type ReferralDeps } from './screens/Referral';
@@ -157,7 +158,9 @@ export function App({ demo }: { demo?: DemoHooks }) {
     startModel();
     if (supabase) {
       void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
-      const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(Boolean(session)));
+      // However the session ends (sign-out, expiry, another tab), kept consult notes go with it,
+      // so the next worker never sees them (H29).
+      const { data } = supabase.auth.onAuthStateChange((_e, session) => { if (!session) clearDraft(); setSignedIn(Boolean(session)); });
       return () => data.subscription.unsubscribe();
     }
   }, []);
@@ -256,7 +259,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} />;
   if (route === 'consult') {
     const dir = demo ? demo.referral : realReferral;
-    return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} />;
+    return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} onScan={() => go('#/scan')} />;
   }
   if (route === 'map' && (demo || backendConfigured)) return <MapScreen deps={demo ? demo.referral : realReferral} dock={<Dock current="map" tabs={tabs} />} />;
   if (route === 'referrals' && (demo || backendConfigured)) return <Inbox deps={demo ? demo.inbox : realInbox} ambulance={amb} onBack={() => go('#/')} dock={<Dock current="referrals" tabs={tabs} />} />;
@@ -335,7 +338,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
           modelReady={typeof model === 'object'}
           onMonitor={() => go('#/monitor')}
           tabs={tabs}
-          onSignOut={supabase && !demo ? () => { void forgetKeys(); void supabase!.auth.signOut(); } : null}
+          onSignOut={supabase && !demo ? () => { clearDraft(); void forgetKeys(); void supabase!.auth.signOut(); } : null}
           backendNote={!backendConfigured && !demo}
           demo={Boolean(demo)}
         />

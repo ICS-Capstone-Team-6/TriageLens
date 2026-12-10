@@ -2,13 +2,15 @@
 // they are heard and the key points (person, complaint, symptoms, vital signs, history,
 // medicines, allergies) fill in beside them. Then they check the notes, see the next step
 // from the versioned rules with the nearest facilities that have the services, and a
-// clinician can ask MedGemma for suggestions (ConsultAi.tsx).
+// clinician can ask MedGemma for suggestions (ConsultAi.tsx). When online, MedGemma also reads
+// the transcript once for key points the word list missed (ADR-30); offline, the list is all.
 // Nothing here is stored: no audio ever, and the text lives in memory until Finish.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
 import { DICTATION_RULES, flagsFor, nextStep, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
-import type { ConsultDeps } from '../lib/dictation/consult';
+import type { AiPoint, ConsultDeps } from '../lib/dictation/consult';
+import { mergeAiPoints } from '../lib/dictation/aiPoints';
 import { nearestWith, type Places } from '../lib/dictation/nearby';
 import type { DirectoryCache } from '../lib/referral/api';
 import type { ServiceTag } from '../lib/referral/rules';
@@ -17,7 +19,7 @@ import { Close, Copy, Info, Keyboard, Mic, Pause, ZoneIcon } from '../ui/icons';
 import { Foot, Notice, Sheet, TopBar } from '../ui/kit';
 import { useOnline } from './Home';
 import { ConsultAi } from './ConsultAi';
-import { consultAiOn } from '../lib/dictation/flags';
+import { aiKeyPointsOn, consultAiOn } from '../lib/dictation/flags';
 
 export interface ConsultProps {
   deps: ConsultDeps;
@@ -107,6 +109,8 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const [leaving, setLeaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [clinician, setClinician] = useState(false);
+  const [aiPts, setAiPts] = useState<AiPoint[]>([]);
+  const [aiState, setAiState] = useState<'idle' | 'reading' | 'done' | 'offline' | 'failed'>('idle');
   const engine = useRef<Engine | null>(null);
   const ring = useRef<HTMLSpanElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -133,7 +137,23 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   const live = draft ? `${text}${text ? ' ' : ''}${draft}` : text;
   const draftFrom = draft ? (text ? text.length + 1 : 0) : live.length;
   const heard = useMemo(() => extract(live), [live]);
-  const found = useMemo(() => applyEdits(phase === 'review' ? extract(text).findings : heard.findings, edits, removed), [phase, text, heard, edits, removed]);
+  const found = useMemo(() => applyEdits(phase === 'review' ? mergeAiPoints(extract(text).findings, aiPts, text) : heard.findings, edits, removed), [phase, text, heard, aiPts, edits, removed]);
+  const aiAdded = found.filter((f) => f.source === 'medgemma').length;
+
+  // ADR-30: on review, MedGemma reads the transcript once (again after the text is changed).
+  useEffect(() => {
+    if (phase !== 'review' || !aiKeyPointsOn || !deps.extract || text.trim().length < 20) return;
+    if (!online) { setAiState('offline'); return; }
+    let on = true;
+    setAiState('reading');
+    const id = setTimeout(() => {
+      void deps.extract!(text).then((r) => {
+        if (!on) return;
+        if (r.ok) { setAiPts(r.points); setAiState('done'); } else setAiState(r.error === 'offline' ? 'offline' : 'failed');
+      });
+    }, 700);
+    return () => { on = false; clearTimeout(id); };
+  }, [phase, text, online, deps]);
   const missing = useMemo(() => (phase === 'review' ? extract(text).missing : heard.missing), [phase, text, heard]);
   const step: NextStep = useMemo(() => nextStep(found, DICTATION_RULES), [found]);
   const levels = useMemo(() => {
@@ -245,6 +265,9 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
 
           <section className="stack" aria-labelledby="dx-points">
             <h2 id="dx-points" className="t-sub">{t('dx_points')}</h2>
+            {aiKeyPointsOn && aiState !== 'idle' && (
+              <p className="t-small" role="status">{aiState === 'reading' ? t('dx_ai_reading') : aiState === 'offline' ? t('dx_ai_offline') : aiState === 'failed' ? t('dx_ai_failed') : aiAdded ? t('dx_ai_added', { n: aiAdded }) : t('dx_ai_none')}</p>
+            )}
             {found.length === 0 && <p className="t-small">{t('dx_empty')}</p>}
             {grouped(found).map(([g, list]) => (
               <div key={g} className="kp-group">
@@ -276,7 +299,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
                           <button className="rv-main" type="button" aria-label={t('dx_change', { label: f.label })} onClick={() => { setEditing(f.id); setEditDraft(edits[f.id] ?? f.value); setSure(null); }}>
                             <span className="rv-label">{f.label}</span>
                             <span className="rv-value num">{f.present ? f.value : t('dx_said_no')}{levels.get(f.id) && <FlagTag level={levels.get(f.id)!} />}</span>
-                            {f.quote && f.source !== 'edited' && <span className="rv-quote">{t('dx_heard', { q: f.quote })}</span>}
+                            {f.quote && f.source !== 'edited' && <span className="rv-quote">{t(f.source === 'medgemma' ? 'dx_heard_ai' : 'dx_heard', { q: f.quote })}</span>}
                           </button>
                           <button className="round rv-x" type="button" aria-label={t(sure === f.id ? 'dx_remove_sure' : 'dx_remove', { label: f.label })}
                             onClick={() => {
@@ -336,7 +359,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span className="check-text">
               <span className="check-label">{t('dx_consent')}</span>
-              <span className="hint">{t('dx_consent_hint')}</span>
+              <span className="hint">{t(aiKeyPointsOn ? 'dx_consent_hint_ai' : 'dx_consent_hint')}</span>
             </span>
           </label>
           {online && webOk && (

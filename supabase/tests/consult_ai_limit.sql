@@ -46,9 +46,21 @@ begin
   perform set_config('request.jwt.claim.sub', nurse::text, true);
   set local role authenticated;
   begin perform public.take_consult_ai_call('ask'); raise exception 'Nurse unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
+  begin perform public.take_consult_ai_call('warm'); raise exception 'Nurse warm unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
+  -- ADR-30: key points are for any active worker, with their own count (30 an hour).
+  for i in 1..30 loop
+    assert public.take_consult_ai_call('extract')->>'ok' = 'true', format('extract %s allowed', i);
+  end loop;
+  assert public.take_consult_ai_call('extract')->>'ok' = 'false', 'extract 31 refused';
   reset role;
 
-  assert n = 4, format('expected 4 refusals, got %s', n);
+  -- A disabled worker gets no key points.
+  update public.profiles set disabled_at = now() where id = nurse;
+  set local role authenticated;
+  begin perform public.take_consult_ai_call('extract'); raise exception 'Disabled user unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
+  reset role;
+
+  assert n = 6, format('expected 6 refusals, got %s', n);
   raise notice 'consult_ai_limit: all checks passed';
 end;
 $$;

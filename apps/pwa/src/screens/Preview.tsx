@@ -14,12 +14,14 @@ const versions = { model: 'efficientnet_lite0_seed1_20261021T114608Z', threshold
 const noop = () => {};
 
 // A scripted speaker for the dictation preview: one phrase every 1.4 s, with a draft first.
-// ?preview=consult&s=tb|refer|calm|error&role=worker picks the scenario (fake people only).
+// ?preview=consult&s=tb|refer|eye|calm|error&role=worker picks the scenario (fake people only).
 const SCRIPTS: Record<string, string[]> = {
   tb: ['Thirty four year old man, came with a cough for three weeks.', 'He has night sweats and has lost weight.', 'No chest pain. Known sugar patient on metformin.',
     'Blood pressure 132 over 84, pulse 104, temperature 38.4.', 'Oxygen 93 percent on room air.'],
   refer: ['Fifty two year old woman, very short of breath since this morning.', 'She has chest pain when she breathes in.', 'Breathing rate 32, oxygen 86 percent.',
     'Pulse 128, blood pressure 96 over 60.', 'Allergic to penicillin.'],
+  eye: ['Forty year old woman with a hemorrhage in her right eye since this morning.', 'She is suffering from a severe headache and her neighbour says she seemed confused.',
+    'Blood pressure 182 over 112, pulse 96.', 'She stopped her blood pressure tablets last month.'],
   calm: ['Twenty eight year old woman with a headache since yesterday.', 'No fever, no cough.', 'Blood pressure 118 over 76, pulse 78, temperature 36.8.', 'Oxygen 98 percent. No known allergies, on no medicines.'],
 };
 const params = new URLSearchParams(location.search);

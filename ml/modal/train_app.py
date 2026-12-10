@@ -29,6 +29,8 @@ Multi-task TB + pneumonia (story E2-03, ADR-4), after uploading the RSNA arrays:
         --init-from /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
     modal run ml/modal/train_app.py::evaluate_multitask \
         --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
+    modal run ml/modal/train_app.py::calibrate_multitask \
+        --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
 
 The training code is plain Python in ml/train/ (ADR-13). This file only moves it to a GPU.
 Raw images are read from the triagelens-data volume, runs are written to triagelens-runs.
@@ -135,6 +137,22 @@ def combine_multitask_remote() -> dict:
         {"shenzhen": ("tb", PROCESSED), "rsna": ("pneumonia", RSNA_PROCESSED)}, MULTITASK)
     data_volume.commit()
     return report
+
+
+@app.function(cpu=4, memory=16384, timeout=60 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def calibrate_multitask_remote(run_dir: str) -> dict:
+    """E6-01: fit per-task temperature and cuts on the combined validation split."""
+    _train_code()
+    import calibrate_multitask as cm
+
+    runs_volume.reload()
+    data_volume.reload()
+    out = f"{RUNS_DIR}/calibration/{Path(run_dir).name}"
+    report, tfile = cm.run(run_dir, MULTITASK, out,
+                           thresholds_path=f"{out}/thresholds-multitask.json")
+    runs_volume.commit()
+    return {"report": report, "thresholds": tfile}
 
 
 @app.function(gpu=GPU, cpu=4, timeout=30 * 60, volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
@@ -339,6 +357,16 @@ def combine():
 @app.local_entrypoint()
 def combine_multitask():
     print(json.dumps(combine_multitask_remote.remote(), indent=2))
+
+
+@app.local_entrypoint()
+def calibrate_multitask(run_dir: str):
+    """E6-01: per-task temperature and cuts on validation.
+
+    Writes the report and a proposed per-condition thresholds file on the runs volume.
+    Download it and wire it into the app with E8-05.
+    """
+    print(json.dumps(calibrate_multitask_remote.remote(run_dir), indent=2))
 
 
 def _check_data(data, sampler):

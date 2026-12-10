@@ -6,10 +6,9 @@
 // Nothing here is stored: no audio ever, and the text lives in memory until Finish.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
-import { DICTATION_RULES, flagsFor, nextStep, type Level, type NextStep } from '../lib/dictation/rules';
+import { DICTATION_RULES, flagsFor, nextStep, RULES_STATE, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
 import type { ConsultDeps } from '../lib/dictation/consult';
-import { nearestWith, type Places } from '../lib/dictation/nearby';
 import type { DirectoryCache } from '../lib/referral/api';
 import type { ServiceTag } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
@@ -17,6 +16,7 @@ import { Close, Copy, Info, Keyboard, Mic, Pause, ZoneIcon } from '../ui/icons';
 import { Foot, Notice, Sheet, TopBar } from '../ui/kit';
 import { useOnline } from './Home';
 import { ConsultAi } from './ConsultAi';
+import { Nearby } from './Nearby';
 import { consultAiOn } from '../lib/dictation/flags';
 
 export interface ConsultProps {
@@ -35,7 +35,6 @@ const ERR: Record<SpeechError, StringKey> = {
 };
 const realEngine = (id: EngineId, ev: EngineEvents): Engine => (id === 'web-speech' ? new WebSpeechEngine(ev) : new MoonshineEngine(ev));
 const svc = (s: ServiceTag) => t(`service_${s}` as StringKey);
-const km = (n: number) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /** Colour of a heard vital: green when captured, the flag's amber or red when a rule trips,
@@ -230,7 +229,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
       <main className="screen consult">
         <TopBar title={t('dx_review')} onBack={askLeave} close />
         <div className="body has-foot">
-          <StepBlock step={step} directory={directory} />
+          <StepBlock step={step} directory={directory} aiHint={clinician && consultAiOn && online} />
 
           {missing.length > 0 && (
             <section className="stack-tight" aria-labelledby="dx-miss">
@@ -305,7 +304,7 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
 
           {/* Each input revision owns its requests and save state. An old reply cannot update the new panel. */}
           {clinician && consultAiOn && (
-            <ConsultAi key={consultRevision} deps={deps} transcript={text} engine={usedEngine} online={online} rulesStep={step.kind}
+            <ConsultAi key={consultRevision} deps={deps} directory={directory} transcript={text} engine={usedEngine} online={online} rulesStep={step.kind}
               age={found.find((f) => f.id === 'bio:age')?.nums?.[0] ?? null}
               notes={found.map((f) => ({ label: `${t(GROUP_KEY[f.group])}: ${f.label}`, value: f.present ? f.value : t('dx_said_no') }))} />
           )}
@@ -418,25 +417,22 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
 }
 
 /** The rules' next step, the services it needs and where to find them. Never an all-clear. */
-function StepBlock({ step, directory }: { step: NextStep; directory: ConsultProps['directory'] }) {
+function StepBlock({ step, directory, aiHint }: { step: NextStep; directory: ConsultProps['directory']; aiHint: boolean }) {
   const needs = step.kind === 'refer' || step.kind === 'tb_test' ? step.needs : [];
-  const [places, setPlaces] = useState<Places | 'loading' | 'no_directory'>('loading');
-  const key = needs.join(',');
-  useEffect(() => {
-    if (!needs.length) return;
-    let on = true;
-    setPlaces('loading');
-    void Promise.all([directory.load(), directory.ownFacilityId()]).then(([d, own]) => {
-      if (!on) return;
-      if (!d) return setPlaces('no_directory');
-      const me = d.facilities.find((f) => f.id === own) ?? null;
-      setPlaces(nearestWith(d.facilities, me, needs, own, new Date()));
-    });
-    return () => { on = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, directory]);
-
-  if (step.kind === 'no_rules') return <Notice tone="danger" role="alert">{t('dx_no_rules')}</Notice>;
+  if (step.kind === 'no_rules') {
+    // 'off': the draft rules are held back until a clinician signs them off (ADR-29); 'broken': a bad file.
+    // Either way nothing here reads as an all-clear (TRD 7.2).
+    // Never the grey "no red flags" card: off is amber (not sure), broken is a red alert (H23).
+    const off = RULES_STATE === 'off';
+    return (
+      <section className={`dx-step ${off ? 'zone-unsure' : 'zone-refer_now'}`} aria-labelledby="dx-next" role={off ? undefined : 'alert'}>
+        <h2 id="dx-next" className="dx-step-name"><ZoneIcon zone={off ? 'unsure' : 'refer_now'} size={24} />{t(off ? 'dx_rules_off' : 'dx_no_rules')}</h2>
+        <p className="dx-step-sub">{t(off ? 'dx_rules_off_sub' : 'dx_no_rules_sub')}</p>
+        {aiHint && <p className="t-small" style={{ color: 'inherit' }}>{t('dx_rules_off_ai')}</p>}
+        <p className="remind" style={{ textAlign: 'left', color: 'inherit' }}>{t('reminder')}</p>
+      </section>
+    );
+  }
   const draftNote = DICTATION_RULES?.status === 'demo_draft' ? <p className="t-cap">{t('dx_rules_draft', { v: DICTATION_RULES.version })}</p> : null;
   if (step.kind === 'none_found') {
     return (
@@ -456,28 +452,7 @@ function StepBlock({ step, directory }: { step: NextStep; directory: ConsultProp
       <p className="dx-step-sub">{t(refer ? 'dx_refer_sub' : 'dx_tb_sub')}</p>
       <ul className="dx-reasons">{step.reasons.map((r) => <li key={r.label}>{r.label}</li>)}</ul>
       {needs.length > 0 && <p className="dx-needs">{t('dx_needs', { list: needs.map(svc).join(', ') })}</p>}
-      <div className="dx-places">
-        {places === 'loading' && <p className="t-small" role="status">{t('dx_places_loading')}</p>}
-        {places === 'no_directory' && <p className="t-small">{t('dx_places_nodir')}</p>}
-        {typeof places === 'object' && places.kind === 'no_location' && <p className="t-small">{t('dx_places_noloc')}</p>}
-        {typeof places === 'object' && places.kind === 'partial' && (
-          <p className="t-small">{places.option ? t('dx_places_partial', { name: places.option.facility.name, km: km(places.option.km) }) : t('dx_places_none')}</p>
-        )}
-        {typeof places === 'object' && places.kind === 'found' && (
-          <>
-            <h3 className="kp-h">{t('dx_places')}</h3>
-            <ul className="place-list">
-              {places.options.map((o) => (
-                <li key={o.facility.id}>
-                  <span><b>{o.facility.name}</b><span className="t-cap" style={{ display: 'block', color: 'inherit' }}>{o.facility.district}{o.openNow === null ? '' : ` · ${t(o.openNow ? 'dx_open' : 'dx_closed')}`}</span></span>
-                  <span className="place-km num">{t('dx_km', { km: km(o.km) })}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="t-cap" style={{ color: 'inherit' }}>{t('dx_straight')}</p>
-          </>
-        )}
-      </div>
+      <Nearby needs={needs} directory={directory} />
       {draftNote}
       <p className="remind" style={{ textAlign: 'left', color: 'inherit' }}>{t('reminder')}</p>
     </section>

@@ -54,7 +54,13 @@ export function parseDictationRules(raw: unknown): DictationRules | null {
 export function usableRules(r: DictationRules | null, draftsAllowed: boolean): DictationRules | null {
   return r && (r.status === 'signed_off' || draftsAllowed) ? r : null;
 }
-export const DICTATION_RULES = usableRules(parseDictationRules(file), draftRulesOn);
+const PARSED = parseDictationRules(file);
+export const DICTATION_RULES = usableRules(PARSED, draftRulesOn);
+/** Why there are no rules: 'off' is a good demo draft held back until a clinician signs it off; 'broken' is a bad file. */
+export function rulesState(parsed: DictationRules | null, usable: DictationRules | null): 'ok' | 'off' | 'broken' {
+  return usable ? 'ok' : parsed ? 'off' : 'broken';
+}
+export const RULES_STATE = rulesState(PARSED, DICTATION_RULES);
 
 export interface Flag { findingId: string | null; label: string; level: Level; needs: ServiceTag[] }
 

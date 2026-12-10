@@ -1,7 +1,7 @@
 # ADR-31. Multi-task thresholds v1: per-condition 95/95 cuts, TB ECE missed
 
-- **Status:** Proposed
-- **Date:** 9 Dec 2026
+- **Status:** Accepted
+- **Date:** 10 Dec 2026 (proposed 9 Dec 2026)
 - **Decided by:** Kweku (safety and ethics) with Chelsea (E6-01 owner since 24 Nov 2026). Needs team agreement; the team lead decides if there is no agreement (Team Rules 2).
 - **Related:** E6-01, E2-03, E11-01, E8-05, TRD 7.2, TRD 9.6, ADR-8, ADR-20, ADR-27, hazard H1, H7
 
@@ -13,8 +13,8 @@ images), and the calibrated value is worse than the raw 0.109. Both conditions m
 95/95 ADR-20 rules on validation, but the cost is a high unsure share: 35.1% for TB and
 42.9% for pneumonia. The internal test confirms it at 35.5% and 44.6%, so the workload is
 not a validation artifact. The app applies the raw cuts, so the zones are unaffected by the
-temperature. Kweku needs to decide whether to keep 95/95 or relax the screen-out to the
-TRD 90% sensitivity target, and whether the unsure workload is acceptable for E8-05.
+temperature. Kweku approved keeping 95/95 for both conditions on 10 Dec 2026. The unsure
+workload is accepted for the freeze and monitored in E8-05 usability.
 
 ## Context
 
@@ -87,15 +87,14 @@ positives and no false referrals, but 93 films give an interval lower bound near
 
 ## Decision
 
-Option 1 for the freeze, subject to Kweku's approval. Keep the 95/95 cuts per condition and
-write the proposed `v2-multitask` file. Record the TB ECE as missed and do not claim TB
+Option 1. The team keeps the 95/95 cuts for both conditions. Kweku approved this on
+10 Dec 2026. Write the `v2-multitask` file. Record the TB ECE as missed and do not claim TB
 calibration. Record the pneumonia ECE as met. The app applies the raw cuts; the calibrated
-values stay information only (ADR-27). The high unsure share is a known cost, handed to
-E8-05 usability rather than tuned away on 94 TB images.
+values stay information only (ADR-27). The high unsure share is accepted for the freeze and
+monitored in E8-05 usability rather than tuned away on 94 TB images. Option 2 is not taken.
 
-If Kweku chooses option 2, the calibration is rerun with a 90% sensitivity screen-out and
-this ADR is superseded by the result. No baseline requirement changes, so no change-log
-entry is needed. A change to the ADR-20 95/95 rule itself would be a separate decision.
+No baseline requirement changes, so no change-log entry is needed. A change to the ADR-20
+95/95 rule itself would be a separate decision.
 
 ## Consequences
 
@@ -121,11 +120,13 @@ Any one of: usability round 1 shows the unsure workload is unacceptable; TB vali
 reaches 300 or more films, enough to judge ECE properly; external pneumonia data arrives;
 the ADR-20 rule changes; or a new model version replaces this checkpoint.
 
-## Review questions for Kweku
+## Decision notes (Kweku, 10 Dec 2026)
 
-1. Keep 95/95, or relax the screen-out to 90% sensitivity for TB and pneumonia?
-2. Is a 42.9% validation and 44.6% internal-test pneumonia unsure share acceptable for the
-   clinic workflow?
-3. Does the TB ECE miss block the app, given the app uses raw cuts and does not display
-   probabilities to health workers?
-4. Does the per-condition zone design (case zone is the worst) stay as TRD 7.2 says?
+1. Keep 95/95 for both TB and pneumonia.
+2. The 42.9% validation and 44.6% internal-test pneumonia unsure share is accepted for the
+   freeze. Usability round 1 monitors it, and the rule is revisited if the workload is
+   unacceptable.
+3. The TB ECE miss does not block the app. The app uses raw cuts and does not display
+   probabilities to health workers.
+4. The per-condition zone design stays as TRD 7.2 says: one zone per condition, and the case
+   zone is the worst condition.

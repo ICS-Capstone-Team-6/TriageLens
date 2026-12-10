@@ -3,6 +3,7 @@
 // next step (never an all-clear), and AI suggestions only for clinicians, each medicine
 // decided before saving, nothing of the transcript in what is saved.
 import { act } from 'react';
+import { clearDraft } from '../lib/dictation/draft';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultDeps, Decision, SuggestResult } from '../lib/dictation/consult';
 import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
@@ -11,7 +12,7 @@ import { FORBIDDEN, render, type Rendered } from '../test/render';
 import { Consult } from './Consult';
 
 let r: Rendered | undefined;
-afterEach(() => { r?.unmount(); r = undefined; });
+afterEach(() => { r?.unmount(); r = undefined; clearDraft(); });
 
 const TALK = '34-year-old man, coughing for three weeks with night sweats. Oxygen 86%, pulse 104.';
 
@@ -308,5 +309,75 @@ describe('Consult', () => {
     expect(r!.el.querySelector('.ai')!.textContent).toContain('herbalist'); // unknown services still shown
     expect(r!.el.querySelector('.ai')!.textContent).toContain(t('ai_places_unknown'));
   });
-});
 
+  it('keeps the notes when the worker leaves to scan, and brings them back (memory only)', async () => {
+    const { box, make } = fakeEngine();
+    const onScan = vi.fn();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={onScan} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_scan')));
+    expect(onScan).toHaveBeenCalledTimes(1);
+    r.unmount();
+    expect(localStorage.length + sessionStorage.length).toBe(0);
+    // Back again: first asked whether this is the same person; nothing else shows until then (H29).
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={onScan} makeEngine={make} />);
+    expect(r.el.textContent).toContain(t('dx_back_body'));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')).toBeNull();
+    expect(r.el.textContent).not.toContain('Oxygen');
+    await r.click(button(r.el, t('dx_back_yes')));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).toContain('Oxygen');
+    expect(r.el.querySelector('textarea')!.value).toContain('night sweats');
+  });
+
+  it('leaving asks: keep the notes, clear them, or stay; clearing drops them', async () => {
+    const { box, make } = fakeEngine();
+    const onLeave = vi.fn();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={onLeave} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_finish_consult')));
+    await r.click(button(r.el, t('dx_leave_yes')));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={onLeave} makeEngine={make} />);
+    expect(r.el.querySelector('textarea')).toBeNull(); // a fresh consult
+  });
+
+  it('a removed red flag stays removed after leaving and coming back', async () => {
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    const x = button(r.el, t('dx_remove', { label: 'Pulse' }));
+    await r.click(x);
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).not.toContain('Pulse');
+    await r.click(button(r.el, t('dx_scan')));
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} makeEngine={make} />);
+    await r.click(button(r.el, t('dx_back_yes')));
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).not.toContain('Pulse');
+    expect(r.el.querySelector('[aria-labelledby="dx-points"]')!.textContent).toContain('Oxygen');
+  });
+
+  it('not the same person: clears the notes and asks for consent again', async () => {
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} onScan={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('dx_scan')));
+    r.unmount();
+    r = await render(<Consult deps={deps(false)} directory={directory} onLeave={() => {}} makeEngine={make} />);
+    await r.click(button(r.el, t('dx_back_no')));
+    expect(button(r.el, t('dx_start')).disabled).toBe(true); // consent first, again
+    expect(r.el.textContent).not.toContain('night sweats');
+  });
+});

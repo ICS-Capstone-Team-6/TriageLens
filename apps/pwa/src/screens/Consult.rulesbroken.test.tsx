@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Engine, EngineEvents } from '../lib/dictation/speech';
 import { t } from '../strings';
 import { FORBIDDEN, render, type Rendered } from '../test/render';
+import { clearDraft } from '../lib/dictation/draft';
 
 vi.mock('../lib/dictation/rules', async (orig) => {
   const real = await orig<typeof import('../lib/dictation/rules')>();
@@ -13,7 +14,7 @@ vi.mock('../lib/dictation/rules', async (orig) => {
 const { Consult } = await import('./Consult');
 
 let r: Rendered | undefined;
-afterEach(() => { r?.unmount(); r = undefined; });
+afterEach(() => { r?.unmount(); r = undefined; clearDraft(); }); // kept notes must not carry into the next test
 
 describe('review with a broken rules file', () => {
   it('shows a red alert, never a calm card', async () => {

@@ -4,13 +4,16 @@
 // from the versioned rules with the nearest facilities that have the services, and a
 // clinician can ask MedGemma for suggestions (ConsultAi.tsx). When online, MedGemma also reads
 // the transcript once for key points the word list missed (ADR-30); offline, the list is all.
-// Nothing here is stored: no audio ever, and the text lives in memory until Finish.
+// Nothing here is stored: no audio ever, and the text lives in memory only. Leaving the screen
+// (for example to scan the person's X-ray) keeps it in memory for 2 hours (draft.ts), so it
+// comes back on return; clearing the consult drops it.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
 import { DICTATION_RULES, flagsFor, nextStep, RULES_STATE, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
 import type { AiPoint, ConsultDeps } from '../lib/dictation/consult';
 import { mergeAiPoints } from '../lib/dictation/aiPoints';
+import { clearDraft, keepDraft, readDraft } from '../lib/dictation/draft';
 import type { DirectoryCache } from '../lib/referral/api';
 import type { ServiceTag } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
@@ -25,6 +28,8 @@ export interface ConsultProps {
   deps: ConsultDeps;
   directory: { load: () => Promise<DirectoryCache | null>; ownFacilityId: () => Promise<string | null> };
   onLeave: () => void;
+  /** Opens the scan; the notes stay in memory for when the worker comes back. */
+  onScan?: () => void;
   /** Tests pass their own engines; the app uses the real ones. */
   makeEngine?: (id: EngineId, ev: EngineEvents) => Engine;
 }
@@ -85,22 +90,29 @@ function grouped(found: Finding[]) {
   return GROUPS.map((g) => [g, found.filter((f) => f.group === g)] as const).filter(([, l]) => l.length > 0);
 }
 
-export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: ConsultProps) {
+export function Consult({ deps, directory, onLeave, onScan, makeEngine = realEngine }: ConsultProps) {
+  // Notes kept from an earlier visit come back as they were; recording does not restart by itself.
+  const [saved] = useState(() => readDraft());
+  // Kept notes are shown only after the worker says they are for the person in front of them (H29).
+  const [confirmed, setConfirmed] = useState(!saved);
   const online = useOnline();
   const webOk = webSpeechAvailable();
-  const [phase, setPhase] = useState<Phase>('setup');
-  const [typed, setTyped] = useState(false);
+  const [phase, setPhase] = useState<Phase>(saved?.phase ?? 'setup');
+  const [typed, setTyped] = useState(saved?.typed ?? false);
   const [engineId, setEngineId] = useState<EngineId>(online && webOk ? 'web-speech' : 'moonshine-tiny-int8');
-  const [usedEngine, setUsedEngine] = useState<EngineId | 'typed'>('typed');
-  const [consent, setConsent] = useState(false);
-  const [text, setText] = useState('');
+  const [usedEngine, setUsedEngine] = useState<EngineId | 'typed'>(saved?.usedEngine ?? 'typed');
+  const [consent, setConsent] = useState(Boolean(saved));
+  const [text, setText] = useState(saved?.text ?? '');
   const [draft, setDraft] = useState('');
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(Boolean(saved));
   const [error, setError] = useState<SpeechError | null>(null);
   const [loadPct, setLoadPct] = useState<number | null>(null);
   const [secs, setSecs] = useState(0);
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [removed, setRemoved] = useState<Set<string>>(new Set());
+  const [edits, setEdits] = useState<Record<string, string>>(saved?.edits ?? {});
+  const [removed, setRemoved] = useState<Set<string>>(new Set(saved?.removed ?? []));
+  useEffect(() => {
+    if (phase !== 'setup') keepDraft({ text, phase, typed, usedEngine, edits, removed: [...removed] });
+  }, [text, phase, typed, usedEngine, edits, removed]);
   const [consultRevision, invalidateSuggestions] = useReducer((revision: number) => revision + 1, 0);
   const [sure, setSure] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
@@ -202,7 +214,11 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
     }
   }
   function pause() { engine.current?.pause(); setPaused(true); }
-  function resume() { setError(null); engine.current?.resume(); setPaused(false); }
+  function resume() {
+    // Back from another screen: the engine was stopped on the way out, so start a new one.
+    if (!engine.current) return void begin();
+    setError(null); engine.current.resume(); setPaused(false);
+  }
   async function finish() {
     await engine.current?.stop();
     engine.current = null;
@@ -228,9 +244,23 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
   function leave() {
     void engine.current?.stop();
     setText(''); setDraft(''); setEdits({}); setRemoved(new Set());
+    clearDraft();
     onLeave();
   }
   const askLeave = () => (text.trim() ? setLeaving(true) : leave());
+  /** Not the same person: drop the kept notes and begin a new consult (consent asked again). */
+  function startFresh() {
+    clearDraft();
+    setText(''); setEdits({}); setRemoved(new Set()); setTyped(false); setUsedEngine('typed');
+    setConsent(false); setPaused(false); setPhase('setup'); setConfirmed(true);
+  }
+  /** Leave with the notes kept in memory (draft.ts). */
+  function stepAway(to: () => void) {
+    void engine.current?.stop();
+    engine.current = null;
+    setLeaving(false);
+    to();
+  }
 
   async function copyNotes() {
     const lines = grouped(found).flatMap(([g, l]) => [`${t(GROUP_KEY[g])}:`, ...l.map((f) => `  ${f.label}: ${f.present ? f.value : t('dx_said_no')}${f.source === 'medgemma' ? ` (${t('dx_ai_mark')})` : ''}`)]);
@@ -242,11 +272,29 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
       <div className="body" style={{ gap: 16, paddingBottom: 28 }}>
         <h2 className="t-title">{t('dx_leave_title')}</h2>
         <p className="t-lead">{t('dx_leave_body')}</p>
-        <button className="btn btn-primary btn-full" type="button" onClick={leave}>{t('dx_leave_yes')}</button>
+        <button className="btn btn-primary btn-full" type="button" onClick={() => stepAway(onLeave)}>{t('dx_leave_keep')}</button>
+        <button className="btn btn-ghost btn-full" type="button" onClick={leave}>{t('dx_leave_yes')}</button>
         <button className="btn btn-ghost btn-full" type="button" onClick={() => setLeaving(false)}>{t('dx_leave_no')}</button>
       </div>
     </Sheet>
   );
+
+  if (!confirmed && saved) {
+    const time = new Date(saved.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return (
+      <main className="screen consult">
+        <TopBar title={t('dx_title')} onBack={() => stepAway(onLeave)} close />
+        <div className="body">
+          <section className="dx-step zone-unsure" aria-labelledby="dx-back">
+            <h2 id="dx-back" className="dx-step-name"><ZoneIcon zone="unsure" size={24} />{t('dx_back_title', { time })}</h2>
+            <p className="dx-step-sub">{t('dx_back_body')}</p>
+          </section>
+          <button className="btn btn-primary btn-full" type="button" onClick={() => setConfirmed(true)}>{t('dx_back_yes')}</button>
+          <button className="btn btn-ghost btn-full" type="button" onClick={startFresh}>{t('dx_back_no')}</button>
+        </div>
+      </main>
+    );
+  }
 
   if (phase === 'review') {
     return (
@@ -320,6 +368,14 @@ export function Consult({ deps, directory, onLeave, makeEngine = realEngine }: C
               </div>
             ))}
           </section>
+
+          {onScan && (
+            <section className="stack-tight" aria-labelledby="dx-scan">
+              <h2 id="dx-scan" className="t-sub">{t('dx_scan_h')}</h2>
+              <p className="t-small">{t('dx_scan_sub')}</p>
+              <button className="btn btn-ghost btn-sm" type="button" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => stepAway(onScan)}>{t('dx_scan')}</button>
+            </section>
+          )}
 
           <details className="must">
             <summary>{t('dx_transcript')}</summary>

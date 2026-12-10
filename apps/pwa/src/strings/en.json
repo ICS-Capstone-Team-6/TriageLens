@@ -569,9 +569,9 @@
   "dx_copy": "Copy notes",
   "dx_copied": "Notes copied",
   "dx_finish_consult": "Finish consult",
-  "dx_leave_title": "Clear this consult?",
-  "dx_leave_body": "Nothing from it is kept on the phone.",
-  "dx_leave_yes": "Clear and leave",
+  "dx_leave_title": "Leave this consult?",
+  "dx_leave_body": "You can keep the notes for up to 2 hours, so you can scan the person and come back. They stay in the phone's memory only and are gone when the app closes.",
+  "dx_leave_yes": "Clear notes and leave",
   "dx_leave_no": "Keep working",
   "dx_err_mic_denied": "The microphone is blocked. On Android: Settings, Apps, TriageLens (or Chrome), Permissions, Microphone, Allow. Then come back and tap record. Or type instead.",
   "dx_err_mic_missing": "No microphone was found. Type instead.",
@@ -664,5 +664,14 @@
   "dx_consent_hint_ai": "Audio is never saved. Online, the speech goes to Google's speech service to become text, and MedGemma reads the text to find key points; the text is not stored. On this phone, nothing leaves the phone, not even to MedGemma.",
   "dx_ai_on_phone": "Recorded on this phone, so the notes stay on the phone. Key points come from the word list only.",
   "dx_ai_mark": "MedGemma",
-  "dx_ai_versions": "key points {v}"
+  "dx_ai_versions": "key points {v}",
+  "dx_leave_keep": "Keep notes and leave",
+  "dx_scan_h": "Scan their chest X-ray",
+  "dx_scan_sub": "Your notes are kept. Come back to them from the Start screen.",
+  "dx_scan": "Scan an X-ray",
+  "start_dictate_draft": "Notes in progress. Tap to continue.",
+  "dx_back_title": "Notes from {time}",
+  "dx_back_body": "These notes were kept when you left. Are they for the person in front of you? If not, clear them and start new.",
+  "dx_back_yes": "Yes, same person: continue",
+  "dx_back_no": "No: clear and start new"
 }

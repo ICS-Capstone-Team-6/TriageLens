@@ -38,12 +38,13 @@ TRAIN_CODE = Path(__file__).resolve().parents[1] / "train"
 sys.path.insert(0, str(TRAIN_CODE))
 from data import load_split  # noqa: E402
 from metrics import auroc  # noqa: E402
-from models import TBNet  # noqa: E402
+from models import TASKS, ChestNet, TBNet  # noqa: E402
 from preprocess import check_preprocessing, load_spec, normalize  # noqa: E402
 
 OPSET = 17
 INPUT = "image"
 OUTPUTS = ["tb_logit", "features"]
+OUTPUTS_MULTITASK = ["tb_logit", "pneumonia_logit", "features"]
 MAX_DROP, FLOOR_DROP, MAX_MB = 0.015, 0.03, 15.0  # ADR-15 rule 2, ADR-5 floor, TRD 10.6
 CALIB_IMAGES = 300  # TRD 9.5 asks for about 500; Shenzhen train has 444
 
@@ -59,14 +60,27 @@ class _ForExport(nn.Module):
         return self.model(image, return_features=True)
 
 
-def export_fp32(model, path, size=320):
+class _ForExportMulti(nn.Module):
+    """ChestNet for the app: TB logit, pneumonia logit and the feature map (ADR-4, ADR-9)."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, image):
+        logits, fmap = self.model(image, return_features=True)
+        return logits[:, 0], logits[:, 1], fmap
+
+
+def export_fp32(model, path, size=320, wrapper=None, outputs=None):
     # The wrapper must be in eval mode too: torch.onnx.export puts the module back in its
     # original mode afterwards, and a new wrapper starts in train mode, which would switch
     # the model's BatchNorm to batch statistics for anything run after the export.
     # Keep the existing opset-17 TorchScript export when upgrading PyTorch.
-    wrapper = _ForExport(model).eval()
+    wrapper = (wrapper or _ForExport)(model).eval()
     torch.onnx.export(wrapper, torch.zeros(1, 3, size, size), str(path),
-                      opset_version=OPSET, input_names=[INPUT], output_names=OUTPUTS,
+                      opset_version=OPSET, input_names=[INPUT],
+                      output_names=outputs or OUTPUTS,
                       dynamo=False, do_constant_folding=True)
     import onnx
     onnx.checker.check_model(str(path))
@@ -153,14 +167,29 @@ def run_onnx(path, x_u8, spec=None):
     return np.asarray(logits, np.float32), np.asarray(feats, np.float32)
 
 
-def latency_ms(path, size=320, repeats=20):
+def run_onnx_multitask(path, x_u8, spec=None):
+    """TB and pneumonia logits and the feature map, one image at a time."""
+    spec = spec or load_spec()
+    sess = _session(path)
+    tb, pn, feats = [], [], []
+    for img in x_u8:
+        t, p, fmap = sess.run(OUTPUTS_MULTITASK, {INPUT: normalize(img, spec)[None]})
+        tb.append(t[0])
+        pn.append(p[0])
+        feats.append(fmap[0])
+    return (np.asarray(tb, np.float32), np.asarray(pn, np.float32),
+            np.asarray(feats, np.float32))
+
+
+def latency_ms(path, size=320, repeats=20, outputs=None):
+    outputs = outputs or OUTPUTS
     sess = _session(path)
     x = np.zeros((1, 3, size, size), np.float32)
-    sess.run(OUTPUTS, {INPUT: x})  # warm-up
+    sess.run(outputs, {INPUT: x})  # warm-up
     times = []
     for _ in range(repeats):
         t = time.perf_counter()
-        sess.run(OUTPUTS, {INPUT: x})
+        sess.run(outputs, {INPUT: x})
         times.append((time.perf_counter() - t) * 1000)
     return float(np.median(times))
 
@@ -259,6 +288,86 @@ def export_run(run_dir, data_dir, log=print):
     return report
 
 
+def export_run_multitask(run_dir, data_dir, log=print):
+    """E5-02 for the two-task model: fp32 ONNX plus static int8, checked per task.
+
+    Outputs are tb_logit, pneumonia_logit and features. Calibration images come from the
+    train split; validation measures the per-task drop. The test split stays locked.
+    """
+    run_dir, data_dir = Path(run_dir), Path(data_dir)
+    cfg = json.loads((run_dir / "config.json").read_text())
+    spec = load_spec()
+    check_preprocessing(cfg, [data_dir], spec)
+    model = ChestNet(cfg["backbone"], pretrained=False)
+    model.load_state_dict(torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True))
+    model.eval()
+
+    out = run_dir / "onnx_multitask"
+    out.mkdir(exist_ok=True)
+    val, train = load_split(data_dir, "val"), load_split(data_dir, "train")
+    if "mask" not in val or val["y"].ndim != 2:
+        raise ValueError(f"{data_dir}/val.npz has no two-task y/mask; "
+                         "build it with combine_data.combine_tasks")
+    with torch.no_grad():
+        ref_logits = model(torch.from_numpy(normalize(val["x"], spec))).numpy()  # (N, 2)
+
+    files = {"fp32": export_fp32(model, out / "fp32.onnx", spec["input_size"],
+                                 wrapper=_ForExportMulti, outputs=OUTPUTS_MULTITASK)}
+    calib = calibration_images(train["x"])
+    for fmt in ("qdq", "qop"):
+        log(f"quantizing {run_dir.name}: {fmt}")
+        files[f"int8_{fmt}"] = quantize(files["fp32"], out / f"int8_{fmt}.onnx", calib, fmt, spec)
+
+    results = {name: run_onnx_multitask(path, val["x"], spec) for name, path in files.items()}
+    fp32_tb, fp32_pn, fp32_feats = results["fp32"]
+    fp32_logits = {"tb": fp32_tb, "pneumonia": fp32_pn}
+    masks = {task: val["mask"][:, i] > 0 for i, task in enumerate(TASKS)}
+    report = {
+        "run": run_dir.name, "backbone": cfg["backbone"], "seed": cfg["seed"],
+        "git_commit": cfg.get("git_commit"), "dataset_version_hash": cfg.get("dataset_version_hash"),
+        "preprocess_spec": spec["version"], "opset": OPSET, "outputs": OUTPUTS_MULTITASK,
+        "tasks": list(TASKS),
+        "calibration": {"split": "train", "images": int(len(calib)), "method": "MinMax",
+                        "weights": "int8 per channel", "activations": "uint8"},
+        "parity_fp32_max_abs_logit": {
+            task: float(np.max(np.abs(fp32_logits[task] - ref_logits[:, i])))
+            for i, task in enumerate(TASKS)},
+        "formats": {},
+    }
+    for name, path in files.items():
+        tb, pn, feats = results[name]
+        logits = {"tb": tb, "pneumonia": pn}
+        entry = {"file": path.name, "size_mb": path.stat().st_size / 2**20,
+                 "cpu_latency_ms_1thread": latency_ms(path, outputs=OUTPUTS_MULTITASK),
+                 "tasks": {}}
+        for i, task in enumerate(TASKS):
+            m = masks[task]
+            y = val["y"][m, i].astype(int)
+            t = {"auroc": auroc(y, logits[task][m]), "n": int(m.sum()),
+                 "n_positive": int(y.sum())}
+            if name != "fp32":
+                fp = fp32_logits[task][m]
+                t["auroc_drop"] = report["formats"]["fp32"]["tasks"][task]["auroc"] - t["auroc"]
+                t["auroc_drop_ci95"] = drop_ci(y, fp, logits[task][m])
+                p_fp, p_q = 1 / (1 + np.exp(-fp)), 1 / (1 + np.exp(-logits[task][m]))
+                t["max_abs_prob_diff"] = float(np.max(np.abs(p_fp - p_q)))
+                t["cam_corr_with_fp32"] = cam_agreement(
+                    fp32_feats[m], feats[m], model.fc.weight[i].detach().numpy())
+            entry["tasks"][task] = t
+        if name != "fp32":
+            entry["passes"] = {"size_le_15mb": entry["size_mb"] <= MAX_MB}
+            for task in TASKS:
+                t = entry["tasks"][task]
+                entry["passes"][f"{task}_drop_le_0.015"] = t["auroc_drop"] <= MAX_DROP
+                entry["passes"][f"{task}_drop_le_floor_0.03"] = t["auroc_drop"] <= FLOOR_DROP
+            if name == "int8_qop":
+                entry["ops"] = op_counts(path)
+        report["formats"][name] = entry
+    (out / "export_report.json").write_text(json.dumps(report, indent=2))
+    log(json.dumps(report, indent=2))
+    return report
+
+
 def fidelity(ref_logit, q_logit):
     """How closely int8 follows fp32, no labels needed."""
     p_ref, p_q = 1 / (1 + np.exp(-ref_logit)), 1 / (1 + np.exp(-q_logit))
@@ -312,8 +421,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Export one run to ONNX and static int8.")
     ap.add_argument("--run", required=True)
     ap.add_argument("--data", required=True)
+    ap.add_argument("--multitask", action="store_true", help="two-task ChestNet export")
     a = ap.parse_args(argv)
-    export_run(a.run, a.data)
+    if a.multitask:
+        export_run_multitask(a.run, a.data)
+    else:
+        export_run(a.run, a.data)
     return 0
 
 

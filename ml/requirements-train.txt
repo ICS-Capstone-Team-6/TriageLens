@@ -21,3 +21,7 @@ pydicom==3.0.1
 # onnxruntime here is the CPU build used for quantizing and checking; the app uses ONNX Runtime Web.
 onnx==1.17.0
 onnxruntime==1.32.0
+# onnxruntime 1.32's quantization module imports ml_dtypes. Without this pin the Modal
+# image builds but quantize() fails with ModuleNotFoundError (first E5-02 multitask export,
+# 10 Dec 2026). 0.7.0 supports numpy 2.4.6 on Python 3.11.
+ml_dtypes==0.7.0

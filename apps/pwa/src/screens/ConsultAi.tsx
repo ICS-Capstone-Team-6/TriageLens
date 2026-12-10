@@ -5,12 +5,17 @@
 // starts at the safer of the AI's and the phone's rules (uncertainty moves toward refer, TRD 7.2);
 // a rules TB test counts as at least "refer". Medicines are not shown when the age is unknown or
 // under 15, or when the step is "refer urgently" (H24). Off in real builds (flags.ts).
+// "How serious" heads the answer: the most urgent of the answers, never below the rules' step,
+// and never green. When the chosen step is a referral, the nearest facilities with the services
+// the answers named are listed; the AI names services, never the facility (ADR-28).
 import { useEffect, useRef, useState } from 'react';
 import type { Action, ConsultDeps, Decision, Suggestion } from '../lib/dictation/consult';
 import type { EngineId } from '../lib/dictation/speech';
 import { DICTATION_RULES } from '../lib/dictation/rules';
 import { t, type StringKey } from '../strings';
-import { Close, Mark, Plus } from '../ui/icons';
+import { SERVICE_TAGS, type ServiceTag } from '../lib/referral/rules';
+import { Close, Info, Mark, Plus, ZoneIcon } from '../ui/icons';
+import { Nearby, type NearbyDirectory } from './Nearby';
 import { Notice } from '../ui/kit';
 
 type Med = { choice: 'approved' | 'rejected' | 'changed' | null; dose: string; reason: string };
@@ -22,11 +27,13 @@ type Ask =
 
 const SAFETY: Action[] = ['refer_urgently', 'refer', 'manage_here'];
 const safer = (a: Action, b: Action) => (SAFETY.indexOf(a) <= SAFETY.indexOf(b) ? a : b);
+const SERIOUS: Record<Action, StringKey> = { refer_urgently: 'ai_serious_refer_urgently', refer: 'ai_serious_refer', manage_here: 'ai_serious_manage_here' };
 const ACT: Record<Action, StringKey> = { refer_urgently: 'ai_act_refer_urgently', refer: 'ai_act_refer', manage_here: 'ai_act_manage_here' };
 const ERR: Record<Exclude<Ask, { s: 'idle' | 'asking' | 'done' }>['error'], StringKey> = {
   offline: 'ai_offline', rate_limited: 'ai_err_rate_limited', not_configured: 'ai_err_not_configured', not_clinician: 'ai_err_not_clinician', no_answer: 'ai_err_no_answer', failed: 'ai_err_failed',
 };
-const svc = (s: string) => t(`service_${s}` as StringKey) || s;
+// An unknown service name is shown as written, never looked up (a missing label would throw).
+const svc = (s: string) => ((SERVICE_TAGS as readonly string[]).includes(s) ? t(`service_${s}` as StringKey) || s : s);
 
 /** n small cells, k filled: how many of the answers agreed. */
 function Agree({ k, n }: { k: number; n: number }) {
@@ -38,10 +45,12 @@ function Agree({ k, n }: { k: number; n: number }) {
   );
 }
 
-export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, online }: {
-  deps: ConsultDeps; transcript: string; notes: { label: string; value: string }[]; rulesStep: Decision['rulesStep']; age: number | null; engine: EngineId | 'typed'; online: boolean;
+export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, engine, online }: {
+  deps: ConsultDeps; directory: NearbyDirectory; transcript: string; notes: { label: string; value: string }[]; rulesStep: Decision['rulesStep']; age: number | null; engine: EngineId | 'typed'; online: boolean;
 }) {
   const rulesRefer = rulesStep === 'refer' || rulesStep === 'tb_test';
+  // With no rules check behind it (off or broken), the AI alone never starts below refer (TRD 7.2).
+  const floorRefer = rulesRefer || rulesStep === 'no_rules';
   const [ask, setAsk] = useState<Ask>({ s: 'idle' });
   const [now, setNow] = useState(0);
   const [conds, setConds] = useState<Record<string, 'kept' | 'rejected'>>({});
@@ -70,7 +79,7 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
     const sg = r.suggestion;
     setConds(Object.fromEntries(sg.conditions.map((c) => [c.item.name, 'kept'])));
     setMeds(Object.fromEntries(sg.medicines.map((m) => [m.item.name, { choice: null, dose: '', reason: '' }])));
-    setStep(sg.nextStep ? (rulesRefer ? safer(sg.nextStep.action, 'refer') : sg.nextStep.action) : rulesRefer ? 'refer' : null);
+    setStep(sg.nextStep ? (floorRefer ? safer(sg.nextStep.action, 'refer') : sg.nextStep.action) : floorRefer ? 'refer' : null);
     setSave('idle');
     setAsk({ s: 'done', suggestion: sg, modelVersion: r.modelVersion, promptVersion: r.promptVersion });
   }
@@ -115,6 +124,10 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
   const { suggestion: sg, modelVersion, promptVersion } = ask;
   const n = sg.asked;
   const locked = save === 'saving' || save === 'saved';
+  // How serious: the most urgent answer, raised to the rules' step; null only if nothing was said.
+  const serious: Action | null = sg.nextStep ? (floorRefer ? safer(sg.nextStep.action, 'refer') : sg.nextStep.action) : floorRefer ? 'refer' : null;
+  const named = sg.nextStep?.services ?? []; // every service the answers named, known or not, is shown
+  const needs = named.filter((x): x is ServiceTag => (SERVICE_TAGS as readonly string[]).includes(x));
   const split = sg.nextStep?.split ? SAFETY.filter((a) => sg.nextStep!.split![a] > 0) : [];
   const medsWhy: StringKey | null = age === null ? 'ai_meds_hidden_age' : age < 15 ? 'ai_meds_hidden_child' : step === 'refer_urgently' || (sg.nextStep?.split?.refer_urgently ?? 0) > 0 ? 'ai_meds_hidden_urgent' : null;
   const shownMeds = medsWhy ? [] : sg.medicines;
@@ -147,6 +160,18 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
       {sg.wordingFlag && <Notice tone="warn">{t('ai_wording')}</Notice>}
       <p className="t-small">{t('ai_agree_note', { n })}</p>
 
+      {serious && (
+        <div className={`dx-step ${serious === 'refer_urgently' ? 'zone-refer_now' : serious === 'refer' ? 'zone-unsure' : 'dx-step-none'}`}>
+          <span className="sr">{t('ai_serious_h')}</span>
+          <h3 className="dx-step-name">
+            {serious === 'manage_here' ? <Info size={22} /> : <ZoneIcon zone={serious === 'refer_urgently' ? 'refer_now' : 'unsure'} size={22} />}
+            {t(SERIOUS[serious])}
+          </h3>
+          <p className="dx-step-sub">{t('ai_serious_sub', { n })}</p>
+          {sg.redFlags.length > 0 && <ul className="dx-reasons">{sg.redFlags.map((f) => <li key={f}>{f}</li>)}</ul>}
+        </div>
+      )}
+
       {sg.conditions.length > 0 && (
         <div className="stack">
           <h3 className="t-sub">{t('ai_conditions')}</h3>
@@ -177,7 +202,7 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
         </div>
       )}
 
-      {(sg.nextStep || rulesRefer) && (
+      {(sg.nextStep || floorRefer) && (
         <div className="stack">
           <h3 className="t-sub">{t('ai_step')}</h3>
           {sg.nextStep && (
@@ -185,13 +210,15 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
           )}
           {split.length > 1 && <p className="t-small">{t('ai_split', { list: split.map((a) => `${sg.nextStep!.split![a]} ${t(ACT[a]).toLowerCase()}`).join(', ') })}</p>}
           {rulesRefer && sg.nextStep?.action === 'manage_here' && <Notice tone="warn">{t('ai_conflict')}</Notice>}
-          {sg.nextStep && sg.nextStep.services.length > 0 && <p className="t-small">{t('dx_needs', { list: sg.nextStep.services.map(svc).join(', ') })}</p>}
+          {rulesStep === 'no_rules' && sg.nextStep?.action === 'manage_here' && <Notice tone="warn">{t('ai_no_rules_floor')}</Notice>}
+          {named.length > 0 && <p className="t-small">{t('dx_needs', { list: named.map(svc).join(', ') })}</p>}
           {sg.nextStep && sg.nextStep.tests.length > 0 && <p className="t-small">{t('ai_tests', { list: sg.nextStep.tests.join(', ') })}</p>}
           <div className="seg seg-col" role="group" aria-label={t('ai_step')}>
             {SAFETY.map((a) => (
               <button key={a} type="button" disabled={locked} aria-pressed={step === a} onClick={() => setStep(a)}>{t(ACT[a])}</button>
             ))}
           </div>
+          {(step === 'refer' || step === 'refer_urgently') && (needs.length > 0 ? <Nearby needs={needs} directory={directory} /> : <p className="t-small">{t(named.length ? 'ai_places_unknown' : 'ai_places_none_named')}</p>)}
         </div>
       )}
 
@@ -246,9 +273,9 @@ export function ConsultAi({ deps, transcript, notes, rulesStep, age, engine, onl
         </form>
       </div>
 
-      {(sg.redFlags.length > 0 || sg.missing.length > 0) && (
+      {((!serious && sg.redFlags.length > 0) || sg.missing.length > 0) && (
         <dl className="ai-why">
-          {sg.redFlags.length > 0 && <div><dt>{t('ai_flags')}</dt><dd>{sg.redFlags.join(', ')}</dd></div>}
+          {!serious && sg.redFlags.length > 0 && <div><dt>{t('ai_flags')}</dt><dd>{sg.redFlags.join(', ')}</dd></div>}
           {sg.missing.length > 0 && <div><dt>{t('ai_ask_more')}</dt><dd>{sg.missing.join(', ')}</dd></div>}
         </dl>
       )}

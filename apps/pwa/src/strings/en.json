@@ -544,7 +544,7 @@
   "dx_tb_sub": "A TB screening symptom was heard.",
   "dx_none": "No red flags heard",
   "dx_none_sub": "This is not an all-clear. Ask about what was not said, then a clinician decides.",
-  "dx_no_rules": "The rules file is missing or broken, so red flags cannot be checked. Refer if unsure.",
+  "dx_no_rules": "The red-flag rules could not be read",
   "dx_rules_draft": "Rules {v} are a demo draft, not yet checked by a clinician.",
   "dx_needs": "Needs {list}",
   "dx_places": "Nearest with these services",
@@ -642,5 +642,17 @@
   "ai_meds_hidden_urgent": "Medicines are not shown when any answer said to refer urgently.",
   "ai_send_note": "Asking sends the consult text to the team's server and the model. Do not say names.",
   "ai_err_rate_limited": "You have asked for suggestions many times in a short while. Try again in {m} min. The phone's own next step above still applies.",
-  "dx_edit_red": "This takes away a red flag, so the next step may change. Tap Done again to keep your change."
+  "dx_edit_red": "This takes away a red flag, so the next step may change. Tap Done again to keep your change.",
+  "dx_no_rules_sub": "So this phone cannot suggest a next step. Check for danger signs yourself, and refer if unsure.",
+  "dx_rules_off": "No next step on this phone yet",
+  "dx_rules_off_sub": "The red-flag rules are switched off until a clinician checks them. Check for danger signs yourself, and refer if unsure.",
+  "dx_rules_off_ai": "A clinician can ask MedGemma below how serious this sounds and where to refer.",
+  "ai_serious_h": "How serious",
+  "ai_serious_refer_urgently": "Serious: refer today, urgently",
+  "ai_serious_refer": "Needs a referral",
+  "ai_serious_manage_here": "Could be managed here. Not an all-clear",
+  "ai_serious_sub": "The most urgent of {n} MedGemma answers, never below the phone's rules. A clinician decides.",
+  "ai_places_none_named": "The answers did not name a service. Use the Map to choose a facility.",
+  "ai_places_unknown": "The answers named services the facility list does not track. Use the Map to choose a facility.",
+  "ai_no_rules_floor": "The phone's red-flag rules are off, so nothing checked this answer. The safer step, refer, is chosen first."
 }

@@ -654,5 +654,15 @@
   "ai_serious_sub": "The most urgent of {n} MedGemma answers, never below the phone's rules. A clinician decides.",
   "ai_places_none_named": "The answers did not name a service. Use the Map to choose a facility.",
   "ai_places_unknown": "The answers named services the facility list does not track. Use the Map to choose a facility.",
-  "ai_no_rules_floor": "The phone's red-flag rules are off, so nothing checked this answer. The safer step, refer, is chosen first."
+  "ai_no_rules_floor": "The phone's red-flag rules are off, so nothing checked this answer. The safer step, refer, is chosen first.",
+  "dx_ai_reading": "MedGemma is reading the notes for anything the word list missed…",
+  "dx_ai_added": "MedGemma added {n}. Check each one and remove any that are wrong.",
+  "dx_ai_none": "MedGemma found nothing more.",
+  "dx_ai_offline": "Offline: key points come from the phone's word list only.",
+  "dx_ai_failed": "MedGemma could not read the notes just now. Key points come from the word list.",
+  "dx_heard_ai": "MedGemma, from “{q}”",
+  "dx_consent_hint_ai": "Audio is never saved. Online, the speech goes to Google's speech service to become text, and MedGemma reads the text to find key points; the text is not stored. On this phone, nothing leaves the phone, not even to MedGemma.",
+  "dx_ai_on_phone": "Recorded on this phone, so the notes stay on the phone. Key points come from the word list only.",
+  "dx_ai_mark": "MedGemma",
+  "dx_ai_versions": "key points {v}"
 }

@@ -104,19 +104,20 @@ export function repairJson(s: string): string | null {
 const FILLER = /^(?:none|nil|n\/a|na|not stated|not specified|none specified|none known|unknown|-|no known drug allergies|not applicable)\.?$/i;
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '' && !FILLER.test(x.trim())) : []);
 
+/** The JSON object in a model answer. Models sometimes wrap it in a code fence or a sentence: take the outermost object. */
+export function parseJsonObject(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(raw.slice(a, b + 1)); } catch {
+    const fixed = repairJson(raw);
+    try { return fixed ? JSON.parse(fixed) : null; } catch { return null; }
+  }
+}
+
 /** A run is usable only if it has the required shape; anything else is dropped, not guessed. */
 export function parseRun(raw: unknown): Run | null {
-  let r: unknown = raw;
-  if (typeof raw === 'string') {
-    // Models sometimes wrap JSON in a code fence or a sentence: take the outermost object.
-    const a = raw.indexOf('{'), b = raw.lastIndexOf('}');
-    if (a < 0 || b <= a) return null;
-    try { r = JSON.parse(raw.slice(a, b + 1)); } catch {
-      const fixed = repairJson(raw);
-      try { r = fixed ? JSON.parse(fixed) : null; } catch { return null; }
-    }
-  }
-  const o = r as Partial<Run> | null;
+  const o = parseJsonObject(raw) as Partial<Run> | null;
   if (!o || typeof o !== 'object' || !o.notes || !Array.isArray(o.possible_conditions) || !o.next_step || !Array.isArray(o.medicines_to_consider)) return null;
   if (!['refer_urgently', 'refer', 'manage_here'].includes(o.next_step.action as string)) return null;
   o.next_step.services_needed = strings(o.next_step.services_needed).filter((s) => (SERVICE_TAGS as readonly string[]).includes(s));

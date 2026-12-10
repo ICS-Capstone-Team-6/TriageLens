@@ -7,23 +7,27 @@ import { Start } from './Start';
 import { Consult } from './Consult';
 import { demoConsult } from '../demo/consultDemo';
 import { demoReferral } from '../demo/referralDemo';
-import type { Engine, EngineEvents } from '../lib/dictation/speech';
+import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
 
 const versions = { model: 'efficientnet_lite0_seed1_20261021T114608Z', thresholds: 'v1-calibrated', preprocess: 'cxr-pre-2' };
 const noop = () => {};
 
 // A scripted speaker for the dictation preview: one phrase every 1.4 s, with a draft first.
-// ?preview=consult&s=tb|refer|calm|error&role=worker picks the scenario (fake people only).
+// ?preview=consult&s=tb|refer|eye|calm|error&role=worker picks the scenario (fake people only).
 const SCRIPTS: Record<string, string[]> = {
   tb: ['Thirty four year old man, came with a cough for three weeks.', 'He has night sweats and has lost weight.', 'No chest pain. Known sugar patient on metformin.',
     'Blood pressure 132 over 84, pulse 104, temperature 38.4.', 'Oxygen 93 percent on room air.'],
   refer: ['Fifty two year old woman, very short of breath since this morning.', 'She has chest pain when she breathes in.', 'Breathing rate 32, oxygen 86 percent.',
     'Pulse 128, blood pressure 96 over 60.', 'Allergic to penicillin.'],
+  eye: ['Forty year old woman with a hemorrhage in her right eye since this morning.', 'She is suffering from a severe headache and her neighbour says she seemed confused.',
+    'Blood pressure 182 over 112, pulse 96.', 'She stopped her blood pressure tablets last month.'],
   calm: ['Twenty eight year old woman with a headache since yesterday.', 'No fever, no cough.', 'Blood pressure 118 over 76, pulse 78, temperature 36.8.', 'Oxygen 98 percent. No known allergies, on no medicines.'],
 };
 const params = new URLSearchParams(location.search);
-function scripted(_id: unknown, ev: EngineEvents): Engine {
+// The scripted speaker plays the engine that was chosen, so the preview behaves like the app
+// (ADR-30: only online speech goes on to MedGemma for key points).
+function scripted(id: EngineId, ev: EngineEvents): Engine {
   const name = params.get('s') ?? 'tb';
   const lines = SCRIPTS[name] ?? SCRIPTS.tb;
   let i = 0, timer: ReturnType<typeof setInterval> | undefined;
@@ -35,7 +39,7 @@ function scripted(_id: unknown, ev: EngineEvents): Engine {
     setTimeout(() => { ev.onDraft(''); ev.onFinal(said); }, 600);
     ev.onLevel?.(0.12);
   };
-  return { id: 'moonshine-tiny-int8', start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
+  return { id, start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
 }
 const previewConsult = params.get('role') === 'worker' ? { ...demoConsult, isClinician: async () => false } : demoConsult;
 

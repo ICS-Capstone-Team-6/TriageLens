@@ -5,7 +5,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultDeps, Decision, SuggestResult } from '../lib/dictation/consult';
-import type { Engine, EngineEvents } from '../lib/dictation/speech';
+import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
 import { FORBIDDEN, render, type Rendered } from '../test/render';
 import { Consult } from './Consult';
@@ -15,11 +15,11 @@ afterEach(() => { r?.unmount(); r = undefined; });
 
 const TALK = '34-year-old man, coughing for three weeks with night sweats. Oxygen 86%, pulse 104.';
 
-function fakeEngine() {
+function fakeEngine(id: EngineId = 'moonshine-tiny-int8') {
   const box: { ev: EngineEvents | null; started: number } = { ev: null, started: 0 };
   const make = (_id: unknown, ev: EngineEvents): Engine => {
     box.ev = ev;
-    return { id: 'moonshine-tiny-int8', start: async () => { box.started++; }, pause() {}, resume() {}, stop: async () => {} };
+    return { id, start: async () => { box.started++; }, pause() {}, resume() {}, stop: async () => {} };
   };
   return { box, make };
 }
@@ -40,8 +40,8 @@ function deps(clinician: boolean, save = vi.fn(async (_d: Decision) => true)): C
 const directory = { load: async () => ({ savedAt: '', facilities: [] }), ownFacilityId: async () => null };
 const button = (el: HTMLElement, name: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === name || b.getAttribute('aria-label') === name) as HTMLButtonElement;
 
-async function talk(d: ConsultDeps, words = TALK) {
-  const { box, make } = fakeEngine();
+async function talk(d: ConsultDeps, words = TALK, engineId?: EngineId) {
+  const { box, make } = fakeEngine(engineId);
   r = await render(<Consult deps={d} directory={directory} onLeave={() => {}} makeEngine={make} />);
   const start = button(r.el, t('dx_start'));
   expect(start.disabled).toBe(true); // consent first
@@ -220,6 +220,47 @@ describe('Consult', () => {
     expect(r!.text()).toContain(t('ai_meds_hidden_age'));
     expect(r!.text()).not.toContain('Paracetamol');
     expect(button(r!.el, t('ai_save')).disabled).toBe(false);
+  });
+
+  it('online, adds the key points MedGemma heard that the word list missed, marked and removable (ADR-30)', async () => {
+    const extract = vi.fn(async () => ({ ok: true as const, modelVersion: 'm', promptVersion: 'keypoints-prompt-v1', points: [
+      { group: 'symptom' as const, label: 'Gums oozing', value: 'Yes', present: true, quote: 'gums oozing since Sunday' },
+      { group: 'history' as const, label: 'Invented thing', value: 'Yes', present: true, quote: 'words nobody said at all' },
+    ] }));
+    await talk({ ...deps(false), extract }, `${TALK} Her gums oozing since Sunday.`, 'web-speech');
+    await r!.click(button(r!.el, t('dx_finish')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+    expect(extract).toHaveBeenCalledTimes(1);
+    const list = () => r!.el.querySelector('[aria-labelledby="dx-points"]')!.textContent!;
+    expect(list()).not.toContain('Invented thing'); // its words are not in the transcript
+    expect(list()).toContain('Gums oozing');
+    expect(list()).toContain(t('dx_heard_ai', { q: 'gums oozing since Sunday' }));
+    expect(list()).toContain(t('dx_ai_added', { n: 1 }));
+    await r!.click(button(r!.el, t('dx_remove', { label: 'Gums oozing' })));
+    expect(list()).not.toContain('Gums oozing');
+  });
+
+  it('recorded "on this phone": the notes never go to MedGemma, even with signal (H27)', async () => {
+    const extract = vi.fn();
+    await talk({ ...deps(false), extract });
+    await r!.click(button(r!.el, t('dx_finish')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+    expect(extract).not.toHaveBeenCalled();
+    expect(r!.el.textContent).toContain(t('dx_ai_on_phone'));
+  });
+
+  it('offline, says the key points come from the word list only and does not call MedGemma', async () => {
+    const extract = vi.fn();
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    try {
+      await talk({ ...deps(false), extract }, TALK, 'web-speech');
+      await r!.click(button(r!.el, t('dx_finish')));
+      await act(async () => { await new Promise((res) => setTimeout(res, 800)); });
+      expect(extract).not.toHaveBeenCalled();
+      expect(r!.el.textContent).toContain(t('dx_ai_offline'));
+    } finally {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    }
   });
 
   it('AI answer says how serious it is and lists the nearest facilities with the services it named', async () => {

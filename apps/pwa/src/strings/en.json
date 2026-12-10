@@ -573,7 +573,7 @@
   "dx_leave_body": "Nothing from it is kept on the phone.",
   "dx_leave_yes": "Clear and leave",
   "dx_leave_no": "Keep working",
-  "dx_err_mic_denied": "The microphone is blocked. Allow it in the phone's settings, or type instead.",
+  "dx_err_mic_denied": "The microphone is blocked. On Android: Settings, Apps, TriageLens (or Chrome), Permissions, Microphone, Allow. Then come back and tap record. Or type instead.",
   "dx_err_mic_missing": "No microphone was found. Type instead.",
   "dx_err_network": "The connection dropped. Switch to On this phone, or type instead.",
   "dx_err_model": "Could not get the speech model. Connect once to download it, or type instead.",

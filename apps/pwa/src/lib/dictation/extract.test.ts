@@ -138,3 +138,24 @@ describe('medicines, allergies and complaints', () => {
     expect(extract('blood pressure 1').findings).toEqual([]);
   });
 });
+
+describe('bleeding, eyes and consciousness (from phone testing)', () => {
+  const t = 'They have a hemorrhage in their right eye and they are currently suffering from a severe headache. Possible internal bleeding.';
+  it('finds the eye bleed, internal bleeding and the headache', () => {
+    expect(val(t, 'symptom:eye_bleeding')).toBe('Yes');
+    expect(val(t, 'symptom:internal_bleeding')).toBe('Yes');
+    expect(val(t, 'symptom:headache')).toBe('Yes');
+  });
+  it.each([
+    ['she is bleeding heavily', 'symptom:bleeding'],
+    ['he vomited blood this morning', 'symptom:bleeding'],
+    ['haemorrhage after delivery', 'symptom:bleeding'],
+    ['pain in their left eye', 'symptom:eye_pain'],
+    ['sudden loss of vision', 'symptom:vision_loss'],
+    ['he collapsed at home and is drowsy', 'symptom:confusion'],
+    ['pain in their chest', 'symptom:chest_pain'],
+  ])('"%s" -> %s', (s, id) => { expect(get(s, id)).toBeDefined(); });
+  it('marks "no bleeding" as said no, not yes', () => {
+    expect(val('no bleeding, no fever', 'symptom:bleeding')).not.toBe('Yes');
+  });
+});

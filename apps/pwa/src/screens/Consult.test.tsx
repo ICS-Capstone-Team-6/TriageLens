@@ -262,5 +262,51 @@ describe('Consult', () => {
       Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
     }
   });
+
+  it('AI answer says how serious it is and lists the nearest facilities with the services it named', async () => {
+    const own = { id: 'own', name: 'FAKE Own Clinic', district: 'Demo', region: 'Demo', lat: 5.6, lng: -0.19, phone: '+233000000001', openingHours: null, services: [], servicesConfirmedAt: null };
+    const far = { ...own, id: 'far', name: 'FAKE Far Hospital', lat: 6.7, lng: -1.6, services: ['oxygen', 'inpatient'] };
+    const near = { ...own, id: 'near', name: 'FAKE Near Hospital', lat: 5.65, lng: -0.2, services: ['oxygen', 'inpatient'] };
+    const dir = { load: async () => ({ savedAt: '', facilities: [own, far, near] }), ownFacilityId: async () => 'own' };
+    const urgent = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'refer_urgently', agree: 2, split: { refer_urgently: 2, refer: 0, manage_here: 3 }, reason: 'r', services: ['oxygen', 'teleport'], tests: [] }, redFlags: ['low oxygen'] } } as SuggestResult;
+    const { box, make } = fakeEngine();
+    r = await render(<Consult deps={{ ...deps(true), suggest: async () => urgent }} directory={dir} onLeave={() => {}} makeEngine={make} />);
+    await r.click(r.el.querySelector('.check input'));
+    await r.click(button(r.el, t('dx_start')));
+    await act(async () => { box.ev!.onFinal(TALK); });
+    await r.click(button(r.el, t('dx_finish')));
+    await r.click(button(r.el, t('ai_ask')));
+    await act(async () => { await new Promise((res) => setTimeout(res, 0)); });
+    const head = r.el.querySelector('.ai .dx-step')!;
+    expect(head.className).toContain('zone-refer_now');
+    expect(head.textContent).toContain(t('ai_serious_refer_urgently'));
+    expect(head.textContent).toContain('low oxygen');
+    const places = [...r.el.querySelectorAll('.ai .place-list b')].map((b) => b.textContent);
+    expect(places).toEqual(['FAKE Near Hospital', 'FAKE Far Hospital']); // nearest first; the clinic itself is left out
+    await r.click(button(r.el, t('ai_act_manage_here')));
+    expect(r.el.querySelector('.ai .place-list')).toBeNull(); // only a referral lists facilities
+  });
+
+  it('AI "manage here" is never shown as low risk', async () => {
+    const calm = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'manage_here', agree: 5, split: { refer_urgently: 0, refer: 0, manage_here: 5 }, reason: 'r', services: [], tests: [] } } } as SuggestResult;
+    await talk({ ...deps(true), suggest: async () => calm }, '40 year old woman with a headache since yesterday, blood pressure 120 over 80.');
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    const head = r!.el.querySelector('.ai .dx-step')!;
+    expect(head.textContent).toContain(t('ai_serious_manage_here'));
+    expect(head.className).not.toContain('zone-low');
+  });
+
+  it('AI heading follows the rules up: rules say refer, AI says manage here', async () => {
+    const calm = { ...answer, suggestion: { ...answer.suggestion!, nextStep: { action: 'manage_here', agree: 5, split: { refer_urgently: 0, refer: 0, manage_here: 5 }, reason: 'r', services: ['herbalist'], tests: [] } } } as SuggestResult;
+    await talk({ ...deps(true), suggest: async () => calm }); // TALK has oxygen 86%: the rules refer
+    await r!.click(button(r!.el, t('dx_finish')));
+    await r!.click(button(r!.el, t('ai_ask')));
+    const head = r!.el.querySelector('.ai .dx-step')!;
+    expect(head.textContent).toContain(t('ai_serious_refer'));
+    expect(head.className).toContain('zone-unsure');
+    expect(r!.el.querySelector('.ai')!.textContent).toContain('herbalist'); // unknown services still shown
+    expect(r!.el.querySelector('.ai')!.textContent).toContain(t('ai_places_unknown'));
+  });
 });
 

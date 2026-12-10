@@ -28,6 +28,10 @@ eval_report.json: AUROC with 95% CI, sensitivity and specificity at the validati
 threshold with Wilson 95% CIs, the int8 AUROC drop, the border-mask check and the shape
 check. Subgroups that need personal data (sex, age, inactive TB) are computed afterwards on
 the team's machine from predictions.csv and the git-ignored metadata (subgroups.py).
+
+`evaluate_multitask` is the two-task version (E2-03): it scores both columns of a folder
+built by combine_data.combine_tasks, and the TB column of a single-task external set. The
+one-shot lock and retry rules are the same as evaluate().
 """
 
 import datetime
@@ -44,8 +48,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "export"))
 from data import load_split  # noqa: E402
-from metrics import auroc, shape_check, summarize  # noqa: E402
-from models import TBNet  # noqa: E402
+from metrics import auroc, bootstrap_ci, shape_check, summarize  # noqa: E402
+from models import TASKS, TB_INDEX, ChestNet, TBNet  # noqa: E402
 from preprocess import check_preprocessing, load_spec, normalize  # noqa: E402
 from zones import ThresholdsError, load_zone_thresholds, zone_report  # noqa: E402,F401
 
@@ -269,6 +273,142 @@ def evaluate(run_dir, sets, out_dir, train_data_dir, int8=True, log=print, extra
                                                "extra_thresholds": {k: v["logit_threshold"]
                                                                     for k, v in extra.items()},
                                                "zones_sha256": (zones or {}).get("file_sha256"),
+                                               "scored_utc": _now(), "entry": entry}, indent=2))
+        report["sets"][name] = entry
+    attempts[-1]["finished"] = True
+    _write_atomic(attempts_path, json.dumps(attempts, indent=2))
+    report["attempts"] = attempts
+    _write_atomic(out_dir / "eval_report.json", json.dumps(report, indent=2))
+    return report
+
+
+# ---------- two-task evaluation (E2-03, E11-01) ----------
+
+def _task_summary(y, logit, seed=0):
+    lo, hi = bootstrap_ci(y, logit, seed=seed)
+    return {"auroc": auroc(y, logit), "ci95": [lo, hi], "n": int(len(y)),
+            "n_positive": int(np.sum(y))}
+
+
+def _task_entry(y, logit, masked_logit, aspect, threshold):
+    return {"fp32": _task_summary(y, logit),
+            "at_validation_threshold": at_threshold(y, logit, threshold),
+            "border_masked_auroc": auroc(y, masked_logit),
+            "shape_check": shape_check(y, logit, aspect)}
+
+
+def evaluate_multitask(run_dir, sets, out_dir, train_data_dir, int8=False, log=print,
+                       thresholds=None):
+    """One-time evaluation of a two-task ChestNet on the locked sets (E2-03, E11-01).
+
+    sets: {name: (processed folder, split)}. A folder built by combine_data.combine_tasks
+    has two-task y/mask and is scored per task; a single-task folder (Montgomery, India)
+    is scored on the TB column only. train_data_dir must be the combined folder: its val
+    split gives the per-task operating points. thresholds: {task: probability} from E6-01;
+    a task without one gets a provisional 90%-sensitivity cut on validation. int8 is not
+    available for the two-task export yet (E5-02); leave it False. The one-shot lock and
+    retry rules are the same as evaluate() (ML-DATA-04).
+    """
+    thresholds = thresholds or {}
+    if int8:
+        raise NotImplementedError("two-task int8 export lands with E5-02")
+    run_dir, out_dir, train_data_dir = Path(run_dir), Path(out_dir), Path(train_data_dir)
+    if (out_dir / "eval_report.json").exists():
+        raise AlreadyEvaluated(f"{out_dir} already holds an evaluation; the locked sets are scored once")
+    spec = load_spec()
+    cfg = json.loads((run_dir / "config.json").read_text())
+    # Preflight before any reservation or read of a locked set
+    check_preprocessing(cfg, [train_data_dir, *(Path(d) for d, _ in sets.values())], spec)
+    checkpoint_sha = _sha256(run_dir / "best.pt")
+    status = {name: set_status(out_dir, name, checkpoint_sha) for name in sets}
+    exposed = [n for n, st in status.items() if st == "exposed"]
+    if exposed:
+        raise AlreadyEvaluated(
+            f"{exposed} were opened by an earlier attempt that did not finish; they cannot be scored "
+            "again (ML-DATA-04). Report the gap; a new frozen candidate is needed for a new score.")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "results").mkdir(exist_ok=True)
+    attempts_path = out_dir / "attempts.json"
+    attempts = json.loads(attempts_path.read_text()) if attempts_path.exists() else []
+    attempts.append({"started_utc": _now(), "finished": False,
+                     "reused": [n for n, st in status.items() if st == "done"]})
+    _write_atomic(attempts_path, json.dumps(attempts, indent=2))
+
+    model = ChestNet(cfg["backbone"], pretrained=False)
+    model.load_state_dict(torch.load(run_dir / "best.pt", map_location="cpu", weights_only=True))
+    model.eval()
+
+    val = load_split(train_data_dir, "val")
+    if "mask" not in val or val["y"].ndim != 2:
+        raise ValueError(f"{train_data_dir}/val.npz has no two-task y/mask; "
+                         "build it with combine_data.combine_tasks")
+    val_logit = torch_logits(model, val["x"], spec)
+    operating, logit_thresholds = {}, {}
+    for i, task in enumerate(TASKS):
+        m = val["mask"][:, i] > 0
+        if task in thresholds:
+            p = float(thresholds[task])
+            if not 0 < p < 1:
+                raise ValueError(f"threshold for {task!r} must be a probability between 0 and 1")
+            t = float(np.log(p / (1 - p)))
+            rule, provisional = "probability supplied by E6-01", False
+        else:
+            t = threshold_for_sensitivity(val["y"][m, i], val_logit[m, i])
+            rule = (f"provisional: threshold reaching {TARGET_SENSITIVITY:.0%} sensitivity "
+                    "on validation; E6-01 sets the shipped cut")
+            provisional = True
+        logit_thresholds[task] = t
+        operating[task] = {"rule": rule, "logit_threshold": t,
+                           "probability_threshold": float(_sigmoid(t)),
+                           "validation": at_threshold(val["y"][m, i], val_logit[m, i], t),
+                           "provisional": provisional}
+
+    report = {"run": run_dir.name, "backbone": cfg["backbone"], "seed": cfg["seed"],
+              "tasks": list(TASKS), "trained_on": cfg.get("dataset_version_hash"),
+              "code_commit_of_run": cfg.get("git_commit"), "preprocess_spec": spec["version"],
+              "checkpoint_sha256": checkpoint_sha, "evaluated_utc": _now(),
+              "operating_points": operating, "sets": {}}
+
+    import pandas as pd
+
+    for name, (data_dir, split) in sets.items():
+        result_path = out_dir / "results" / f"{name}.json"
+        if status[name] == "done":
+            saved = json.loads(result_path.read_text())
+            if saved["logit_thresholds"] != logit_thresholds:
+                raise AlreadyEvaluated(f"{name} was scored at another threshold; not mixing results")
+            log(f"{name}: already scored by an earlier attempt, reusing the saved result")
+            report["sets"][name] = saved["entry"]
+            continue
+        if not reserve(out_dir, name, checkpoint_sha):
+            raise AlreadyEvaluated(f"{name} was claimed by another attempt (ML-DATA-04)")
+        log(f"scoring {name} ({split}) once")
+        d = load_split(data_dir, split, allow_test=True)
+        logit = torch_logits(model, d["x"], spec)
+        masked = torch_logits(model, d["x"], spec, border=BORDER)
+        aspect = d["meta"][:, 0] / d["meta"][:, 1]
+        prep = json.loads((Path(data_dir) / "prepare_report.json").read_text())
+        mask, rows, tasks = d.get("mask"), [], {}
+        if mask is None:
+            # A single-task external set has no pneumonia labels: score the TB column only.
+            y = d["y"].astype(int)
+            tasks["tb"] = _task_entry(y, logit[:, TB_INDEX], masked[:, TB_INDEX], aspect,
+                                      logit_thresholds["tb"])
+            rows.append(pd.DataFrame({"file": d["files"], "label": y,
+                                      "prob_fp32": _sigmoid(logit[:, TB_INDEX]), "aspect": aspect}))
+        else:
+            for i, task in enumerate(TASKS):
+                m = mask[:, i] > 0
+                y = d["y"][m, i].astype(int)
+                tasks[task] = _task_entry(y, logit[m, i], masked[m, i], aspect[m],
+                                          logit_thresholds[task])
+                rows.append(pd.DataFrame({"file": d["files"][m], "task": task, "label": y,
+                                          "prob_fp32": _sigmoid(logit[m, i]), "aspect": aspect[m]}))
+        entry = {"split": split, "dataset_version_hash": prep["dataset_version_hash"],
+                 "tasks": tasks}
+        pd.concat(rows, ignore_index=True).to_csv(out_dir / f"predictions_{name}.csv", index=False)
+        _write_atomic(result_path, json.dumps({"checkpoint_sha256": checkpoint_sha,
+                                               "logit_thresholds": logit_thresholds,
                                                "scored_utc": _now(), "entry": entry}, indent=2))
         report["sets"][name] = entry
     attempts[-1]["finished"] = True

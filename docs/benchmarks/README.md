@@ -21,9 +21,10 @@ images and no patient data. It is a development page and is not part of the prod
 
 ### 1. Put the model where the app serves it
 
-The model is git-ignored. Put the fp32 file at `apps/pwa/public/models/fp32.onnx`. If the
-folder download left a single file named `onnx_multitask`, it is the fp32 model when it is
-13,449,428 bytes; rename or copy it, or download the file on its own:
+The model is git-ignored. Put the fp32 file at `apps/pwa/public/models/fp32.onnx`. Always
+download the individual file. A folder download from the runs volume can save a
+concatenated file that is not a valid ONNX model, and ONNX Runtime then fails with
+`protobuf parsing failed`.
 
 ```powershell
 New-Item -ItemType Directory -Force apps\pwa\public\models | Out-Null
@@ -31,7 +32,14 @@ New-Item -ItemType Directory -Force apps\pwa\public\models | Out-Null
 Get-FileHash apps\pwa\public\models\fp32.onnx -Algorithm SHA256
 ```
 
-The expected SHA-256 is `f996567777e5c7246a5f94b74bb73e4dbbf16d15902bbd8b993b6b8e5a9fd0a4`.
+Record the SHA-256 the page or `Get-FileHash` reports. It differs from the hash of a
+concatenated folder download. A valid file also passes this check:
+
+```powershell
+.venv\Scripts\python.exe -c "import onnx; m=onnx.load('apps/pwa/public/models/fp32.onnx'); onnx.checker.check_model(m); print([o.name for o in m.graph.output])"
+```
+
+Expected outputs: `['tb_logit', 'pneumonia_logit', 'features']`.
 
 ### 2. Start the dev server on the LAN
 

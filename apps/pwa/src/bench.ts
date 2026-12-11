@@ -116,6 +116,11 @@ async function run(): Promise<void> {
     throw new Error(`model fetch ${response.status} from ${modelUrl}. Copy the fp32 ONNX to apps/pwa/public/models/fp32.onnx.`);
   }
   const bytes = await response.arrayBuffer();
+  const head = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+  if (head[0] === 0x7b || head[0] === 0x3c) {
+    throw new Error(`The file at ${modelUrl} is JSON or HTML, not an ONNX model. ` +
+      'Download the individual fp32.onnx from the runs volume; see docs/benchmarks/README.md.');
+  }
   const loadMs = performance.now() - started;
   const sha256 = await sha256Hex(bytes);
   const shaMatch = expectedSha && sha256 ? sha256 === expectedSha : null;

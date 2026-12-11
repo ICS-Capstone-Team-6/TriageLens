@@ -26,7 +26,7 @@ Every file has two outputs: `tb_logit` and `features` (the feature map the app t
 | fp32 | 12.83 MB | 0.9270 | 0.8756 | size pass |
 | int8 QDQ / QOperator | 3.42 to 3.63 MB | 0.8923 (0.0347 [0.0004, 0.0718]) | 0.8675 (0.0081 [0.0040, 0.0120]) | TB fails 0.015 and 0.03; pneumonia passes |
 
-**Decision: ship fp32.** The TB int8 drop is above the 0.03 floor. One model has one precision, so shipping int8 to help pneumonia would take TB below the floor. ADR-5 and ADR-18 keep the model at full precision until int8 passes. The fp32 file is 12.83 MB, within the 15 MB per-model limit, with SHA-256 `f996567777e5c7246a5f94b74bb73e4dbbf16d15902bbd8b993b6b8e5a9fd0a4`.
+**Decision: ship fp32.** The TB int8 drop is above the 0.03 floor. One model has one precision, so shipping int8 to help pneumonia would take TB below the floor. ADR-5 and ADR-18 keep the model at full precision until int8 passes. The fp32 file is 12.83 MB, within the 15 MB per-model limit, Record the SHA-256 from an individual `fp32.onnx` download; a runs-volume folder download can produce a concatenated file.
 
 ## Run on Modal
 

@@ -81,6 +81,39 @@ class TestExport(unittest.TestCase):
                 for key in ("auroc_drop", "auroc_drop_ci95", "cam_corr_with_fp32", "passes"):
                     self.assertIn(key, entry)
 
+    def test_multitask_export_writes_both_logits_and_per_task_drops(self):
+        import combine_data
+        import torch
+        from models import ChestNet
+        from test_multitask import prepared_pair
+
+        import export_onnx
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            combine_data.combine_tasks(prepared_pair(root), root / "combined")
+            run_dir = root / "run"
+            run_dir.mkdir()
+            torch.save(ChestNet("mobilenetv3_large", pretrained=False).state_dict(),
+                       run_dir / "best.pt")
+            (run_dir / "config.json").write_text(json.dumps({
+                "backbone": "mobilenetv3_large", "seed": 1,
+                "preprocess_spec": "cxr-pre-2", "tasks": ["tb", "pneumonia"],
+            }))
+            report = export_onnx.export_run_multitask(run_dir, root / "combined",
+                                                      log=lambda *_: None)
+            for f in ("fp32.onnx", "int8_qdq.onnx", "int8_qop.onnx", "export_report.json"):
+                self.assertTrue((run_dir / "onnx_multitask" / f).exists(), f)
+            self.assertFalse(list((run_dir / "onnx_multitask").glob("*.prep.onnx")))
+            self.assertEqual(report["outputs"], ["tb_logit", "pneumonia_logit", "features"])
+            self.assertEqual(set(report["formats"]["fp32"]["tasks"]), {"tb", "pneumonia"})
+            for fmt in ("int8_qdq", "int8_qop"):
+                entry = report["formats"][fmt]
+                for task in ("tb", "pneumonia"):
+                    for key in ("auroc_drop", "auroc_drop_ci95", "cam_corr_with_fp32"):
+                        self.assertIn(key, entry["tasks"][task], (fmt, task))
+                self.assertIn("size_le_15mb", entry["passes"])
+
     def test_sweep_compares_settings_without_using_validation_to_choose(self):
         import prepare_data
         from test_train_core import make_raw

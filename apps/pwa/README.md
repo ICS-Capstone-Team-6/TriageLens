@@ -20,7 +20,7 @@ Not in the slice: pneumonia, the eye check, roles and admin, offline queue and s
 
 ```bash
 cd apps/pwa
-npm ci                 # Node 22 or newer
+npm ci                 # Node 24 or newer
 npm run dev            # http://localhost:5173 (copies ONNX Runtime's wasm into public/ort first)
 npx vitest run         # unit tests
 npx tsc --noEmit       # type-check

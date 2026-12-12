@@ -8,7 +8,7 @@ covered here.
 
 | Field | Value |
 | --- | --- |
-| Phone | Reference phone, model to confirm (Android 10, 8 cores; `deviceMemory` not exposed) |
+| Phone | Samsung Galaxy A16, Android 16, 8 cores (`deviceMemory` not exposed). The browser user agent reports Android 10, a reduced UA; the device settings show Android 16. |
 | Browser | Chrome 156.0.0.0, Mobile |
 | Benchmark page | `apps/pwa/bench.html` (dev-only), served over the LAN on HTTP |
 | Threads | 1. `crossOriginIsolated` was false because a plain HTTP LAN address is not a secure context. The app's production deploy uses HTTPS with COOP and COEP, so threads should be available there; this is the conservative number. |
@@ -54,8 +54,8 @@ be lower. The single-thread number is the one to quote until a secure-context ru
   E8-05.
 - The page could not compute the model SHA-256 over HTTP because `crypto.subtle` needs a
   secure context. The hash above comes from `Get-FileHash` on the downloaded file.
-- The phone model, exact Android version and Chrome version should be completed from the
-  device settings before this is used in the report.
+- The phone model and Android version come from the device settings; Chrome 156 is from the
+  user agent.
 - Load time includes the LAN fetch of 12.8 MB. The app caches the model after first use, so
   this is not the warm-start cost.
 - The JS heap does not include the WebAssembly memory. The full app memory needs the

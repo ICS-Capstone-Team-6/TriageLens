@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseThresholds } from './config';
+import { parseMultiThresholds, parseThresholds } from './config';
 
 const RUN = 'efficientnet_lite0_seed1_20261021T114608Z';
 const base = {
@@ -58,5 +58,63 @@ describe('parseThresholds', () => {
 
   it('calibrated values in the shipped file are not marked for display', () => {
     expect(shipped.calibration.for_display).toBe(false);
+  });
+});
+
+const RUN2 = 'efficientnet_lite0_multitask_seed2_20261208T012008Z';
+const multi = {
+  version: 'v2-multitask', status: 'set', run_id: RUN2,
+  probability_space: 'raw_sigmoid', model_sha256: '6FD9ABC',
+  conditions: {
+    tb: { screen_out_probability: 0.06057, refer_probability: 0.624419 },
+    pneumonia: { screen_out_probability: 0.056074, refer_probability: 0.477053 },
+  },
+};
+
+describe('parseMultiThresholds (ADR-31)', () => {
+  it('accepts both conditions and returns their cuts', () => {
+    const s = parseMultiThresholds(multi, RUN2);
+    expect(s.ok).toBe(true);
+    if (s.ok) {
+      expect(s.thresholds.tb).toEqual({ version: 'v2-multitask', screenOut: 0.06057, refer: 0.624419 });
+      expect(s.thresholds.pneumonia).toEqual({ version: 'v2-multitask', screenOut: 0.056074, refer: 0.477053 });
+      expect(s.modelSha256).toBe('6fd9abc');
+    }
+  });
+
+  it('a pending file or one without a model hash gives no thresholds', () => {
+    expect(parseMultiThresholds({ ...multi, status: 'pending' }, RUN2)).toEqual({ ok: false, reason: 'pending' });
+    expect(parseMultiThresholds({ ...multi, model_sha256: null }, RUN2)).toEqual({ ok: false, reason: 'pending' });
+  });
+
+  it('a file for another run is rejected', () => {
+    expect(parseMultiThresholds({ ...multi, run_id: 'other' }, RUN2)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('a missing condition is rejected', () => {
+    const { pneumonia: _dropped, ...conditions } = multi.conditions;
+    expect(parseMultiThresholds({ ...multi, conditions }, RUN2)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('crossed cuts in either condition are rejected', () => {
+    const bad = { ...multi, conditions: { ...multi.conditions, pneumonia: { screen_out_probability: 0.8, refer_probability: 0.4 } } };
+    expect(parseMultiThresholds(bad, RUN2)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('a calibrated file is refused because the app compares raw scores', () => {
+    expect(parseMultiThresholds({ ...multi, probability_space: 'calibrated' }, RUN2)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  const shipped2 = JSON.parse(readFileSync(join(__dirname, '..', '..', 'public', 'config', 'thresholds-multitask.json'), 'utf8'));
+
+  it('the shipped v2 file parses for its run and keeps the raw cuts', () => {
+    expect(shipped2.probability_space).toBe('raw_sigmoid');
+    const s = parseMultiThresholds(shipped2, shipped2.run_id);
+    expect(s.ok).toBe(true);
+    if (s.ok) {
+      expect(s.thresholds.tb.screenOut).toBe(shipped2.conditions.tb.screen_out_probability);
+      expect(s.thresholds.pneumonia.refer).toBe(shipped2.conditions.pneumonia.refer_probability);
+      expect(s.modelSha256).toHaveLength(64);
+    }
   });
 });

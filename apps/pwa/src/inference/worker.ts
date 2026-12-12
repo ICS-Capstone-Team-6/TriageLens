@@ -20,6 +20,11 @@ function post(msg: WorkerResponse, transfer: Transferable[] = []) {
 }
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
+  // WebCrypto exists only in a secure context. A LAN http:// address is not one, so say
+  // what is wrong instead of failing with "cannot read properties of undefined".
+  if (typeof crypto.subtle?.digest !== 'function') {
+    throw new Error('This page is not a secure context. Open the app over HTTPS or localhost so the model file check can run.');
+  }
   const d = await crypto.subtle.digest('SHA-256', buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); // hex digest, not a label: taste-skill-ignore
 }

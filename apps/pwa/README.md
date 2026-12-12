@@ -50,6 +50,16 @@ Two reviewed files in `public/config/` control results:
   Fill it with `python3 scripts/set_thresholds.py --val val_logits.csv --model <fp32.onnx>`: the validation split's `label,logit` CSV and the exact model file. It applies the ADR-20 rules, reports sensitivity and specificity with 95% CIs, and refuses to write if the thresholds cross.
 - `reference.json`: the validation score histogram and training input-statistic histograms for drift (PSI). Made with `scripts/make_reference.py`. Until it is set, the monitoring page shows live numbers only.
 
+## Test on a phone (secure context)
+
+WebCrypto (`crypto.subtle`, `crypto.randomUUID`) exists only in a secure context. A phone opening `http://<PC-IP>:5173` is not one: the model file check cannot run and the app stops with "the phone could not start the model". Use one of these instead:
+
+- **USB (recommended):** enable USB debugging, plug the phone in, run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` on the phone. Chrome treats localhost as secure, so the model check, case IDs and image encryption work. Keep `npm run dev` running; `--host` is not needed.
+- **Chrome flag:** open `chrome://flags`, enable "Insecure origins treated as secure", add `http://<PC-IP>:5173`, relaunch Chrome, then open the LAN address. Development only.
+- **HTTPS deploy:** the Vercel preview or production URL is HTTPS and is the closest to the real install.
+
+The Android app serves bundled files over `https` ([capacitor.config.ts](capacitor.config.ts)), so it is a secure context already.
+
 ## Case log on the phone (E8-06)
 
 - `src/lib/caseStore.ts` keeps cases in IndexedDB. A case is written when the photo is taken, before the model runs, so a crash cannot lose it (FR-07, H9). Its UUID is also the server case ID, so a later sync (E9-02) can repeat safely.

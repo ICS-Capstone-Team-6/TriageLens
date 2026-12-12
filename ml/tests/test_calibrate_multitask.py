@@ -1,5 +1,6 @@
 """Tests for the two-task calibration schema (E6-01). Synthetic scores only."""
 
+import importlib.util
 import sys
 import unittest
 from pathlib import Path
@@ -7,6 +8,13 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "train"))
+
+# The calibration module imports models, which imports timm. The light CI job installs
+# ml/requirements.txt only, so skip here instead of failing the pipeline (same pattern as
+# test_dr_model.py).
+HAS_DEPS = all(importlib.util.find_spec(m) for m in ("torch", "timm"))
+if not HAS_DEPS:
+    raise unittest.SkipTest("ml/requirements-train.txt not installed")
 
 import calibrate_multitask as cm  # noqa: E402
 from calibrate import build  # noqa: E402

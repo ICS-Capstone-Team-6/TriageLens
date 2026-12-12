@@ -8,7 +8,7 @@ covered here.
 
 | Field | Value |
 | --- | --- |
-| Phone | Samsung Galaxy A16, Android 16, 8 cores (`deviceMemory` not exposed). The browser user agent reports Android 10, a reduced UA; the device settings show Android 16. |
+| Phone | Samsung Galaxy A16, Android 16, 8 cores (`deviceMemory` not exposed). This is the device that was available, not the designated low-end reference phone (D2). The browser user agent reports Android 10, a reduced UA. |
 | Browser | Chrome 156.0.0.0, Mobile |
 | Benchmark page | `apps/pwa/bench.html` (dev-only), served over the LAN on HTTP |
 | Threads | 1. `crossOriginIsolated` was false because a plain HTTP LAN address is not a secure context. The app's production deploy uses HTTPS with COOP and COEP, so threads should be available there; this is the conservative number. |
@@ -56,6 +56,9 @@ be lower. The single-thread number is the one to quote until a secure-context ru
   secure context. The hash above comes from `Get-FileHash` on the downloaded file.
 - The phone model and Android version come from the device settings; Chrome 156 is from the
   user agent.
+- The device is not the target reference phone. The p95 has about 8.5 times headroom, so a
+  slower low-end phone is likely to pass, but rerun this on the reference phone when the
+  team chooses it.
 - Load time includes the LAN fetch of 12.8 MB. The app caches the model after first use, so
   this is not the warm-start cost.
 - The JS heap does not include the WebAssembly memory. The full app memory needs the

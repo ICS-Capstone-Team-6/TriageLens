@@ -109,6 +109,8 @@ export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone
   const refer = () => (onRefer ? onRefer() : setReferred(true));
   const word = t(`zone_${zone}` as StringKey);
   const messages = zones ? caseMessages(zones) : [t(`message_${zone}` as StringKey)];
+  // Raw scores are development-only; gate here as well as at the caller (TRD 7.3).
+  const showDevScore = import.meta.env.DEV ? devScore : undefined;
   // The panel looks like a sheet, so it slides down like one, but only for Low risk (it is the
   // same as "Next person"). Refer now and Not sure never slide away by accident: the worker must
   // choose Refer, Retake or Next person (uncertainty moves toward refer, never away from it).
@@ -132,11 +134,11 @@ export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone
             ...(caseCode ? [[t('case_label'), <span key="c" className="code">{caseCode}</span>] as [string, React.ReactNode]] : []),
           ]} />
           {zones && <p className="t-small">{t('case_zone_note')}</p>}
-          {devScore?.tb && (
-            <p className="t-cap num">{t('dev_score', { p: devScore.tb.probability.toFixed(3), so: devScore.tb.screenOut.toFixed(4), ref: devScore.tb.refer.toFixed(3) })}</p>
+          {showDevScore?.tb && (
+            <p className="t-cap num">{t('dev_score', { p: showDevScore.tb.probability.toFixed(3), so: showDevScore.tb.screenOut.toFixed(4), ref: showDevScore.tb.refer.toFixed(3) })}</p>
           )}
-          {devScore?.pneumonia && (
-            <p className="t-cap num">{t('dev_score_pneumonia', { p: devScore.pneumonia.probability.toFixed(3), so: devScore.pneumonia.screenOut.toFixed(4), ref: devScore.pneumonia.refer.toFixed(3) })}</p>
+          {showDevScore?.pneumonia && (
+            <p className="t-cap num">{t('dev_score_pneumonia', { p: showDevScore.pneumonia.probability.toFixed(3), so: showDevScore.pneumonia.screenOut.toFixed(4), ref: showDevScore.pneumonia.refer.toFixed(3) })}</p>
           )}
           {referred && <Notice role="status">{t('refer_confirm')}</Notice>}
           {caseCode === null && <Notice tone="warn" role="status">{t('result_case_failed')}</Notice>}

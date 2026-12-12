@@ -24,3 +24,9 @@ export function backendRequired(isProductionBuild: boolean, backendConfigured: b
 export function canScreen(modelReady: boolean, thresholdsOk: boolean, age: Age): boolean {
   return modelReady && thresholdsOk && age !== null && age !== 'under15';
 }
+
+/** The v2 thresholds describe two conditions, so the loaded model must expose both heads.
+ * Without a pneumonia output the app must not invent a pneumonia zone (H10). */
+export function hasPneumoniaOutput(screened: { pneumoniaLogit: number | null }): boolean {
+  return typeof screened.pneumoniaLogit === 'number' && Number.isFinite(screened.pneumoniaLogit);
+}

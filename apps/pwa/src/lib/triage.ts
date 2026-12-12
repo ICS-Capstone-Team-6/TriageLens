@@ -60,8 +60,11 @@ export interface ConditionThresholds {
 const SEVERITY: Record<Zone, number> = { retake: 3, refer_now: 2, unsure: 1, low_risk: 0 };
 
 export function caseZone(zones: Partial<Record<Condition, Zone>>): Zone {
-  const values = Object.values(zones).filter((z): z is Zone => z !== undefined);
-  if (values.length === 0 || values.includes('retake')) return 'retake';
+  if (zones.tb === undefined && zones.pneumonia === undefined) return 'retake';
+  // A condition with no zone (for example a model with no pneumonia output) is treated as
+  // unsure, never low risk: missing input must never reassure (NFR-SAFE-02).
+  const values: Zone[] = [zones.tb ?? 'unsure', zones.pneumonia ?? 'unsure'];
+  if (values.includes('retake')) return 'retake';
   return values.reduce<Zone>((worst, z) => (SEVERITY[z] > SEVERITY[worst] ? z : worst), 'low_risk');
 }
 

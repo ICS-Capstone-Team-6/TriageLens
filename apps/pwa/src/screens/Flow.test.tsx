@@ -76,6 +76,35 @@ describe('Result actions per zone', () => {
   });
 });
 
+describe('Result with two conditions (E2-03)', () => {
+  it('shows a chip per condition and the worse condition message', async () => {
+    r = await render(<Result zone="refer_now" zones={{ tb: 'low_risk', pneumonia: 'refer_now' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    const chips = [...r.el.querySelectorAll('.zone-chip')];
+    expect(chips).toHaveLength(2);
+    expect(chips[0].classList.contains('zone-low_risk')).toBe(true);
+    expect(chips[1].classList.contains('zone-refer_now')).toBe(true);
+    for (const chip of chips) expect(chip.querySelector('svg')).not.toBeNull();
+    expect(r.el.querySelector('#zone-name')?.textContent).toBe(t('zone_refer_now'));
+    expect(r.el.querySelector('.zone-msg')?.textContent).toBe(t('message_refer_now_pneumonia'));
+    expect(r.text()).toContain(t('case_zone_note'));
+  });
+
+  it('both conditions refer: both referral messages show', async () => {
+    r = await render(<Result zone="refer_now" zones={{ tb: 'refer_now', pneumonia: 'refer_now' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    expect(r.text()).toContain(t('message_refer_now'));
+    expect(r.text()).toContain(t('message_refer_now_pneumonia'));
+  });
+
+  it('keeps the reminder, versions and no raw probability', async () => {
+    r = await render(<Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    const text = r.text();
+    expect(text).toContain(t('reminder'));
+    expect(text).toContain(t('versions', versions));
+    expect(text).not.toMatch(FORBIDDEN);
+    expect(text).not.toMatch(/\d\.\d{3}/);
+  });
+});
+
 describe('Retake', () => {
   it('shows the reason, says there is no result, and shows no zone', async () => {
     r = await render(<Retake reason="blurred" onRetake={() => {}} onCancel={() => {}} />);

@@ -10,7 +10,7 @@ import { PREPROCESS_VERSION } from './lib/preprocess';
 import type { RetakeReason } from './lib/quality';
 import { MODEL_RUN, saveScreening, type AgeBand, type InferenceRow } from './lib/records';
 import { backendConfigured, supabase } from './lib/supabase';
-import { ageAfter, backendRequired, canScreen, modelMatches, type EndAction } from './lib/session';
+import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches, type EndAction } from './lib/session';
 import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Zone } from './lib/triage';
 import { Monitor } from './screens/Monitor';
 import { Home, useOnline } from './screens/Home';
@@ -206,6 +206,12 @@ export function App({ demo }: { demo?: DemoHooks }) {
     try {
       r = await client.current.screen(file, (step) => setView({ name: 'checking', step }));
     } catch {
+      void finish('error', null);
+      return setView({ name: 'error' });
+    }
+    // The v2 thresholds describe two conditions. If the loaded model has no pneumonia head,
+    // stop with no zone rather than inventing a pneumonia result (H10).
+    if (!hasPneumoniaOutput(r)) {
       void finish('error', null);
       return setView({ name: 'error' });
     }

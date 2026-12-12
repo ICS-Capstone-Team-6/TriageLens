@@ -117,6 +117,22 @@ describe('caseZone (TRD 7.2: case zone is the worst condition)', () => {
     expect(caseZone({ tb: 'retake', pneumonia: 'refer_now' })).toBe('retake');
     expect(caseZone({})).toBe('retake');
   });
+
+  it('a missing condition is at least unsure, never low risk', () => {
+    expect(caseZone({ tb: 'low_risk' })).toBe('unsure');
+    expect(caseZone({ pneumonia: 'low_risk' })).toBe('unsure');
+    expect(caseZone({ tb: 'refer_now' })).toBe('refer_now');
+    expect(caseZone({ pneumonia: 'refer_now' })).toBe('refer_now');
+  });
+
+  it('takes the worst of every pair', () => {
+    const order = { low_risk: 0, unsure: 1, refer_now: 2 } as const;
+    const values = ['low_risk', 'unsure', 'refer_now'] as const;
+    for (const tb of values) for (const pneumonia of values) {
+      const expected = order[tb] >= order[pneumonia] ? tb : pneumonia;
+      expect(caseZone({ tb, pneumonia })).toBe(expected);
+    }
+  });
 });
 
 describe('zonesForCase', () => {
@@ -143,5 +159,22 @@ describe('zonesForCase', () => {
   it('pneumonia can be the worse condition', () => {
     const z = zonesForCase({ tb: 0.1, pneumonia: 0.5 }, both, true);
     expect(z.case).toBe('unsure');
+  });
+
+  it('never gives low risk for invalid input, a failed quality check or any symptom', () => {
+    const scores = [Number.NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, -0.1, 1.1, 0, 0.1, 0.5, 0.9];
+    for (const tb of scores) for (const pneumonia of scores) {
+      for (const quality of [true, false]) for (const symptoms of [0, 1]) {
+        const z = zonesForCase({ tb, pneumonia }, both, quality, symptoms);
+        if (z.case === 'low_risk') {
+          expect(Number.isFinite(tb) && tb >= 0 && tb <= 1).toBe(true);
+          expect(Number.isFinite(pneumonia) && pneumonia >= 0 && pneumonia <= 1).toBe(true);
+          expect(tb).toBeLessThan(both.tb.screenOut);
+          expect(pneumonia).toBeLessThan(both.pneumonia.screenOut);
+          expect(quality).toBe(true);
+          expect(symptoms).toBe(0);
+        }
+      }
+    }
   });
 });

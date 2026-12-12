@@ -66,10 +66,9 @@ export const Out = (p: P) => <Svg {...p}><path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 
 export const Print = (p: P) => <Svg {...p}><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2" /><path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4" /><path d="M7 13m0 2a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z" /></Svg>;
 
 /** Zone icon in the zone's own icon colour (TRD 7.3: colour plus icon plus text). */
-export function ZoneIcon({ zone, size = 26 }: { zone: 'refer_now' | 'unsure' | 'low_risk' | 'retake'; size?: number }) {
+export function ZoneIcon({ zone, size = 26 }: { zone: 'refer_now' | 'unsure' | 'low_risk'; size?: number }) {
   if (zone === 'refer_now') return <Alert size={size} color="#b42f18" />;
   if (zone === 'unsure') return <Question size={size} color="#a87400" />;
-  if (zone === 'retake') return <Retake size={size} color="#5c6478" />;
   return <ArrowDown size={size} color="#2f8a12" />;
 }
 

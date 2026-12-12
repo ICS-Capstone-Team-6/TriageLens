@@ -209,9 +209,12 @@ export function App({ demo }: { demo?: DemoHooks }) {
       void finish('error', null);
       return setView({ name: 'error' });
     }
-    // The v2 thresholds describe two conditions. If the loaded model has no pneumonia head,
-    // stop with no zone rather than inventing a pneumonia result (H10).
-    if (!hasPneumoniaOutput(r)) {
+    // A failed quality check gives no zone, only a retake reason (TRD 7.2), and the worker
+    // reports null logits in that case. Check quality first so a retake is never mistaken
+    // for a model without a pneumonia head.
+    // The v2 thresholds describe two conditions. If a quality-passed model has no pneumonia
+    // head, stop with no zone rather than inventing a pneumonia result (H10).
+    if (r.quality.passed && !hasPneumoniaOutput(r)) {
       void finish('error', null);
       return setView({ name: 'error' });
     }

@@ -5,11 +5,14 @@
 import type { Ready } from '../inference/client';
 import type { Screened } from '../inference/messages';
 import type { InferenceRow } from '../lib/records';
-import type { Thresholds, Zone } from '../lib/triage';
+import type { ConditionThresholds, Zone } from '../lib/triage';
 
 export type DemoOutcome = 'refer_now' | 'unsure' | 'low_risk' | 'retake';
 
-export const DEMO_THRESHOLDS: Thresholds = { version: 'demo-only', screenOut: 0.3, refer: 0.7 };
+export const DEMO_THRESHOLDS: ConditionThresholds = {
+  tb: { version: 'demo-only', screenOut: 0.3, refer: 0.7 },
+  pneumonia: { version: 'demo-only', screenOut: 0.35, refer: 0.8 },
+};
 export const DEMO_SHA = '0'.repeat(64);
 
 // Logits that land in each zone under DEMO_THRESHOLDS; the real zone logic still decides.
@@ -64,7 +67,7 @@ export function recordDemo(s: Screened, zone: Zone, probability: number | null, 
     id: crypto.randomUUID(),
     created_at: new Date().toISOString(),
     model_version: 'demo-stand-in',
-    thresholds_version: DEMO_THRESHOLDS.version,
+    thresholds_version: DEMO_THRESHOLDS.tb.version,
     zone,
     latency_ms: totalMs,
     outputs: {

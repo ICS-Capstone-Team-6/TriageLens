@@ -71,7 +71,7 @@ describe('Result actions per zone', () => {
 
   it('shows the raw score only when a development build passes it', async () => {
     r = await render(<Result zone="unsure" versions={versions} saved={null} onDone={() => {}} onRetake={() => {}}
-      devScore={{ probability: 0.4321, screenOut: 0.1, refer: 0.8 }} />);
+      devScore={{ tb: { probability: 0.4321, screenOut: 0.1, refer: 0.8 } }} />);
     expect(r.text()).toContain('0.432');
   });
 });

@@ -51,9 +51,10 @@ export function Preview({ name }: { name: string }) {
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;
     case 'retake': return <Retake reason="too_dark" onRetake={noop} onCancel={noop} />;
-    case 'result-refer': return <Result zone="refer_now" ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
-    case 'result-unsure': return <Result zone="unsure" versions={versions} saved onDone={noop} onRetake={noop} devScore={{ probability: 0.471, screenOut: 0.088844, refer: 0.901772 }} />;
-    case 'result-low': return <Result zone="low_risk" versions={versions} saved onDone={noop} onRetake={noop} />;
+    case 'result-refer': return <Result zone="refer_now" zones={{ tb: 'refer_now', pneumonia: 'refer_now' }} ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
+    case 'result-unsure': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop}
+      devScore={{ tb: { probability: 0.471, screenOut: 0.06057, refer: 0.624419 }, pneumonia: { probability: 0.35, screenOut: 0.056074, refer: 0.477053 } }} />;
+    case 'result-low': return <Result zone="low_risk" zones={{ tb: 'low_risk', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop} />;
     case 'under15': return <Blocked title={t('under15_title')} body={t('under15_body')} action={t('under15_back')} onAction={noop} />;
     default: return <Blocked title={t('not_ready_title')} body={t('not_ready_pending')} />;
   }

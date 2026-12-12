@@ -5,13 +5,13 @@ import { flushSync } from 'react-dom';
 import { InferenceClient, ModelError, type Ready } from './inference/client';
 import type { Screened } from './inference/messages';
 import { createCase, finishCase, openCaseDb, type CaseResult, type LocalCase } from './lib/caseStore';
-import { loadThresholds, type ThresholdsState } from './lib/config';
+import { loadMultiThresholds, type MultiThresholdsState } from './lib/config';
 import { PREPROCESS_VERSION } from './lib/preprocess';
 import type { RetakeReason } from './lib/quality';
 import { MODEL_RUN, saveScreening, type AgeBand, type InferenceRow } from './lib/records';
 import { backendConfigured, supabase } from './lib/supabase';
 import { ageAfter, backendRequired, canScreen, modelMatches, type EndAction } from './lib/session';
-import { sigmoid, zoneFor, type Thresholds, type Zone } from './lib/triage';
+import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Zone } from './lib/triage';
 import { Monitor } from './screens/Monitor';
 import { Home, useOnline } from './screens/Home';
 import { Start } from './screens/Start';
@@ -40,14 +40,14 @@ type View =
   | { name: 'home' }
   | { name: 'checking'; step: 0 | 1 | 2 }
   | { name: 'retake'; reason: RetakeReason }
-  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; saved: boolean | null; probability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null }
+  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; zones: Record<Condition, Exclude<Zone, 'retake'>>; saved: boolean | null; probability: number | null; pneumoniaProbability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null }
   | { name: 'refer'; zone: 'refer_now' | 'unsure'; caseId: string | null; result: Extract<View, { name: 'result' }> }
   | { name: 'error' };
 
 /** Development-only demo wiring, injected by main.tsx; production never passes it. */
 export interface DemoHooks {
   client: { init(): Promise<Ready>; screen(file: Blob, onProgress: (step: 1 | 2) => void): Promise<Screened> };
-  thresholds: Thresholds;
+  thresholds: ConditionThresholds;
   sha: string;
   record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) => void;
   rows: InferenceRow[];
@@ -93,7 +93,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   const routeNow = useRef(route);
   const [signedIn, setSignedIn] = useState<boolean | null>(backendConfigured && !demo ? null : false);
   const [signInError, setSignInError] = useState<string | null>(null);
-  const [thresholds, setThresholds] = useState<ThresholdsState | null>(null);
+  const [thresholds, setThresholds] = useState<MultiThresholdsState | null>(null);
   const [model, setModel] = useState<Ready | 'loading' | 'failed'>('loading');
   const [modelError, setModelError] = useState<{ code: ModelError['code'] | 'model_url_missing'; detail?: string } | null>(null);
   const realClient = useRef<InferenceClient | null>(null);
@@ -154,7 +154,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
       demo.client.init().then(setModel, () => setModel('failed'));
       return;
     }
-    void loadThresholds(MODEL_RUN).then(setThresholds);
+    void loadMultiThresholds(MODEL_RUN).then(setThresholds);
     startModel();
     if (supabase) {
       void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
@@ -211,27 +211,35 @@ export function App({ demo }: { demo?: DemoHooks }) {
     }
     const probability = r.logit == null ? null : sigmoid(r.logit);
     const pneumoniaProbability = r.pneumoniaLogit == null ? null : sigmoid(r.pneumoniaLogit);
-    const zone = zoneFor(probability ?? Number.NaN, thresholds.thresholds, r.quality.passed);
+    // Two conditions share the image (E2-03); the case zone is the worse one (TRD 7.2).
+    const zones = zonesForCase(
+      { tb: probability ?? Number.NaN, pneumonia: pneumoniaProbability ?? Number.NaN },
+      thresholds.thresholds,
+      r.quality.passed,
+    );
+    const zone = zones.case;
+    const resultZones = zones.conditions as Record<Condition, Exclude<Zone, 'retake'>>;
     const totalMs = performance.now() - started;
     // One id for the case on the phone and on the server, so a referral points at both.
     const caseId = local?.id ?? crypto.randomUUID();
     const kept = await finish(zone === 'retake' ? 'retake' : 'result', {
       zone, modelVersion: demo ? 'demo-stand-in' : MODEL_RUN, modelSha256: model.modelSha256,
-      thresholdsVersion: thresholds.thresholds.version, preprocessVersion: r.preprocess, quality: r.quality,
+      thresholdsVersion: thresholds.thresholds.tb.version, preprocessVersion: r.preprocess, quality: r.quality,
+      conditionZones: zones.conditions,
     });
     const caseCode = kept && local ? local.code : null;
     const cam = demo ? demo.cam(r) : camFor(r, camHead.current);
-    const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, thresholdsVersion: thresholds.thresholds.version, modelSha256: model.modelSha256, totalMs };
+    const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, conditionZones: zones.conditions, thresholdsVersion: thresholds.thresholds.tb.version, modelSha256: model.modelSha256, totalMs };
     if (demo) {
       demo.record(r, zone, probability, pneumoniaProbability, totalMs);
-      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, saved: null, probability, caseId, caseCode, image: file, cam });
+      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam });
     }
     if (zone === 'retake') {
       setView({ name: 'retake', reason: r.quality.reason ?? 'blank' });
       void saveScreening(record, caseId);
       return;
     }
-    setView({ name: 'result', zone, saved: null, probability, caseId, caseCode, image: file, cam });
+    setView({ name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam });
     const saved = await saveScreening(record, caseId);
     setView((v) => (v.name === 'result' ? { ...v, saved } : v));
   }
@@ -280,7 +288,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   }
 
   function versionsNow() {
-    return { model: demo ? 'demo-stand-in' : MODEL_RUN, thresholds: thresholds?.ok ? thresholds.thresholds.version : '–', preprocess: PREPROCESS_VERSION };
+    return { model: demo ? 'demo-stand-in' : MODEL_RUN, thresholds: thresholds?.ok ? thresholds.thresholds.tb.version : '–', preprocess: PREPROCESS_VERSION };
   }
   const end = (action: EndAction) => {
     setAge((a) => ageAfter(action, a));
@@ -315,11 +323,15 @@ export function App({ demo }: { demo?: DemoHooks }) {
       return (
         <Result
           zone={view.zone}
+          zones={view.zones}
           ageBand={age && age !== 'under15' ? age : undefined}
           caseCode={view.caseCode}
           saved={backendConfigured ? view.saved : null}
           versions={versionsNow()}
-          devScore={import.meta.env.DEV && thresholds?.ok && view.probability != null ? { probability: view.probability, screenOut: thresholds.thresholds.screenOut, refer: thresholds.thresholds.refer } : undefined}
+          devScore={import.meta.env.DEV && thresholds?.ok && view.probability != null ? {
+            tb: { probability: view.probability, screenOut: thresholds.thresholds.tb.screenOut, refer: thresholds.thresholds.tb.refer },
+            ...(view.pneumoniaProbability != null ? { pneumonia: { probability: view.pneumoniaProbability, screenOut: thresholds.thresholds.pneumonia.screenOut, refer: thresholds.thresholds.pneumonia.refer } } : {}),
+          } : undefined}
           onDone={() => end('done')}
           onRetake={() => end('retake')}
           referBusy={!demo && view.saved === null}

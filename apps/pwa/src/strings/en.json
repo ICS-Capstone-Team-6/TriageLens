@@ -90,6 +90,7 @@
   "versions": "Model {model} · thresholds {thresholds} · preprocessing {preprocess}",
   "dev_score": "Development build only: TB score {p}. Low risk below {so}, Refer now at {ref} or above. Not shown in the real app.",
   "dev_score_pneumonia": "Development build only: pneumonia score {p}. Low risk below {so}, Refer now at {ref} or above. Not shown in the real app.",
+  "dev_timings": "Development build only: {total} ms from image to result. Decode {decode} ms, quality {quality} ms, prepare {preprocess} ms, model {model} ms on {threads} thread(s). Budgets: image to result 5000 ms, quality 300 ms, model 2500 ms.",
   "monitor_link": "Monitoring",
   "monitor_title": "Is the TB model still seeing what it was trained on?",
   "monitor_loading": "Loading records…",

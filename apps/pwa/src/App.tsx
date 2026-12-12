@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { InferenceClient, ModelError, type Ready } from './inference/client';
-import type { Screened } from './inference/messages';
+import type { Screened, Timings } from './inference/messages';
 import { createCase, finishCase, openCaseDb, type CaseResult, type LocalCase } from './lib/caseStore';
 import { loadMultiThresholds, type MultiThresholdsState } from './lib/config';
 import { PREPROCESS_VERSION } from './lib/preprocess';
@@ -40,7 +40,7 @@ type View =
   | { name: 'home' }
   | { name: 'checking'; step: 0 | 1 | 2 }
   | { name: 'retake'; reason: RetakeReason }
-  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; zones: Record<Condition, Exclude<Zone, 'retake'>>; saved: boolean | null; probability: number | null; pneumoniaProbability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null }
+  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; zones: Record<Condition, Exclude<Zone, 'retake'>>; saved: boolean | null; probability: number | null; pneumoniaProbability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null; timings: Timings; totalMs: number; threads: number }
   | { name: 'refer'; zone: 'refer_now' | 'unsure'; caseId: string | null; result: Extract<View, { name: 'result' }> }
   | { name: 'error' };
 
@@ -241,14 +241,14 @@ export function App({ demo }: { demo?: DemoHooks }) {
     const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, conditionZones: zones.conditions, thresholdsVersion: thresholds.thresholds.tb.version, modelSha256: model.modelSha256, totalMs };
     if (demo) {
       demo.record(r, zone, probability, pneumoniaProbability, totalMs);
-      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam });
+      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads });
     }
     if (zone === 'retake') {
       setView({ name: 'retake', reason: r.quality.reason ?? 'blank' });
       void saveScreening(record, caseId);
       return;
     }
-    setView({ name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam });
+    setView({ name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads });
     const saved = await saveScreening(record, caseId);
     setView((v) => (v.name === 'result' ? { ...v, saved } : v));
   }
@@ -337,6 +337,9 @@ export function App({ demo }: { demo?: DemoHooks }) {
           caseCode={view.caseCode}
           saved={backendConfigured ? view.saved : null}
           versions={versionsNow()}
+          timings={view.timings}
+          totalMs={view.totalMs}
+          threads={view.threads}
           devScore={import.meta.env.DEV && thresholds?.ok && view.probability != null ? {
             tb: { probability: view.probability, screenOut: thresholds.thresholds.tb.screenOut, refer: thresholds.thresholds.tb.refer },
             ...(view.pneumoniaProbability != null ? { pneumonia: { probability: view.pneumoniaProbability, screenOut: thresholds.thresholds.pneumonia.screenOut, refer: thresholds.thresholds.pneumonia.refer } } : {}),

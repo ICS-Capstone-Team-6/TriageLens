@@ -3,6 +3,7 @@
 // carries the reminder and the three versions (TRD 7.3, FR-12). Zones: colour plus icon plus
 // words (H8), the one strongly coloured block on the screen (Von Restorff).
 import { useState } from 'react';
+import type { Timings } from '../inference/messages';
 import type { RetakeReason } from '../lib/quality';
 import type { Condition, Zone } from '../lib/triage';
 import { t, type StringKey } from '../strings';
@@ -89,6 +90,10 @@ interface ResultProps {
     tb?: { probability: number; screenOut: number; refer: number };
     pneumonia?: { probability: number; screenOut: number; refer: number };
   };
+  /** Development builds only: the worker's stage timings, to check the app budgets on a phone. */
+  timings?: Timings;
+  totalMs?: number;
+  threads?: number;
 }
 
 function caseMessages(zones: Record<Condition, ResultZone>): string[] {
@@ -104,7 +109,7 @@ function zoneChip(zone: ResultZone) {
   return <span className={`zone-chip zone-${zone}`}><ZoneIcon zone={zone} size={18} />{t(`zone_${zone}` as StringKey)}</span>;
 }
 
-export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore }: ResultProps) {
+export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore, timings, totalMs, threads }: ResultProps) {
   const [referred, setReferred] = useState(false);
   const refer = () => (onRefer ? onRefer() : setReferred(true));
   const word = t(`zone_${zone}` as StringKey);
@@ -139,6 +144,16 @@ export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone
           )}
           {showDevScore?.pneumonia && (
             <p className="t-cap num">{t('dev_score_pneumonia', { p: showDevScore.pneumonia.probability.toFixed(3), so: showDevScore.pneumonia.screenOut.toFixed(4), ref: showDevScore.pneumonia.refer.toFixed(3) })}</p>
+          )}
+          {import.meta.env.DEV && timings && totalMs != null && (
+            <p className="t-cap num">{t('dev_timings', {
+              total: Math.round(totalMs),
+              decode: Math.round(timings.decode_ms),
+              quality: Math.round(timings.quality_ms),
+              preprocess: Math.round(timings.preprocess_ms),
+              model: Math.round(timings.model_ms),
+              threads: threads ?? 0,
+            })}</p>
           )}
           {referred && <Notice role="status">{t('refer_confirm')}</Notice>}
           {caseCode === null && <Notice tone="warn" role="status">{t('result_case_failed')}</Notice>}

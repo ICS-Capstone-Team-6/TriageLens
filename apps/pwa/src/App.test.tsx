@@ -117,4 +117,15 @@ describe('App: quality gate before the pneumonia-head check', () => {
       expect(cases[0].result).toBeNull();
     },
   );
+
+  it('a two-task result shows both condition chips and the dev timings', async () => {
+    const record = vi.fn();
+    await chooseAgeAndScan(hooks(screened(true, 0.1), record));
+    await until(() => (r?.el.textContent ?? '').includes(t('case_zone_note')));
+
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(r!.el.querySelectorAll('.zone-chip')).toHaveLength(2);
+    expect(r!.el.textContent).toContain('ms from image to result');
+    expect(r!.el.textContent).toContain(t('reminder'));
+  });
 });

@@ -103,6 +103,13 @@ describe('Result with two conditions (E2-03)', () => {
     expect(text).not.toMatch(FORBIDDEN);
     expect(text).not.toMatch(/\d\.\d{3}/);
   });
+
+  it('shows the worker timings line in a development build', async () => {
+    const timings = { decode_ms: 120, quality_ms: 41.4, preprocess_ms: 60, model_ms: 950.6 };
+    r = await render(<Result zone="unsure" versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} timings={timings} totalMs={1172.4} threads={1} />);
+    expect(r.text()).toContain(t('dev_timings', { total: 1172, decode: 120, quality: 41, preprocess: 60, model: 951, threads: 1 }));
+    expect(r.text()).toContain('5000 ms');
+  });
 });
 
 describe('Retake', () => {

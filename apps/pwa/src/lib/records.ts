@@ -16,6 +16,7 @@ export interface SaveInput {
   screened: Screened;
   zone: Zone;
   probability: number | null;
+  pneumoniaProbability: number | null;
   thresholdsVersion: string;
   modelSha256: string;
   totalMs: number;
@@ -38,6 +39,8 @@ export async function saveScreening(s: SaveInput, caseId: string = crypto.random
       outputs: {
         tb_logit: s.screened.logit,
         tb_probability: s.probability,
+        pneumonia_logit: s.screened.pneumoniaLogit,
+        pneumonia_probability: s.pneumoniaProbability,
         input_stats: s.screened.stats,
       },
       zone: s.zone,
@@ -62,7 +65,13 @@ export interface InferenceRow {
   thresholds_version: string;
   zone: Zone;
   latency_ms: number;
-  outputs: { tb_logit?: number | null; tb_probability?: number | null; input_stats?: Record<string, number> | null };
+  outputs: {
+    tb_logit?: number | null;
+    tb_probability?: number | null;
+    pneumonia_logit?: number | null;
+    pneumonia_probability?: number | null;
+    input_stats?: Record<string, number> | null;
+  };
   quality_scores: { passed?: boolean; reason?: string | null };
   device_info: { preprocess?: string; app_build?: string; timings?: { model_ms?: number } };
 }

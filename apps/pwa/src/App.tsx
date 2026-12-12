@@ -49,7 +49,7 @@ export interface DemoHooks {
   client: { init(): Promise<Ready>; screen(file: Blob, onProgress: (step: 1 | 2) => void): Promise<Screened> };
   thresholds: Thresholds;
   sha: string;
-  record: (s: Screened, zone: Zone, probability: number | null, totalMs: number) => void;
+  record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) => void;
   rows: InferenceRow[];
   banner: React.ReactNode;
   referral: ReferralDeps;
@@ -210,6 +210,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
       return setView({ name: 'error' });
     }
     const probability = r.logit == null ? null : sigmoid(r.logit);
+    const pneumoniaProbability = r.pneumoniaLogit == null ? null : sigmoid(r.pneumoniaLogit);
     const zone = zoneFor(probability ?? Number.NaN, thresholds.thresholds, r.quality.passed);
     const totalMs = performance.now() - started;
     // One id for the case on the phone and on the server, so a referral points at both.
@@ -220,9 +221,9 @@ export function App({ demo }: { demo?: DemoHooks }) {
     });
     const caseCode = kept && local ? local.code : null;
     const cam = demo ? demo.cam(r) : camFor(r, camHead.current);
-    const record = { ageBand: age, screened: r, zone, probability, thresholdsVersion: thresholds.thresholds.version, modelSha256: model.modelSha256, totalMs };
+    const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, thresholdsVersion: thresholds.thresholds.version, modelSha256: model.modelSha256, totalMs };
     if (demo) {
-      demo.record(r, zone, probability, totalMs);
+      demo.record(r, zone, probability, pneumoniaProbability, totalMs);
       return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, saved: null, probability, caseId, caseCode, image: file, cam });
     }
     if (zone === 'retake') {

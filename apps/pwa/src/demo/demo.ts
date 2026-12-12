@@ -14,6 +14,8 @@ export const DEMO_SHA = '0'.repeat(64);
 
 // Logits that land in each zone under DEMO_THRESHOLDS; the real zone logic still decides.
 const LOGIT: Record<Exclude<DemoOutcome, 'retake'>, number> = { refer_now: 2.2, unsure: 0, low_risk: -2.2 };
+// A second head with its own scores, so the demo shows two condition zones (E2-03).
+const PNEUMONIA_LOGIT: Record<Exclude<DemoOutcome, 'retake'>, number> = { refer_now: 1.8, unsure: -0.3, low_risk: -2.4 };
 
 let next: DemoOutcome = 'unsure';
 const listeners = new Set<() => void>();
@@ -37,7 +39,7 @@ export class DemoClient {
     const timings = { decode_ms: 120, quality_ms: 40, preprocess_ms: 0, model_ms: 0 };
     if (o === 'retake') {
       return {
-        type: 'screened', preprocess: 'cxr-pre-2', threads: 1, timings, stats: null, logit: null,
+        type: 'screened', preprocess: 'cxr-pre-2', threads: 1, timings, stats: null, logit: null, pneumoniaLogit: null,
         quality: { version: 'quality-v2', passed: false, reason: 'too_dark', width: 1600, height: 1800, mean: 22, std: 30, colourfulness: 2, sharpness: 300, glare_fraction: 0, border_flat: 0.1, interior_std: 30 },
       };
     }
@@ -51,12 +53,13 @@ export class DemoClient {
       quality: { version: 'quality-v2', passed: true, reason: null, width: 1600, height: 1800, mean: 128, std: 52, colourfulness: 3, sharpness: 300, glare_fraction: 0, border_flat: 0.1, interior_std: 52 },
       stats: { version: 'input-stats-v1', width: 1600, height: 1800, aspect_ratio: 0.8889, mean_brightness: 126 + Math.round(Math.random() * 10), edge_energy: 0.05 + Math.random() * 0.02 },
       logit: LOGIT[o] + (Math.random() - 0.5) * 0.4,
+      pneumoniaLogit: PNEUMONIA_LOGIT[o] + (Math.random() - 0.5) * 0.4,
     };
   }
 }
 
 /** Keeps demo screenings in memory so the monitoring page has something to show. */
-export function recordDemo(s: Screened, zone: Zone, probability: number | null, totalMs: number) {
+export function recordDemo(s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) {
   demoRows.unshift({
     id: crypto.randomUUID(),
     created_at: new Date().toISOString(),
@@ -64,7 +67,13 @@ export function recordDemo(s: Screened, zone: Zone, probability: number | null, 
     thresholds_version: DEMO_THRESHOLDS.version,
     zone,
     latency_ms: totalMs,
-    outputs: { tb_logit: s.logit, tb_probability: probability, input_stats: s.stats as unknown as Record<string, number> | null },
+    outputs: {
+      tb_logit: s.logit,
+      tb_probability: probability,
+      pneumonia_logit: s.pneumoniaLogit,
+      pneumonia_probability: pneumoniaProbability,
+      input_stats: s.stats as unknown as Record<string, number> | null,
+    },
     quality_scores: { passed: s.quality.passed, reason: s.quality.reason },
     device_info: { preprocess: s.preprocess, app_build: 'demo' },
   });

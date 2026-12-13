@@ -39,7 +39,17 @@ modal volume put triagelens-data ml/data/raw/shenzhen /shenzhen/raw
 for d in lists annotations/json imgs/health imgs/sick imgs/tb; do
   modal volume put triagelens-data ml/data/raw/tbx11k/TBX11K/$d /tbx11k/raw/TBX11K/$d
 done
-``` Never put real patient data from Ghana in a volume (Team Rules 8).
+```
+
+For the two-task model (E2-03), upload the prepared RSNA arrays after `prepare` has built
+the Shenzhen arrays on the volume. The RSNA data card allows private cloud storage for
+research; never share or redistribute them.
+
+```sh
+modal volume put triagelens-data ml/data/processed/rsna_v1_cxr-pre-2 /rsna/processed_v1_cxr-pre-2
+```
+
+Never put real patient data from Ghana in a volume (Team Rules 8).
 
 ## Cost
 

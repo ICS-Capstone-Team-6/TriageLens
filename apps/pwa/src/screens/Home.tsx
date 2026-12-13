@@ -3,18 +3,17 @@
 // (permission off, no camera) the shutter falls back to the phone's camera picker. Age band
 // first (Hick: one row of choices); Under 15 turns the shutter off with a note (H5). The
 // shutter is the one large target (Fitts).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AgeBand } from '../lib/records';
 import { t } from '../strings';
 import { useCamera } from '../lib/camera';
 import { Film, ImageIcon, Info, Wifi, WifiOff } from '../ui/icons';
 import { Dock, type Tab } from '../ui/kit';
-
-const BANDS: AgeBand[] = ['15-24', '25-34', '35-44', '45-54', '55-64', '65+'];
+import { AgeDial } from './AgeDial';
 
 interface Props {
   age: AgeBand | 'under15' | null;
-  onAge: (a: AgeBand | 'under15') => void;
+  onAge: (a: AgeBand | 'under15' | null) => void;
   onFile: (f: File) => void;
   ready: boolean;
   modelReady: boolean;
@@ -40,12 +39,18 @@ export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, onSignO
   const upload = useRef<HTMLInputElement>(null);
   const online = useOnline();
   const under = age === 'under15';
-  // H5: the shutter and upload stay off for under 15, or with no age band, even if a caller passes ready=true.
-  const canShoot = ready && age !== null && !under;
+  const [ageSettling, setAgeSettling] = useState(false);
+  // H5: require a settled, eligible age even if the caller passes ready=true.
+  const canShoot = ready && age !== null && !under && !ageSettling;
+  const captureAge = useRef<AgeBand | null>(null);
+  useLayoutEffect(() => {
+    captureAge.current = canShoot ? age : null;
+    return () => { captureAge.current = null; };
+  }, [age, canShoot]);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = '';
-    if (f) onFile(f);
+    if (f && canShoot) onFile(f);
   };
   const cam = useCamera(true);
   const live = cam.state === 'live';
@@ -56,10 +61,10 @@ export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, onSignO
     busy.current = true;
     try {
       const f = await cam.capture();
-      if (f) onFile(f); // no picker fallback after an await: Android drops that tap
+      if (f && captureAge.current === age) onFile(f); // age must still be eligible after the capture
     } finally { busy.current = false; }
   };
-  const hint = !modelReady ? t('hint_loading') : under ? t('hint_under15') : age === null ? t('hint_age') : t('hint_ready');
+  const hint = !modelReady ? t('hint_loading') : under ? t('hint_under15') : age === null || ageSettling ? t('hint_age') : t('hint_ready');
 
   return (
     <main className="cam">
@@ -78,12 +83,7 @@ export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, onSignO
         {under && <p className="cam-note" role="alert"><b>{t('under15_title')}.</b> {t('under15_body')}</p>}
         {backendNote && <p className="cam-note">{t('backend_missing')}</p>}
         <p className="cam-use">{t('prototype_note')} {t('reminder')}</p>
-        <div className="ages" role="group" aria-label={t('age_question')}>
-          {BANDS.map((b) => (
-            <button key={b} type="button" aria-pressed={age === b} onClick={() => onAge(b)}>{b}</button>
-          ))}
-          <button type="button" aria-pressed={under} onClick={() => onAge('under15')}>{t('age_under_15')}</button>
-        </div>
+        <AgeDial value={age} onChange={onAge} onSettlingChange={setAgeSettling} />
         <div className="shoot-row">
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <button className="link" type="button" onClick={onMonitor} style={{ color: '#fff', fontSize: 13, minHeight: 48 }}>{t('monitor_link')}</button>

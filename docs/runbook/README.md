@@ -16,6 +16,10 @@ TODO (E13-04, E14-02). Requirement: one-command rollback (TRD 14.2).
 
 TODO (E14-02). Rotate any key that leaks (Team Rules 6).
 
+## Start from the frozen TB model
+
+See [frozen-tb-checkpoint.md](frozen-tb-checkpoint.md): where the weights are, how to check and load them, and the rules for building on them (`E2-03`).
+
 ## Publish a model version
 
 TODO (E9-04, E2-05, E14-02). A new model follows: train, validate, freeze, sign, release (TRD 9.11).

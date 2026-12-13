@@ -93,7 +93,19 @@ def plot_run(run_dir):
     _room_for_labels(ax_l, last)
 
     ax_a.plot(h["epoch"], h["train_auroc_clean"], color=ORANGE, linewidth=2, label="Train, clean")
-    ax_a.plot(h["epoch"], h["val_auroc"], color=BLUE, linewidth=2, label="Validation")
+    tasks = m.get("tasks")
+    if tasks:
+        # Multi-task run: one validation line per condition (train_multitask.py).
+        for task, colour in zip(tasks, (BLUE, AQUA, "#8a5cd6")):
+            ax_a.plot(h["epoch"], h[f"val_auroc_{task}"], color=colour, linewidth=2,
+                      label=task.replace("_", " ").title())
+        summary = ", ".join(
+            f"{t} {m['val'][t]['auroc']:.3f} (95% CI {m['val'][t]['ci95'][0]:.3f} to "
+            f"{m['val'][t]['ci95'][1]:.3f})" for t in tasks)
+    else:
+        ax_a.plot(h["epoch"], h["val_auroc"], color=BLUE, linewidth=2, label="Validation")
+        summary = (f"validation AUROC {m['val']['auroc']:.3f} "
+                   f"(95% CI {m['val']['ci95'][0]:.3f} to {m['val']['ci95'][1]:.3f})")
     ax_a.set_ylim(0.4, 1.01)
     ax_a.annotate(f"best epoch {best}", (best, 0.42), xytext=(4, 0), textcoords="offset points",
                   fontsize=8, color=MUTED)
@@ -101,8 +113,7 @@ def plot_run(run_dir):
     _room_for_labels(ax_a, last)
 
     gap = m["fit"]["gap"]
-    fig.suptitle(f"{m['backbone']}, seed {m['seed']}: validation AUROC {m['val']['auroc']:.3f} "
-                 f"(95% CI {m['val']['ci95'][0]:.3f} to {m['val']['ci95'][1]:.3f}), "
+    fig.suptitle(f"{m['backbone']}, seed {m['seed']}: {summary}, "
                  f"train minus validation {gap:+.3f}",
                  x=0.01, ha="left", fontsize=10, color=INK)
     handles, labels = ax_l.get_legend_handles_labels()
@@ -113,8 +124,13 @@ def plot_run(run_dir):
     fig.tight_layout(rect=(0, 0.06, 1, 0.92))
     _end_labels(ax_l, [(last, h["train_loss_clean"].iloc[-1], "Train", ORANGE),
                        (last, h["val_loss"].iloc[-1], "Validation", BLUE)])
-    _end_labels(ax_a, [(last, h["train_auroc_clean"].iloc[-1], "Train", ORANGE),
-                       (last, h["val_auroc"].iloc[-1], "Validation", BLUE)])
+    if tasks:
+        _end_labels(ax_a, [(last, h["train_auroc_clean"].iloc[-1], "Train", ORANGE)]
+                    + [(last, h[f"val_auroc_{t}"].iloc[-1], t.replace("_", " ").title(), c)
+                       for t, c in zip(tasks, (BLUE, AQUA, "#8a5cd6"))])
+    else:
+        _end_labels(ax_a, [(last, h["train_auroc_clean"].iloc[-1], "Train", ORANGE),
+                           (last, h["val_auroc"].iloc[-1], "Validation", BLUE)])
     out = run_dir / "curves.png"
     fig.savefig(out, facecolor="white")
     plt.close(fig)

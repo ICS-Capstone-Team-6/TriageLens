@@ -1,0 +1,37 @@
+{
+  "version": "dictation-rules-v0",
+  "status": "demo_draft",
+  "note": "Demo draft from ADR-29. Values are common textbook cut-offs written by the team for a demo, not a clinical claim. A clinician checks each line and signs off before any real use; fill signed_off_by and signed_off_on and set status to signed_off. Uncertainty moves toward refer, never toward reassurance (TRD 7.2).",
+  "signed_off_by": null,
+  "signed_off_on": null,
+  "vitals": [
+    { "vital": "spo2", "below": 90, "level": "red", "label": "Oxygen below 90%", "needs": ["oxygen", "inpatient"] },
+    { "vital": "spo2", "below": 94, "level": "watch", "label": "Oxygen below 94%", "needs": [] },
+    { "vital": "rr", "at_least": 30, "level": "red", "label": "Breathing 30 or more a minute", "needs": ["oxygen", "inpatient"] },
+    { "vital": "rr", "at_least": 22, "level": "watch", "label": "Breathing fast", "needs": [] },
+    { "vital": "bp", "index": 0, "below": 90, "level": "red", "label": "Top blood pressure below 90", "needs": ["inpatient"] },
+    { "vital": "bp", "index": 0, "at_least": 180, "level": "red", "label": "Top blood pressure 180 or more", "needs": ["inpatient"] },
+    { "vital": "bp", "index": 1, "at_least": 110, "level": "red", "label": "Lower blood pressure 110 or more", "needs": ["inpatient"] },
+    { "vital": "bp", "index": 0, "at_least": 140, "level": "watch", "label": "Blood pressure high", "needs": [] },
+    { "vital": "bp", "index": 1, "at_least": 90, "level": "watch", "label": "Blood pressure high", "needs": [] },
+    { "vital": "pulse", "at_least": 130, "level": "red", "label": "Pulse 130 or more", "needs": ["inpatient"] },
+    { "vital": "pulse", "at_least": 100, "level": "watch", "label": "Pulse fast", "needs": [] },
+    { "vital": "temp", "at_least": 39.5, "level": "red", "label": "Temperature 39.5 °C or more", "needs": ["inpatient"] },
+    { "vital": "temp", "at_least": 38, "level": "watch", "label": "Temperature 38 °C or more", "needs": [] },
+    { "vital": "temp", "below": 35, "level": "red", "label": "Temperature below 35 °C", "needs": ["inpatient"] },
+    { "vital": "glucose", "below": 3, "level": "red", "label": "Blood sugar below 3", "needs": ["inpatient"] },
+    { "vital": "glucose", "at_least": 20, "level": "red", "label": "Blood sugar 20 or more", "needs": ["inpatient"] },
+    { "vital": "glucose", "at_least": 11.1, "level": "watch", "label": "Blood sugar high", "needs": [] }
+  ],
+  "symptoms": [
+    { "any": ["cough_blood"], "level": "red", "label": "Coughing blood", "needs": ["chest_xray", "tb_rapid_test"] },
+    { "any": ["convulsions"], "level": "red", "label": "Convulsions", "needs": ["inpatient"] },
+    { "any": ["breathless", "chest_pain"], "all": true, "level": "red", "label": "Difficulty breathing with chest pain", "needs": ["oxygen", "chest_xray"] }
+  ],
+  "tb_screen": {
+    "any": ["cough", "fever", "night_sweats", "weight_loss"],
+    "label": "Any of cough, fever, night sweats or weight loss: test for TB",
+    "needs": ["tb_rapid_test"],
+    "basis": "WHO four-symptom TB screen (WHO consolidated guidelines on TB, Module 2: screening)"
+  }
+}

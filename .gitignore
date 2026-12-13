@@ -31,6 +31,9 @@ htmlcov/
 # Personal Claude Code instructions
 CLAUDE.local.md
 
+# Local git worktrees used by Claude Code (nested repos, never commit them)
+.claude/worktrees/
+
 # Datasets, runs and checkpoints
 ml/data/
 ml/runs/

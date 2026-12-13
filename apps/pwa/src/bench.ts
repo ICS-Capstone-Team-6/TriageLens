@@ -13,7 +13,7 @@ interface Result {
   model: string;
   outputs: string[];
   sizeMb: number;
-  loadMs: number;
+  downloadMs: number;
   sha256: string | null;
   shaMatch: boolean | null;
   runs: number;
@@ -93,7 +93,7 @@ function render(r: Result): void {
     row('Size', `${r.sizeMb.toFixed(2)} MB (budget ${BUDGET_SIZE_MB} MB)`, r.sizeMb <= BUDGET_SIZE_MB ? 'pass' : 'fail'),
     row('SHA-256', r.sha256 === null ? 'unavailable (needs HTTPS or localhost)' : r.sha256),
     row('SHA match', r.shaMatch === null ? 'not checked' : String(r.shaMatch), r.shaMatch === false ? 'fail' : r.shaMatch === true ? 'pass' : ''),
-    row('Load', `${r.loadMs.toFixed(0)} ms (fetch + session)`),
+    row('Download', `${r.downloadMs.toFixed(0)} ms (fetch and body read; session creation not included)`),
     row('Runs', `${r.runs} timed, ${r.warmup} warm-up`),
     row('p50', `${r.p50Ms.toFixed(1)} ms`),
     row('p95', `${r.p95Ms.toFixed(1)} ms, ${p95Note} (target ${BUDGET_P95_MS} ms, floor ${FLOOR_P95_MS} ms)`, p95Class),
@@ -121,7 +121,7 @@ async function run(): Promise<void> {
     throw new Error(`The file at ${modelUrl} is JSON or HTML, not an ONNX model. ` +
       'Download the individual fp32.onnx from the runs volume; see docs/benchmarks/README.md.');
   }
-  const loadMs = performance.now() - started;
+  const downloadMs = performance.now() - started;
   const sha256 = await sha256Hex(bytes);
   const shaMatch = expectedSha && sha256 ? sha256 === expectedSha : null;
 
@@ -146,7 +146,7 @@ async function run(): Promise<void> {
     model: modelUrl,
     outputs,
     sizeMb: bytes.byteLength / 2 ** 20,
-    loadMs,
+    downloadMs,
     sha256,
     shaMatch,
     runs,

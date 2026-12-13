@@ -30,7 +30,7 @@ covered here.
 
 | Metric | Value |
 | --- | --- |
-| Load, fetch plus session | 4,666 ms (12.8 MB over the LAN; not the inference budget) |
+| Download, fetch and body read | 4,666 ms (12.8 MB over the LAN; ONNX Runtime session creation is not included; not the inference budget) |
 | p50 | 287.6 ms |
 | p95 | **295.6 ms** |
 | Min / max / mean | 282.9 / 375.3 / 289.4 ms |
@@ -59,7 +59,8 @@ be lower. The single-thread number is the one to quote until a secure-context ru
 - The device is not the target reference phone. The p95 has about 8.5 times headroom, so a
   slower low-end phone is likely to pass, but rerun this on the reference phone when the
   team chooses it.
-- Load time includes the LAN fetch of 12.8 MB. The app caches the model after first use, so
-  this is not the warm-start cost.
+- Download time includes the LAN fetch of 12.8 MB and ends when the body has been read. It
+  does not include ONNX Runtime session creation, so it is a lower bound on the full load.
+  The app caches the model after first use, so this is not the warm-start cost.
 - The JS heap does not include the WebAssembly memory. The full app memory needs the
   integrated measure.

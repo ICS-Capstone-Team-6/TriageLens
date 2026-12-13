@@ -111,7 +111,7 @@ const px = (v: string | undefined) => (v && /^\d+(\.\d+)?px$/.test(resolve(v)) ?
 const sizeOf = (d: Record<string, string>) => Math.max(px(d['min-height']) ?? 0, px(d.height) ?? 0);
 
 /** Containers whose plain buttons, links or summaries take their size from the container rule. */
-const CONTAINED = ['.ages button', '.seg button', '.tools button', '.res button', '.dock a', '.must summary'];
+const CONTAINED = ['.dial-stop', '.seg button', '.tools button', '.res button', '.dock a', '.must summary'];
 
 function tsxFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -161,7 +161,7 @@ describe(`touch targets are at least ${MIN_TARGET}px (NFR-USAB-02)`, () => {
   it('plain buttons and links without a class sit in a sized container', () => {
     const bare = sources.flatMap(({ p, s }) => s.split('\n').map((line, i) => ({ p, i, line })))
       .filter(({ line }) => /<(button|a|summary)\b/.test(line) && !/<(button|a|summary)\b[^>]*className=/.test(line));
-    const containers = ['ages', 'seg', 'tools', 'res', 'dock', 'must'];
+    const containers = ['seg', 'tools', 'res', 'dock', 'must'];
     const lost = bare.filter(({ p, i }) => {
       const before = sources.find((x) => x.p === p)!.s.split('\n').slice(Math.max(0, i - 12), i + 1).join('\n');
       return !containers.some((c) => new RegExp(`className="[^"]*\\b${c}\\b`).test(before));

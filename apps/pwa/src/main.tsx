@@ -12,7 +12,7 @@ const params = new URLSearchParams(location.search);
 if (import.meta.env.DEV && params.has('preview')) {
   void import('./screens/Preview').then(({ Preview }) => render(<Preview name={params.get('preview') ?? ''} />));
 } else if (import.meta.env.DEV && params.has('demo')) {
-  void Promise.all([import('./demo/demo'), import('./demo/DemoBar'), import('./demo/referralDemo')]).then(([d, { DemoBar }, r]) =>
+  void Promise.all([import('./demo/demo'), import('./demo/DemoBar'), import('./demo/referralDemo'), import('./demo/consultDemo')]).then(([d, { DemoBar }, r, c]) =>
     render(
       <App
         demo={{
@@ -27,6 +27,7 @@ if (import.meta.env.DEV && params.has('preview')) {
           cam: r.demoCam,
           ambulance: r.demoAmbulance,
           facility: r.demoFacility,
+          consult: c.demoConsult,
         }}
       />,
     ),

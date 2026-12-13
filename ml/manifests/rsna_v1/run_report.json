@@ -1,0 +1,155 @@
+{
+  "dataset": "RSNA Pneumonia Detection Challenge 2018 (MD.ai adjudicated export; images from NIH ChestX-ray14)",
+  "dataset_version_hash": "174fd584284d944e",
+  "pipeline_version": "0.1.0",
+  "role": "train, validate, internal test (TRD Appendix A)",
+  "seed": 591,
+  "run_utc": "2026-12-04T15:04:34+00:00",
+  "python": "3.11.9",
+  "numpy": "2.4.6",
+  "pandas": "2.3.3",
+  "pillow": "12.3.0",
+  "code_commit": "558a34e6b0dd4677f0c72450e3e7cc41200b534d+dirty",
+  "source": {
+    "images": "ml\\data\\raw\\rsna\\pneumonia-challenge-dataset-adjudicated-kaggle_2018.zip",
+    "images_sha256": "96b97d81eb042c6513196e01079a060a980d5e62502c3266527dd9c0b2a63b50",
+    "annotations": "ml\\data\\raw\\rsna\\pneumonia-challenge-annotations-adjudicated-kaggle_2018.json",
+    "annotations_sha256": "f8f5c54bae158fc0e2f019af979471803151a5922463ff3a378d7734e01b18fb",
+    "label_group": "Calculated"
+  },
+  "staging": {
+    "stage_size": 512,
+    "format": "PNG, 8-bit grayscale",
+    "source_modes": {
+      "L": 28671
+    }
+  },
+  "images_found": 30000,
+  "records_kept": 28671,
+  "records_quarantined": 1329,
+  "quarantine_by_check": {
+    "intended_population": 932,
+    "no_final_label": 316,
+    "other_source_overlap": 76,
+    "duplicate_label_conflict": 4,
+    "exact_duplicate": 1
+  },
+  "quarantine_by_check_and_label": {
+    "duplicate_label_conflict (label 0.0)": 2,
+    "duplicate_label_conflict (label 1.0)": 2,
+    "exact_duplicate (label 0.0)": 1,
+    "intended_population (label 0.0)": 613,
+    "intended_population (label 1.0)": 319,
+    "no_final_label (label nan)": 316,
+    "other_source_overlap (label 0.0)": 68,
+    "other_source_overlap (label 1.0)": 8
+  },
+  "other_source_overlap": {
+    "TBX11K": 76
+  },
+  "near_duplicate_pairs": 1,
+  "label_counts": {
+    "0": 21894,
+    "1": 6777
+  },
+  "source_label_counts": {
+    "0": 21894,
+    "1": 6777
+  },
+  "split_counts": {
+    "test": {
+      "0": 3284,
+      "1": 1016
+    },
+    "train": {
+      "0": 15326,
+      "1": 4744
+    },
+    "val": {
+      "0": 3284,
+      "1": 1017
+    }
+  },
+  "age_band_counts": {
+    "15-24": 2523,
+    "25-34": 4001,
+    "35-44": 4563,
+    "45-54": 6426,
+    "55-64": 6753,
+    "65+": 4404
+  },
+  "sex_counts": {
+    "M": 16302,
+    "F": 12369
+  },
+  "view_counts": {
+    "PA": 15673,
+    "AP": 12998
+  },
+  "resolution_px": {
+    "smallest_side_min": 1024,
+    "largest_side_max": 1024
+  },
+  "batch_checks": [
+    {
+      "check": "source_matches_export_counts",
+      "passed": true,
+      "detail": "found {'dicom_files': 30000, 'labels': {'No Lung Opacity / Not Normal': 12788, 'Lung Opacity': 7106, 'Normal': 9790}}, export {'dicom_files': 30000, 'labels': {'Lung Opacity': 7106, 'Normal': 9790, 'No Lung Opacity / Not Normal': 12788}}"
+    },
+    {
+      "check": "no_patient_across_splits",
+      "passed": true,
+      "detail": "each patient identity sits in one split, independently of image grouping"
+    },
+    {
+      "check": "no_patient_group_across_splits",
+      "passed": true,
+      "detail": "each patient or near-duplicate group sits in one split"
+    },
+    {
+      "check": "no_identical_image_across_splits",
+      "passed": true,
+      "detail": "each byte-identical image sits in one split"
+    },
+    {
+      "check": "tb_rate_train",
+      "passed": true,
+      "detail": "0.236 vs overall 0.236"
+    },
+    {
+      "check": "tb_rate_val",
+      "passed": true,
+      "detail": "0.236 vs overall 0.236"
+    },
+    {
+      "check": "tb_rate_test",
+      "passed": true,
+      "detail": "0.236 vs overall 0.236"
+    },
+    {
+      "check": "min_records",
+      "passed": true,
+      "detail": "28671 records kept, need 300"
+    },
+    {
+      "check": "both_classes_present",
+      "passed": true,
+      "detail": "label counts {0: 21894, 1: 6777}"
+    },
+    {
+      "check": "each_split_nonempty",
+      "passed": true,
+      "detail": "splits {'train': 20070, 'val': 4301, 'test': 4300}"
+    },
+    {
+      "check": "no_under_15_kept",
+      "passed": true,
+      "detail": "minimum age kept 15"
+    },
+    {
+      "check": "no_other_source_overlap",
+      "passed": true,
+      "detail": "76 image(s) matched another source and were quarantined"
+    }
+  ]
+}

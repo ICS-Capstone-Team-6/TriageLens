@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Under-15 gate on the camera screen (H5, TRD 3.2: not for children's X-rays).
+import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgeBand } from '../lib/records';
 import { canScreen } from '../lib/session';
@@ -8,7 +9,7 @@ import { render, type Rendered } from '../test/render';
 import { Home } from './Home';
 
 let r: Rendered | undefined;
-afterEach(() => { r?.unmount(); r = undefined; });
+afterEach(() => { r?.unmount(); r = undefined; vi.useRealTimers(); });
 
 const home = (age: AgeBand | 'under15' | null, ready: boolean, onAge = vi.fn()) => (
   <Home age={age} onAge={onAge} onFile={() => {}} ready={ready} modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />
@@ -51,12 +52,51 @@ describe('Home: under-15 gate (H5)', () => {
     expect(r.text()).not.toContain(t('under15_title'));
   });
 
+  it('blocks capture and upload while the adult band slides toward Under 15', async () => {
+    vi.useFakeTimers();
+    function CameraWithAge() {
+      const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
+      return <Home age={age} onAge={setAge} onFile={() => {}} ready modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />;
+    }
+    r = await render(<CameraWithAge />);
+    expect(shutter(r.el).disabled).toBe(false);
+    expect(upload(r.el).disabled).toBe(false);
+    const strip = r.el.querySelector<HTMLElement>('.dial-strip')!;
+    Object.defineProperty(strip, 'clientWidth', { value: 320 });
+    strip.querySelectorAll('button').forEach((stop, index) => {
+      Object.defineProperty(stop, 'offsetLeft', { value: 116 + index * 88 });
+      Object.defineProperty(stop, 'offsetWidth', { value: 88 });
+    });
+
+    await act(async () => {
+      strip.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+      strip.scrollLeft = 88;
+      strip.dispatchEvent(new Event('scroll'));
+    });
+    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe('25-34');
+    expect(shutter(r.el).disabled).toBe(true);
+    expect(upload(r.el).disabled).toBe(true);
+
+    await act(async () => { vi.advanceTimersByTime(200); });
+    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe('25-34');
+    expect(shutter(r.el).disabled).toBe(true);
+    expect(upload(r.el).disabled).toBe(true);
+
+    await act(async () => {
+      strip.dispatchEvent(new TouchEvent('touchend', { bubbles: true }));
+      vi.advanceTimersByTime(140);
+    });
+    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe(t('age_under_15'));
+    expect(shutter(r.el).disabled).toBe(true);
+    expect(upload(r.el).disabled).toBe(true);
+  });
+
   it('marks the chosen band and reports Under 15 when tapped', async () => {
     const onAge = vi.fn();
     r = await render(home('25-34', true, onAge));
-    const pressed = r.el.querySelectorAll('.ages button[aria-pressed="true"]');
+    const pressed = r.el.querySelectorAll('[role="radio"][aria-checked="true"]');
     expect([...pressed].map((b) => b.textContent)).toEqual(['25-34']);
-    await r.click([...r.el.querySelectorAll('.ages button')].find((b) => b.textContent === t('age_under_15'))!);
+    await r.click([...r.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === t('age_under_15'))!);
     expect(onAge).toHaveBeenCalledWith('under15');
   });
 });

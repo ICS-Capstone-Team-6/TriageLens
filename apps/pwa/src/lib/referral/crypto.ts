@@ -28,7 +28,7 @@ function b64(buf: ArrayBuffer | Uint8Array): string {
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s);
 }
-function unb64(s: string): Uint8Array {
+function unb64(s: string): Uint8Array<ArrayBuffer> {
   const raw = atob(s);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
@@ -41,7 +41,7 @@ export function passphraseProblem(p: string): 'too_short' | null {
   return p.trim().length < 12 ? 'too_short' : null;
 }
 
-async function passphraseKey(passphrase: string, salt: Uint8Array, rounds: number): Promise<CryptoKey> {
+async function passphraseKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, rounds: number): Promise<CryptoKey> {
   const base = await subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base,
     { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -66,7 +66,7 @@ export async function unlockFacilityKey(wrapped: WrappedPrivateKey, passphrase: 
   return subtle.importKey('pkcs8', pkcs8, CURVE, false, ['deriveBits']);
 }
 
-async function sharedKey(priv: CryptoKey, pub: CryptoKey, salt: Uint8Array): Promise<CryptoKey> {
+async function sharedKey(priv: CryptoKey, pub: CryptoKey, salt: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
   const bits = await subtle.deriveBits({ name: 'ECDH', public: pub }, priv, 256);
   const hk = await subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
   return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: INFO }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -84,7 +84,7 @@ export async function wrapContentKey(contentKey: Uint8Array, facilityPublic: Jso
   const iv = random(12);
   // The HKDF salt is the IV: unique per wrap, and stored anyway.
   const k = await sharedKey(eph.privateKey, pub, iv);
-  const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, k, contentKey);
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv }, k, new Uint8Array(contentKey));
   return { v: 1, epk: { kty: epk.kty, crv: epk.crv, x: epk.x, y: epk.y }, iv: b64(iv), ct: b64(ct) };
 }
 
@@ -96,7 +96,7 @@ export async function unwrapContentKey(w: WrappedContentKey, facilityPrivate: Cr
 }
 
 async function contentCryptoKey(raw: Uint8Array, use: 'encrypt' | 'decrypt'): Promise<CryptoKey> {
-  return subtle.importKey('raw', raw, 'AES-GCM', false, [use]);
+  return subtle.importKey('raw', new Uint8Array(raw), 'AES-GCM', false, [use]);
 }
 
 /** IV (12 bytes) followed by AES-GCM ciphertext. */

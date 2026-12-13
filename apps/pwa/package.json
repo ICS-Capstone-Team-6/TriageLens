@@ -20,15 +20,15 @@
     "android:apk": "npm run android:sync && cd android && bash gradlew assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "9.0.0",
-    "@capacitor/core": "9.0.0",
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1",
     "@supabase/supabase-js": "2.119.2",
     "onnxruntime-web": "1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "9.0.0",
+    "@capacitor/cli": "9.1.1",
     "@types/node": "26.6.11",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

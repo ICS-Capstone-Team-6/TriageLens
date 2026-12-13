@@ -140,6 +140,21 @@ limit. The pneumonia shape check is undefined because every RSNA image is square
 internal test numbers, not external validation. The test splits are now locked for this
 candidate.
 
+**Zones on the frozen E6-01 cuts (one-time, after the cut decision).** Applying the shipped
+cuts to the saved test predictions (`predictions_combined_test.csv` in the run folder) gives
+the table below. The cuts were chosen on validation only; this check came after the decision
+and did not change it. Reproduce with
+`python ml/train/zone_report.py --predictions runs/eval_multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z/predictions_combined_test.csv --thresholds <thresholds-multitask.json>`.
+
+| Task | Low risk (pos / normal) | Unsure (pos / normal) | Refer (pos / normal) | Not-sure share | Screen-out sensitivity | Refer specificity |
+| --- | --- | --- | --- | --- | --- | --- |
+| TB | 0 / 24 | 11 / 22 | 36 / 0 | 35.5% | 100% [92.4, 100] | 100% [92.3, 100] |
+| Pneumonia | 52 / 1,720 | 514 / 1,403 | 450 / 161 | 44.6% | 94.9% [93.3, 96.1] | 95.1% [94.3, 95.8] |
+
+Pneumonia screen-out sensitivity on this one-time test is 94.9%, slightly below the 95%
+validation rule (95.1% on validation). The decision rests on validation. Any evaluation
+after a later change to the cuts is post hoc.
+
 External pneumonia validation is not available for this freeze. VinDr-CXR and BRAX both need
 PhysioNet credentialing, CITI training and a data use agreement, and neither was requested in
 time. Record external pneumonia as a gap in the model card; do not claim it.

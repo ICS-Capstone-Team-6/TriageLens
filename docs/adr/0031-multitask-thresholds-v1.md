@@ -11,10 +11,14 @@ The multi-task model is calibrated per condition on validation. Pneumonia meets 
 target (0.032, 95% CI 0.024 to 0.043). TB does not (0.139, 95% CI 0.103 to 0.215 on 94
 images), and the calibrated value is worse than the raw 0.109. Both conditions meet the
 95/95 ADR-20 rules on validation, but the cost is a high unsure share: 35.1% for TB and
-42.9% for pneumonia. The internal test confirms it at 35.5% and 44.6%, so the workload is
-not a validation artifact. The app applies the raw cuts, so the zones are unaffected by the
-temperature. Kweku approved keeping 95/95 for both conditions on 10 Dec 2026. The unsure
-workload is accepted for the freeze and monitored in E8-05 usability.
+42.9% for pneumonia. The cuts were chosen on validation only. The locked internal test was
+scored once after the cuts were frozen (PR #158); its zone counts (35.5% and 44.6% unsure)
+are recorded in the E11-01 report in `ml/train/README.md` and did not feed the decision. On
+that one-time test the pneumonia screen-out sensitivity was 94.9%, slightly below the 95%
+validation rule (95.1% on validation). Any evaluation after a later change to the cuts is
+post hoc. The app applies the raw cuts, so the zones are unaffected by the temperature.
+Kweku approved keeping 95/95 for both conditions on 10 Dec 2026. The unsure workload is
+accepted for the freeze and monitored in E8-05 usability.
 
 ## Context
 
@@ -54,22 +58,12 @@ also leaves 25 of 45 normals (55.6%) in low risk for TB, and 1,773 of 3,284 (54.
 pneumonia. The refer cut sends 32 of 49 TB (65.3%) and 471 of 1,017 pneumonia (46.3%) to
 refer.
 
-The internal test, scored once in PR #158, gives the same picture. This applies the saved
-cuts to the saved test predictions; the locked images were not read again.
-
-| Task | Set | Low risk (pos / normal) | Unsure (pos / normal) | Refer (pos / normal) | Not-sure share | Screen-out sensitivity | Refer specificity |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| TB | Validation | 2 / 25 | 15 / 18 | 32 / 2 | 35.1% | 95.9% | 95.6% |
-| TB | Internal test | 0 / 24 | 11 / 22 | 36 / 0 | 35.5% | 100% [92.4, 100] | 100% [92.3, 100] |
-| Pneumonia | Validation | 50 / 1,773 | 496 / 1,347 | 471 / 164 | 42.9% | 95.1% | 95.0% |
-| Pneumonia | Internal test | 52 / 1,720 | 514 / 1,403 | 450 / 161 | 44.6% | 94.9% [93.4, 96.1] | 95.1% [94.3, 95.8] |
-
-The unsure share is stable between validation and test, so the workload is not a validation
-artefact. Pneumonia stays near 43% to 45% in both. The pneumonia screen-out sensitivity is
-94.9% on test, just below the 95% rule; its interval includes 95%, and a small drop from
-validation is expected because the cuts were fitted there. The TB test has no missed
-positives and no false referrals, but 93 films give an interval lower bound near 92%, so
-100% is not a certainty. The test is internal, not external validation.
+The frozen cuts were also applied once to the saved internal-test predictions from PR #158.
+The zone counts and intervals, including the 94.9% pneumonia screen-out sensitivity on that
+one-time test, are recorded in the E11-01 report in `ml/train/README.md`, where they can be
+recomputed from the saved predictions with `ml/train/zone_report.py`. That check did not
+choose or change the cuts, and the cuts themselves come from validation only. Any evaluation
+after a later change to the cuts is post hoc. The test is internal, not external validation.
 
 ## Options considered
 
@@ -79,7 +73,9 @@ positives and no false referrals, but 93 films give an interval lower bound near
 2. **Relax the screen-out to the TRD 90% sensitivity target for TB, and optionally for
    pneumonia.** Fewer unsure and fewer referrals, but more missed positives (up to 10%).
    This needs a recalibration run to produce exact cuts, zone counts and intervals. The TRD
-   sets a 90% sensitivity target for TB and no sensitivity target for pneumonia.
+   sets a 90% sensitivity target for TB and no sensitivity target for pneumonia. Any
+   test-set numbers produced after such a change are post hoc and cannot be presented as
+   evidence for the cut choice.
 3. **Do not ship the multi-task thresholds this sprint.** Keep the app on the frozen TB-only
    `thresholds.json` and leave the pneumonia condition out until usability data exists. This
    is the lowest clinical risk for the app, but it does not deliver the two-condition G4

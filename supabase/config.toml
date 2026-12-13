@@ -57,3 +57,6 @@ enabled = false
 
 [edge_runtime]
 enabled = false
+
+[functions.consult-suggest]
+verify_jwt = true

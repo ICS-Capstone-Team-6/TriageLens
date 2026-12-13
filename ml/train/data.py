@@ -95,3 +95,31 @@ class XrayDataset(Dataset):
         if self.augment is not None:
             img = self.augment(img)
         return torch.from_numpy(normalize(img, self.spec)), torch.tensor(float(self.y[i]))
+
+
+class MultiTaskDataset(Dataset):
+    """Two labels per image plus a mask saying which one its source provides (E2-03).
+
+    `y` and `mask` are (N, tasks): a Shenzhen film has a TB label only, an RSNA film has a
+    pneumonia label only. Training ignores masked-out entries (train_multitask.py).
+    """
+
+    def __init__(self, split_arrays, augment=None):
+        self.x = split_arrays["x"]
+        self.y = np.asarray(split_arrays["y"], dtype=np.float32)
+        self.mask = np.asarray(split_arrays["mask"], dtype=np.float32)
+        if self.y.ndim != 2 or self.mask.shape != self.y.shape:
+            raise ValueError(f"expected y and mask of shape (N, tasks), got "
+                             f"{self.y.shape} and {self.mask.shape}")
+        self.augment = augment
+        self.spec = load_spec()
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, i):
+        img = self.x[i]
+        if self.augment is not None:
+            img = self.augment(img)
+        return (torch.from_numpy(normalize(img, self.spec)),
+                torch.from_numpy(self.y[i]), torch.from_numpy(self.mask[i]))

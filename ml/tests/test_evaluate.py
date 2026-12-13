@@ -304,5 +304,63 @@ class TestSubgroups(unittest.TestCase):
             self.assertEqual(sg.main([str(root)]), 0)  # printing handles it too
 
 
+@unittest.skipUnless(HAS_DEPS, "ml/requirements-train.txt not installed")
+class TestMultitaskEvaluate(unittest.TestCase):
+    def _fixture(self, root):
+        import torch
+
+        import combine_data
+        from models import ChestNet
+        from test_multitask import prepared_pair
+
+        sources = prepared_pair(root)
+        combine_data.combine_tasks(sources, root / "combined")
+        run_dir = root / "run"
+        run_dir.mkdir()
+        model = ChestNet("mobilenetv3_large", pretrained=False)
+        torch.save(model.state_dict(), run_dir / "best.pt")
+        (run_dir / "config.json").write_text(json.dumps({
+            "backbone": "mobilenetv3_large", "seed": 1,
+            "preprocess_spec": "cxr-pre-2", "tasks": ["tb", "pneumonia"],
+        }))
+        return run_dir, sources
+
+    def test_scores_both_tasks_once(self):
+        import evaluate as ev
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run_dir, _ = self._fixture(root)
+            sets = {"combined_test": (root / "combined", "test")}
+            report = ev.evaluate_multitask(run_dir, sets, root / "eval", root / "combined",
+                                           int8=False, log=lambda *_: None)
+            entry = report["sets"]["combined_test"]
+            self.assertEqual(set(entry["tasks"]), {"tb", "pneumonia"})
+            for task in ("tb", "pneumonia"):
+                for key in ("fp32", "at_validation_threshold", "border_masked_auroc", "shape_check"):
+                    self.assertIn(key, entry["tasks"][task], task)
+                self.assertIn("n_positive", entry["tasks"][task]["fp32"])
+            self.assertEqual(set(report["operating_points"]), {"tb", "pneumonia"})
+            self.assertTrue(all(v["provisional"] for v in report["operating_points"].values()))
+            preds = pd.read_csv(root / "eval" / "predictions_combined_test.csv")
+            self.assertEqual(set(preds["task"]), {"tb", "pneumonia"})
+            with self.assertRaises(ev.AlreadyEvaluated):
+                ev.evaluate_multitask(run_dir, sets, root / "eval", root / "combined",
+                                      int8=False, log=lambda *_: None)
+
+    def test_single_task_external_uses_the_tb_column(self):
+        import evaluate as ev
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            run_dir, sources = self._fixture(root)
+            sets = {"external": (sources["shenzhen"][1], "test")}
+            report = ev.evaluate_multitask(run_dir, sets, root / "eval", root / "combined",
+                                           int8=False, log=lambda *_: None)
+            self.assertEqual(set(report["sets"]["external"]["tasks"]), {"tb"})
+            preds = pd.read_csv(root / "eval" / "predictions_external.csv")
+            self.assertNotIn("task", preds.columns)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -52,6 +52,24 @@ class TestExport(unittest.TestCase):
         self.assertEqual(len(a), 50)
         np.testing.assert_array_equal(a, b)  # same images every run
 
+    def test_reference_logits_use_bounded_batches_in_order(self):
+        # The full validation split in float32 is several GiB, so the reference forward runs
+        # in batches. Batching must not change the logits or their order (the masks line up).
+        import numpy as np
+        import torch
+
+        import export_onnx
+        from models import BACKBONES, ChestNet
+
+        rng = np.random.default_rng(0)
+        x = rng.integers(0, 256, (5, 320, 320), dtype=np.uint8)
+        model = ChestNet(list(BACKBONES)[0], pretrained=False).eval()
+        with torch.no_grad():
+            full = model(torch.from_numpy(export_onnx.normalize(x))).numpy()
+        batched = export_onnx.torch_ref_logits(model, x, batch_size=2)
+        self.assertEqual(batched.shape, (5, 2))
+        np.testing.assert_allclose(batched, full, rtol=1e-5, atol=1e-5)
+
     def test_full_run_writes_three_models_and_a_report(self):
         import prepare_data
         from test_train_core import make_raw

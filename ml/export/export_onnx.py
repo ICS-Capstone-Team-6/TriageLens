@@ -181,6 +181,22 @@ def run_onnx_multitask(path, x_u8, spec=None):
             np.asarray(feats, np.float32))
 
 
+def torch_ref_logits(model, x_u8, spec=None, batch_size=32):
+    """FP32 PyTorch reference logits in bounded batches, concatenated in input order.
+
+    Normalizing the whole validation split at once makes a float32 input of several GiB
+    (about 4,395 images of 320x320x3 is 5.4 GiB) plus temporaries, which can exceed the
+    Modal function's 8 GiB before inference starts. Batching keeps memory bounded and
+    preserves validation order, so the per-task masks still line up.
+    """
+    spec = spec or load_spec()
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(x_u8), batch_size):
+            out.append(model(torch.from_numpy(normalize(x_u8[i:i + batch_size], spec))).numpy())
+    return np.concatenate(out) if out else np.empty(0, np.float32)
+
+
 def latency_ms(path, size=320, repeats=20, outputs=None):
     outputs = outputs or OUTPUTS
     sess = _session(path)
@@ -239,8 +255,8 @@ def export_run(run_dir, data_dir, log=print):
     val, train = load_split(data_dir, "val"), load_split(data_dir, "train")
     y = val["y"].astype(int)
 
-    with torch.no_grad():
-        ref_logit = model(torch.from_numpy(normalize(val["x"], spec))).numpy()
+    ref_logit = torch_ref_logits(model, val["x"], spec)
+
     files = {"fp32": export_fp32(model, out / "fp32.onnx", spec["input_size"])}
     calib = calibration_images(train["x"])
     for fmt in ("qdq", "qop"):
@@ -308,8 +324,7 @@ def export_run_multitask(run_dir, data_dir, log=print):
     if "mask" not in val or val["y"].ndim != 2:
         raise ValueError(f"{data_dir}/val.npz has no two-task y/mask; "
                          "build it with combine_data.combine_tasks")
-    with torch.no_grad():
-        ref_logits = model(torch.from_numpy(normalize(val["x"], spec))).numpy()  # (N, 2)
+    ref_logits = torch_ref_logits(model, val["x"], spec)  # (N, 2)
 
     files = {"fp32": export_fp32(model, out / "fp32.onnx", spec["input_size"],
                                  wrapper=_ForExportMulti, outputs=OUTPUTS_MULTITASK)}

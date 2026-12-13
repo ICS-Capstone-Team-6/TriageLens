@@ -26,7 +26,7 @@ Use this key for team testing. Decide production distribution and key custody se
 
 ## Build locally
 
-Install Node 22.12 or later, JDK 21 and Android SDK 36 using Android Studio. Copy only the public app configuration into a git-ignored `.env.local` in `apps/pwa`.
+Install Node 24 or later, JDK 21 and Android SDK 37 using Android Studio. Copy only the public app configuration into a git-ignored `.env.local` in `apps/pwa`.
 
 ```sh
 cd apps/pwa

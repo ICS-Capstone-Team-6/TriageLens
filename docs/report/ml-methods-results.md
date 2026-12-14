@@ -3,7 +3,7 @@
 Story `E14-01`. Owner: Chelsea. Support: Kweku. Due: G4, Fri 18 Dec 2026.
 Done when the methods, results, limits and reproducibility sections are complete (Product Backlog `E14-01`).
 
-**Status: outline, updated 13 Dec 2026.** Each section lists what goes in, where the evidence is, and its state:
+**Status: outline, updated 14 Dec 2026.** Each section lists what goes in, where the evidence is, and its state:
 
 - **Ready:** the evidence exists; write it up.
 - **Waiting:** blocked on another story, PR or decision (named).
@@ -15,18 +15,18 @@ Rules for every section (TRD 12.5, Team Rules 7):
 - Put weak and negative results next to strong ones.
 - Never say the app diagnoses. It suggests a screening result; a clinician decides (TRD 3.3).
 
-## Where each condition stands (13 Dec 2026)
+## Where each condition stands (14 Dec 2026)
 
 | Condition | Model | Results so far | State |
 |-----------|-------|----------------|-------|
-| TB | Shipped: single-task run `efficientnet_lite0_seed1_20261021T114608Z` (ADR-18). Candidate: two-task run `efficientnet_lite0_multitask_seed2_20261208T012008Z` (ADR-4) | Shipped model: external Montgomery, India DA, India DB. Candidate: validation and internal test only | Ready for the shipped model. Waiting on the freeze decision for the candidate |
-| Pneumonia | Two-task candidate (same run) | Validation and internal test (RSNA) | Ready for internal results. External: Not measured |
+| TB | To freeze for G4: two-task run `efficientnet_lite0_multitask_seed2_20261208T012008Z` (ADR-4). Previous: single-task run `efficientnet_lite0_seed1_20261021T114608Z` (ADR-18) | Two-task: validation and internal test only. Single-task: external Montgomery, India DA, India DB | Waiting: two-task external TB score (`E11-01`) and freeze (`E2-05`) |
+| Pneumonia | Two-task model (same run) | Validation and internal test (RSNA) | Ready for internal results. External: Not measured |
 | DR | Model core only (`ml/train/dr_model.py`). Not trained | None | Waiting: DDR download, reader and training ([ADR-30](../adr/0030-dr-training-data-ddr.md), proposed) |
 
-**Decision needed before the results chapter is final:** which chest X-ray model is frozen for G4 (`E2-05`)?
+**Decision (14 Dec 2026, Chelsea, Kweku and Michael):** the two-task model is the chest X-ray model frozen for G4 (`E2-05`).
 
-- If the two-task candidate is frozen, its TB results on Montgomery and India DA/DB do not exist yet. Each locked set may be scored once for that frozen candidate (ML-DATA-04, `E11-01`). The external figures in 5.1 belong to the shipped single-task model only.
-- If the single-task model stays, pneumonia is reported as built but not shipped.
+- Its TB results on Montgomery and India DA/DB do not exist yet. Each locked set is scored once for this frozen candidate, with the date recorded (ML-DATA-04, `E11-01`).
+- The external figures in 5.1 belong to the previous single-task model. The report keeps them as the earlier result and does not present them as the frozen model's.
 
 If DR is not trained by G4, the report says so and explains why. It does not drop the condition silently.
 
@@ -89,7 +89,7 @@ No age or sex for India DA/DB or the DR sources, and no Ghanaian images at all. 
 - Recipe: ImageNet start, 3-epoch head warm-up, then full fine-tuning for up to 40 epochs. Early stopping after 8 epochs with no better validation AUROC. Batch 32. Label smoothing (TRD 9.4). Code: `ml/train/train.py`, `ml/train/train_multitask.py`.
 - Three seeds per final configuration, median seed frozen, never the best:
   - TB single-task: validation AUROC 0.917, 0.922 and 0.927; seed 1 frozen (ADR-18).
-  - Two-task: TB 0.9188 (sd 0.0182), pneumonia 0.8808 (sd 0.0046), mean of three seeds; seed 2 is the candidate.
+  - Two-task: TB 0.9188 (sd 0.0182), pneumonia 0.8808 (sd 0.0046), mean of three seeds; seed 2 is the median seed and the model to freeze.
 - **ADR-4 check:** two-task against separate models on validation. TB -0.0032, pneumonia +0.0004. Both within 0.02, so one model. TB validation has only 94 images, so the 0.02 test is below the precision of its interval: report it as inconclusive at that precision.
 - Compute on Modal (ADR-13). Give the GPU hours used, from the shared GPU log.
 - **Negative result:** adding TBX11K lowered Montgomery AUROC from 0.887 to 0.734, so it is not used for training (ADR-23).
@@ -98,7 +98,7 @@ No age or sex for India DA/DB or the DR sources, and no Ghanaian images at all. 
 
 - Temperature scaling on validation only (ML-CALIB-01). Two thresholds per condition, chosen on validation (ADR-8).
 - Shipped single-task model: interim `v0` (ADR-20), then `v1-calibrated`: screen-out 0.088844, refer 0.901772, raw scale (ADR-27). Temperature 1.34 recorded, not displayed.
-- Two-task candidate: ADR-31 (proposed, `E6-01`, PR #159). 95/95 cuts per condition. TB temperature 1.3119, pneumonia 1.0975. Waiting on Kweku's decision (keep 95/95 or relax screen-out to 90% sensitivity).
+- Two-task model: ADR-31 (`E6-01`, PR #159). 95/95 cuts per condition, chosen on validation only. Kept by Kweku (10 Dec 2026) and Chelsea (14 Dec 2026). TB temperature 1.3119, pneumonia 1.0975.
 - Signed thresholds file (ML-CALIB-03): Waiting on `E2-05`.
 
 ### 4.5 Quantization and export
@@ -136,7 +136,7 @@ Main sources: the [TB model card](../model-cards/cxr-tb-m2-slice.md) for the shi
 - Also include the AUPRC, the Unsure share (43% to 57%) and the PPV and NPV tables from the card.
 - State: Ready.
 
-### 5.2 Two-task candidate: internal results
+### 5.2 Two-task model: internal results
 
 Internal test, seed 2, scored once (PR #158). Not external validation.
 
@@ -156,7 +156,7 @@ Internal test, seed 2, scored once (PR #158). Not external validation.
 - Two-task (ADR-31, proposed): TB ECE 0.1394 (0.1034 to 0.2145), worse than the raw 0.1087 and above the floor. Pneumonia 0.0322 (0.0239 to 0.0425), meets the target.
 - Unsure share on validation: TB 35.1%, pneumonia 42.9%.
 - Add the reliability plots. Selective-prediction curve: Not measured.
-- State: Ready for single-task; Waiting on ADR-31 for two-task.
+- State: Ready for single-task. Two-task: decided; waiting for PR #159 to merge.
 
 ### 5.4 Robustness
 
@@ -235,6 +235,6 @@ Local validation in Ghana (`E15-02`); external pneumonia validation once credent
 ## Order of work (suggested)
 
 1. Sections 2, 3 and 4, and results 5.1, 5.2, 5.4 and 5.6. The evidence exists.
-2. The freeze decision (`E2-05`), then 5.3, section 8 and the two-task external TB score if needed.
+2. The two-task external TB score (`E11-01`) and the freeze (`E2-05`), then 5.1 for the frozen model, 5.3 and section 8.
 3. Section 5.7 once DR is trained or declared not delivered.
 4. Sections 6, 7 and 1 last.

@@ -1,0 +1,177 @@
+# Model card: cxr-tb-pneu, two-task (run efficientnet_lite0_multitask_seed2_20261208T012008Z)
+
+- **Model:** `cxr-tb-pneu`: one chest X-ray model with a TB output and a pneumonia output (ADR-4, `E2-03`)
+- **Version:** no semantic version yet. Run ID `efficientnet_lite0_multitask_seed2_20261208T012008Z`. The version is set when the model is frozen and signed (`E2-05`).
+- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet.
+- **Owner:** Chelsea (ML lead). Training and export: Michael (`E2-03`, `E5-02`).
+- **Date frozen:** Not frozen yet.
+
+**Card status: draft, 14 Dec 2026.** Three parts are still open and are marked in the text:
+
+- External TB results (`E11-01`): not scored yet for this model.
+- Calibration and thresholds: from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) (ADR-31), not merged yet.
+- Export and int8: from [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), not merged yet.
+
+The earlier TB-only model has its own card: [cxr-tb-m2-slice.md](cxr-tb-m2-slice.md).
+
+## Intended use
+
+Same as [docs/safety/intended-use.md](../safety/intended-use.md) (TRD 3.3). A research prototype for trained health workers. For a chest X-ray of a person aged 15 or over, it suggests one screening zone per condition (Refer now, Unsure, Low risk) for TB and for pneumonia. The case zone is the worst of the two (TRD 7.2). It does not diagnose, does not replace a TB confirmation test, a clinician or a radiologist, and must not be used for emergencies or as the only basis for a decision.
+
+Not for children's X-rays. Not validated on any Ghanaian images. Pneumonia has no external validation (see Limits).
+
+## Data
+
+Each film trains only the condition its source labels, through a masked loss: Shenzhen carries TB, RSNA carries pneumonia ([ml/train/README.md](../../ml/train/README.md), "Multi-task TB and pneumonia").
+
+| Split | Datasets | Images | Patients | Manifest file and hash |
+|-------|----------|--------|----------|------------------------|
+| Train | Shenzhen v2 (TB); RSNA v1 (pneumonia) | 431; 20,070 | Split by patient in both | [shenzhen_v2](../../ml/manifests/shenzhen_v2/DATA_CARD.md) `0445b087fed038c4`; [rsna_v1](../../ml/manifests/rsna_v1/DATA_CARD.md) `174fd584284d944e`. Combined training data hash `4ca0cd37b46e7fdd` (see note) |
+| Validation | Shenzhen v2 validation (TB); RSNA v1 validation (pneumonia) | 94 (49 TB); 4,301 (1,017 pneumonia) | Split by patient | Same manifests |
+| Internal test | Shenzhen v2 held-out validation (TB); RSNA v1 test (pneumonia) | 93 (47 TB); 4,300 (1,016 pneumonia) | Split by patient | Same manifests. Each scored once for this run (9 Dec 2026) |
+| External test (locked) | TB: Montgomery, India DA, India DB. Pneumonia: none | 127, 156, 114 | | **Not scored yet for this model** (`E11-01`). The pneumonia external sets (VinDr-CXR, BRAX) were never obtained |
+| Phone-photo test | None | | | Not measured |
+
+- **Data hash note:** the three runs recorded `4ca0cd37b46e7fdd`. The hash formula later started to include the source-to-task mapping, so rebuilding the same combined data gives a different value. ADR-4 records both.
+- **RSNA:** adults only. 932 films under age 15 were removed, as well as 316 with no label, 76 that overlap TBX11K, 4 with conflicting labels and 1 exact duplicate. The pneumonia label is the adjudicated "lung opacity" label (Shih et al. 2019), a radiologist reading with no clinical confirmation. Images come from the NIH Chest X-ray dataset (United States).
+- **Shenzhen:** the 15% split named `test` is a second held-out validation set, locked like a test set (Shenzhen v2 data card).
+- **Excluded:**
+  - The Kermany paediatric set (ML-DATA-05).
+  - TBX11K: adding it to TB training lowered Montgomery AUROC (ADR-23).
+- **Licences:** Shenzhen and RSNA rows are checked in the [licence register](../../ml/manifests/licence-register.md). Montgomery and India DA/DB are still "Not checked".
+
+## Metrics (95% confidence intervals)
+
+AUROC intervals: percentile bootstrap, 1,000 resamples (ML-EVAL-02). Count intervals: Wilson. Weak results are listed next to strong ones (Team Rules 7).
+
+### Validation (used to choose the run and the cuts)
+
+| Task | Three seeds, mean (sd) | Seed 2 | Separate single-task model | Difference |
+|------|------------------------|--------|----------------------------|------------|
+| TB (94 films) | 0.9188 (0.0182) | 0.927 | 0.922 (sd 0.005) | -0.0032 |
+| Pneumonia (4,301 films) | 0.8808 (0.0046) | 0.876 | 0.8804 | +0.0004 |
+
+Both tasks are within the ADR-4 tolerance of 0.02, so one two-task model is kept. With only 94 TB validation films, a 0.02 difference is below what this set can resolve, so the TB comparison is inconclusive at that precision. Seed 2 is the median seed by mean validation AUROC (0.9013), not the best seed.
+
+### Internal test (one-shot, 9 Dec 2026)
+
+AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md), "Internal test".
+
+| Test set | AUROC (95% CI) | AUPRC | Notes |
+|----------|----------------|-------|-------|
+| TB, Shenzhen held-out (93, 47 TB) | 0.9847 (0.9604 to 0.9991) | Not measured | Same hospital as training. Small set: do not read 0.985 as a precise number |
+| Pneumonia, RSNA test (4,300, 1,016 pneumonia) | 0.8744 (0.8627 to 0.8859) | Not measured | Same source as training. Internal, not external |
+| TB, external | Not measured yet | | `E11-01` |
+| Pneumonia, external | Not measured | | No external set obtained |
+| Phone photos | Not measured | | |
+| On-device int8 | Not measured | | The app ships fp32 |
+
+**At the ADR-31 cuts** (95/95, chosen on validation only, applied once to the saved internal-test predictions; counts from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159), recomputable with `zone_report.py`):
+
+| Task | Zones, positives (Low, Unsure, Refer) | Zones, normals (Low, Unsure, Refer) | Not Low risk sensitivity | Refer-cut sensitivity | Specificity below refer | Normals in Low risk | Unsure share |
+|------|---------------------------------------|-------------------------------------|--------------------------|-----------------------|-------------------------|---------------------|--------------|
+| TB | 0, 11, 36 | 24, 22, 0 | 47/47 = 1.000 (0.924 to 1.000) | 36/47 = 0.766 (0.628 to 0.864) | 46/46 = 1.000 (0.923 to 1.000) | 24/46 = 0.522 | 35.5% |
+| Pneumonia | 52, 514, 450 | 1,720, 1,403, 161 | 964/1,016 = 0.949 (0.933 to 0.961) | 450/1,016 = 0.443 (0.413 to 0.474) | 3,123/3,284 = 0.951 (0.943 to 0.958) | 1,720/3,284 = 0.524 | 44.6% |
+
+- **Pneumonia screen-out on the internal test is 94.9%**, just below the 95% rule it met on validation (95.1%). 52 pneumonia films were in Low risk.
+- **TB:** no TB film was in Low risk on this small, same-hospital set. This does not show the same will hold on other sites.
+- **Pneumonia at the refer cut** catches 44.3% of pneumonia films. Most of the rest land in Unsure, not Low risk.
+
+**Against TRD 3.4** (internal results only, so no target can be claimed as met):
+
+| Metric | Target | Floor | Result |
+|--------|--------|-------|--------|
+| TB external AUROC | 0.90 | 0.80 | Not measured yet (`E11-01`) |
+| TB sensitivity (specificity at least 70%) | 90% | 85% | External: not measured yet. Internal, at the refer cut: 76.6% (specificity 100%) |
+| Pneumonia external AUROC | 0.85 | 0.75 | Not measured. Internal 0.874 |
+| int8 AUROC drop | 0.015 | 0.03 | TB 0.035: fails. Pneumonia 0.008: passes. See Robustness |
+| ECE after calibration | 0.05 | 0.10 | TB 0.139: fails the floor. Pneumonia 0.032: meets the target. See Calibration |
+
+### PPV and NPV at assumed prevalence (ML-EVAL-01)
+
+From the internal-test zone counts above. "Low risk NPV" is the share of Low risk results without the condition. "Refer PPV" is the share of Refer results with it. Ranges combine the Wilson bounds of the two rates, so they are wide where the counts are small.
+
+| Task | Prevalence | Low risk NPV [range] | Missed per 1,000 Low risk results [range] | Refer PPV [range] |
+|------|------------|----------------------|-------------------------------------------|-------------------|
+| TB | 1% | 1.000 [0.9988 to 1.000] | 0 [0 to 1.2] | 1.000 [0.076 to 1.000] |
+| | 5% | 1.000 [0.9940 to 1.000] | 0 [0 to 6.0] | 1.000 [0.300 to 1.000] |
+| | 10% | 1.000 [0.9874 to 1.000] | 0 [0 to 12.6] | 1.000 [0.475 to 1.000] |
+| Pneumonia | 1% | 0.9990 [0.9988 to 0.9992] | 1.0 [0.8 to 1.2] | 0.084 [0.068 to 0.102] |
+| | 5% | 0.9949 [0.9936 to 0.9959] | 5.1 [4.1 to 6.4] | 0.322 [0.276 to 0.372] |
+| | 10% | 0.9893 [0.9865 to 0.9915] | 10.7 [8.5 to 13.5] | 0.501 [0.446 to 0.555] |
+
+The TB point estimates of 1.000 only mean no TB film was in Low risk and no normal film was in Refer on 93 films. The ranges are the honest reading. At 1% prevalence, fewer than 1 in 10 pneumonia Refer results would have pneumonia.
+
+## Calibration
+
+From [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and ADR-31 (not merged yet). Fitted on the validation split only (ML-CALIB-01, ML-CALIB-02).
+
+| Task | Temperature | Screen-out cut | Refer cut | ECE (10 bins), raw to calibrated | Unsure share (validation) |
+|------|-------------|----------------|-----------|----------------------------------|---------------------------|
+| TB | 1.3119 | 0.06057 | 0.624419 | 0.1087 to 0.1394 (95% CI 0.1034 to 0.2145) | 35.1% |
+| Pneumonia | 1.0975 | 0.056074 | 0.477053 | 0.0347 to 0.0322 (95% CI 0.0239 to 0.0425) | 42.9% |
+
+- **Thresholds version:** `v2-multitask`, file `thresholds-multitask.json`. The cuts are on the raw sigmoid scale the app uses. Temperatures are recorded but not displayed (ADR-27).
+- **Rule:** 95/95. Screen-out keeps at least 95% of validation positives out of Low risk; refer keeps at least 95% of validation normals below it. Kept by Kweku (10 Dec 2026) and Chelsea (14 Dec 2026).
+- **TB calibration is not claimed.** Calibrated ECE is worse than raw and above the 0.10 floor, on 94 films. Pneumonia meets the 0.05 target.
+- `model_sha256` and `signature` in the thresholds file are still empty. They are filled at the freeze (`E2-05`).
+- Reliability plots: in the calibration run folder (`ml/runs/calibration/<run>/`), not committed. Selective-prediction curve: Not measured.
+
+## Subgroups
+
+Not measured for this model. RSNA has age and sex in private metadata, and Shenzhen has them in its readings, so sex and age-band results are possible. Montgomery and India would add source site once `E11-01` is scored. `E6-03` (subgroup analysis) is 5th on the cut list (Backlog 2.3). The TB-only card has the earlier subgroup results.
+
+## Robustness
+
+- **Phone photos (clean against simulated against real):** Not measured. The simulation library exists (`E7-01`); the photo set (`E1-05`) and the ablation (`E7-02`) are not done.
+- **CheXphoto:** Not measured. Licence not checked.
+- **int8 against fp32** (validation, [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), static int8, 300 train images for calibration):
+
+| Format | Size | TB AUROC (drop, 95% CI) | Pneumonia AUROC (drop, 95% CI) | CPU latency, 1 thread |
+|--------|------|-------------------------|--------------------------------|-----------------------|
+| fp32 | 12.83 MB | 0.9270 | 0.8756 | 28.0 ms |
+| int8 QDQ | 3.63 MB | 0.8923 (0.0347, 0.0004 to 0.0718) | 0.8675 (0.0081, 0.0040 to 0.0120) | 15.1 ms |
+| int8 QOperator | 3.42 MB | Same as QDQ | Same as QDQ | 15.1 ms |
+
+TB fails the 0.03 floor; pneumonia passes. One model ships at one precision, so the app ships **fp32** (ADR-5, ADR-18). Latency was measured on a cloud CPU, not on the phone. ONNX against PyTorch parity: largest logit difference 1.4e-5 (TB) and 1.2e-5 (pneumonia).
+
+- **Border masking (internal test):** TB AUROC 0.9713 (drop 0.0134), pneumonia 0.8746 (no change). The film border is not driving the score.
+
+## Limits and known failure modes
+
+- **No external pneumonia result.** VinDr-CXR and BRAX need PhysioNet credentialing, CITI training and a data use agreement, and none was requested in time. Every pneumonia number here comes from the same source as training.
+- **No external TB result yet** for this model (`E11-01`). The earlier TB-only model's external sensitivity was below the 85% floor on every external set ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)), and the thresholds did not transfer between sites.
+- **Shape shortcut in the TB score.** Aspect ratio alone predicts TB with AUROC 0.697 on validation (within-class correlations -0.21 to -0.43) and 0.716 on the internal test (-0.090 normal, -0.123 TB). The TB-only model had removed this (ADR-16, 0.51 and 0.50 on India). Every RSNA film is square, so the pneumonia shape check is undefined.
+- **High Unsure share:** 35.5% TB and 44.6% pneumonia on the internal test. This means more retakes and referrals. Usability round 1 monitors it (ADR-31).
+- **Pneumonia screen-out on the internal test (94.9%)** is just below the 95% rule set on validation.
+- **TB calibration fails** (ECE 0.139). Probabilities are not shown to health workers.
+- **Small TB sets:** 94 validation and 93 internal-test films, from one hospital in China.
+- **Labels:** TB labels come from Shenzhen readings; pneumonia labels are radiologist opacity readings with no clinical confirmation.
+- **No Ghanaian images** in any split.
+- **Worst-20 failure review (ML-EVAL-04):** Not done for this model. No clinical review: no radiologist available.
+- **Not measured on the phone:** latency and memory (`E5-01`), and parity in ONNX Runtime Web near the cuts (`E5-03`).
+- **Training note:** `train.py` logs a harmless `lr_scheduler.step()` warning at the start of full fine-tuning, so the first schedule value is skipped. The recipe was not changed during the freeze.
+
+## Version and hash
+
+| Item | Value |
+|------|-------|
+| File | `fp32.onnx` from the two-task export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)). Outputs `tb_logit`, `pneumonia_logit`, `features` |
+| SHA-256 | `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` (ONNX). Checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d` |
+| Size (MB) | 12.83 (fp32). int8 is 3.4 to 3.6 MB and is not shipped |
+| Input shape and normalization | [1, 3, 320, 320] float32, `cxr-pre-2`: stretched to 320 by 320, not padded (ADR-16) |
+| Thresholds version | `v2-multitask` (ADR-31, PR #159) |
+| Minimum app version | The app reads the two-task model only after `E8-05` ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172)) |
+| Signature (ECDSA P-256) | Not signed yet (`E2-05`, ADR-11) |
+| Training code commit | `31e7fc02db3cff8f6cba535d856e9201b615f3f1` (from the run config, as recorded by the export) |
+| Data manifest hash | Combined `4ca0cd37b46e7fdd` (old formula); Shenzhen v2 `0445b087fed038c4`; RSNA v1 `174fd584284d944e` |
+| Seeds | Seed 2 of 3, the median by mean validation AUROC (runs `..._seed1_20261208T001519Z`, `..._seed2_20261208T012008Z`, `..._seed3_20261208T012013Z`) |
+| Backbone and recipe | EfficientNet-Lite0, masked two-task loss, checkpoint chosen on the mean of the two validation AUROCs (`ml/train/train_multitask.py`). Starting weights: **to confirm from the run's `config.json`** (`--init-from` the frozen TB-only checkpoint is optional; the repo does not record which start these runs used) |
+
+### Locked sets used by this run
+
+| Set | Date | Use |
+|-----|------|-----|
+| Shenzhen held-out validation | 9 Dec 2026 | One-shot internal TB score |
+| RSNA v1 test | 9 Dec 2026 | One-shot internal pneumonia score; ADR-31 zone counts from the same saved predictions |
+| Montgomery, India DA, India DB | Not yet | To be scored once for this run (`E11-01`) |

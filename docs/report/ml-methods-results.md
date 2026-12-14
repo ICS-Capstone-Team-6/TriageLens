@@ -6,16 +6,18 @@ Story `E14-01`. Owner: Chelsea. Support: Kweku. Due: G4, Fri 18 Dec 2026.
 
 - the two-task model's external TB score (`E11-01`)
 - the freeze, version and signature (`E2-05`)
-- merging the calibration ([PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159)) and export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)) PRs
+- merging the calibration PR ([PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159)); the export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)) merged on 14 Dec 2026
+- the two-task rollout in the app ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172), `E8-05`)
+- the reference-phone and end-to-end device measurements (`E5-01`)
 - the GPU hours and the run's starting weights
 
 Every number names its data set and, where it applies, its threshold and 95% confidence interval (TRD 12.5). Weak results and failed attempts sit next to strong ones (Team Rules 7).
 
 ## 1. Summary
 
-TriageLens runs a chest X-ray model on a low-end phone, offline, to suggest a screening zone for TB and for pneumonia. A diabetic retinopathy (DR) model was planned but not trained. The app suggests; a clinician decides.
+TriageLens runs a chest X-ray model on a phone, offline, to suggest a screening zone. **The deployed app today screens for TB only**, with the earlier TB-only model. A two-task model that adds pneumonia is chosen for the G4 freeze, and its rollout in the app is pending (PR #172, `E8-05`). A diabetic retinopathy (DR) model was planned but not trained. The app suggests; a clinician decides.
 
-- **Chest X-ray model.** One EfficientNet-Lite0 network with two outputs, TB and pneumonia, chosen for the G4 freeze. It ships at full precision (12.8 MB), because 8-bit compression lost too much TB accuracy. On its own sources' held-back test images it scores AUROC 0.985 for TB (93 films, wide interval) and 0.874 for pneumonia (4,300 films). Neither is an external result.
+- **Chest X-ray model (candidate).** One EfficientNet-Lite0 network with two outputs, TB and pneumonia, chosen for the G4 freeze. Full precision (fp32, 12.8 MB) is the format selected for the rollout, because 8-bit compression lost too much TB accuracy. On a Samsung Galaxy A16, model inference took 295.6 ms at p95, well inside the 2.5 s budget (model only, not the designated reference phone). On its own sources' held-back test images it scores AUROC 0.985 for TB (93 films, wide interval) and 0.874 for pneumonia (4,300 films). Neither is an external result.
 - **TB on other sites.** The earlier TB-only model kept its ranking on three external sets (AUROC 0.846 to 0.908). But at the referral cut it found only 70% to 78% of TB films, below the 85% floor. The two-task model's external TB result is **To come**.
 - **Pneumonia** has no external result. The external sets needed credentialed access that was not requested in time.
 - **Calibration.** Pneumonia probabilities are well calibrated (ECE 0.032). TB probabilities are not (0.139). The app shows zones, not probabilities.
@@ -75,8 +77,8 @@ The same preprocessing must run in Python and in the browser (TRD 9.3). The brow
 ### 4.2 Models
 
 - **Backbone.** MobileNetV3-Large and EfficientNet-Lite0 were compared, judged on validation AUROC, then 8-bit drop, then size (ADR-15). Over three seeds, validation AUROC was 0.912 (sd 0.008) and 0.924 (sd 0.014): a tie. EfficientNet-Lite0 lost about half as much accuracy in 8-bit form and was chosen (ADR-18).
-- **TB-only model (earlier).** One TB output and the feature map (ADR-14). Frozen run `efficientnet_lite0_seed1_20261021T114608Z`.
-- **Two-task model (frozen for G4).** One backbone with a TB row and a pneumonia row. Each film trains only the condition its source labels, through a masked loss (ADR-4, `E2-03`).
+- **TB-only model (deployed in the app now).** One TB output and the feature map (ADR-14). Frozen run `efficientnet_lite0_seed1_20261021T114608Z`.
+- **Two-task model (chosen for the G4 freeze; rollout pending, PR #172).** One backbone with a TB row and a pneumonia row. Each film trains only the condition its source labels, through a masked loss (ADR-4, `E2-03`).
 - **Heatmap.** A class activation map from the last feature map and the output weights, with no gradients (ADR-9).
 - **DR model (built, not trained).** A rank-consistent ordinal head (CORAL, Cao et al. 2020) with 4 grade-step outputs. The referable score is P(grade 2 or higher). The head keeps step probabilities in order by construction, and can start from the training grade mix (`ml/train/dr_model.py`).
 
@@ -102,7 +104,7 @@ The same preprocessing must run in Python and in the browser (TRD 9.3). The brow
 
 ### 4.5 Export and 8-bit compression
 
-Models are exported to ONNX (opset 17) and tested as static 8-bit (int8) versions, calibrated on 300 training images (ADR-5, ADR-17). The rule is an AUROC drop of at most 0.015 (floor 0.03). Both models failed it for TB, so the app ships full precision (fp32, 12.8 MB), within the 15 MB budget. The two-task export matches PyTorch to within 1.4e-5 on the logits (PR #165).
+Models are exported to ONNX (opset 17) and tested as static 8-bit (int8) versions, calibrated on 300 training images (ADR-5, ADR-17). The rule is an AUROC drop of at most 0.015 (floor 0.03). Both models failed it for TB, so fp32 (12.8 MB) is the selected format, within the 15 MB budget: the deployed TB-only model runs fp32, and the two-task model will too (ADR-5, ADR-18, PR #165, merged 14 Dec 2026). The two-task export matched PyTorch to within 1.4e-5 on the logits (PR #165 description).
 
 ### 4.6 Phone-photo simulation
 
@@ -212,13 +214,14 @@ Not trained.
 | DR referable sensitivity | 85% | 80% | Not measured | Not delivered |
 | DR external AUROC | 0.93 | 0.85 | Not measured | Not delivered |
 | AUROC drop on phone photos | 0.05 | 0.10 | Not measured | Not measured |
-| AUROC drop int8 vs fp32 | 0.015 | 0.03 | TB 0.035 to 0.052; pneumonia 0.008 | **Missed** for TB; ships fp32 |
+| AUROC drop int8 vs fp32 | 0.015 | 0.03 | TB 0.035 to 0.052; pneumonia 0.008 | **Missed** for TB; fp32 selected |
+| p95 inference per model (TRD 8) | 2.5 s | 4 s | Two-task fp32, Galaxy A16, model only: 295.6 ms | Met on the phone tested; reference phone pending |
 | ECE after calibration | 0.05 | 0.10 | TB 0.099 and 0.139; pneumonia 0.032 | **Missed** for TB; met for pneumonia |
 
 What was decided for each miss:
 
 - **TB sensitivity:** cautious 95/95 cuts send TB films to Unsure rather than Low risk (ADR-27, ADR-31). Per-site calibration is the open fix (hazard H4).
-- **int8:** ship fp32 within the size budget (ADR-18). Quantization-aware training is backlog work.
+- **int8:** use fp32 within the size budget (ADR-18). Quantization-aware training is backlog work.
 - **TB calibration:** probabilities are not shown; recheck when TB validation reaches 300 films (ADR-31).
 
 ## 7. Limits
@@ -229,7 +232,7 @@ What was decided for each miss:
 - **Cuts do not transfer between sites.** Sensitivity at the referral point fell on every new site.
 - **Many Unsure results.** 35% to 57% depending on set, so more retakes and referrals.
 - **Shape shortcut** in the two-task TB score.
-- **Not measured on the phone:** latency, memory, browser parity and 8-bit accuracy on the device (`E5-01`, `E5-03`). Cloud CPU latency for the fp32 two-task model was 28 ms on one thread, which does not stand in for the phone.
+- **Phone measurements are partial.** Model-only inference for the fp32 two-task model on a Samsung Galaxy A16 (Android 16, Chrome, one thread): **p95 295.6 ms**, against the 2.5 s budget (11 Dec 2026, [PR #166](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/166), [benchmark](../benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md)). This was the phone available, not the designated low-end reference phone (D2). Still pending: the reference phone, capture to result (5 s), quality gate (300 ms), peak app memory (350 MB), browser parity near the cuts and 8-bit accuracy on the device (`E5-01`, `E5-03`).
 - **Labels** are readings, not confirmed outcomes.
 - **No clinical review** of the errors.
 - **Licences** for the TB external sets are not checked.
@@ -243,7 +246,7 @@ What was decided for each miss:
 | Training code commit | `524933123889f2a149d188e49d060abbf75983d4` | `31e7fc02db3cff8f6cba535d856e9201b615f3f1` |
 | Data hash | Shenzhen v2 `0445b087fed038c4` | Combined `4ca0cd37b46e7fdd` (old formula; ADR-4); RSNA v1 `174fd584284d944e` |
 | Preprocessing | `cxr-pre-2` | `cxr-pre-2` |
-| Model file | fp32 ONNX, 12.8 MB | fp32 ONNX, SHA-256 `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` |
+| Model file | fp32 ONNX, 12.8 MB | fp32 ONNX, 12.83 MB. SHA-256 `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` (PR #165 description; confirm from a single-file download at the freeze, as `ml/export/README.md` advises) |
 | Thresholds | `v1-calibrated` | `v2-multitask` |
 | Signature | Not signed | **To come** (`E2-05`) |
 

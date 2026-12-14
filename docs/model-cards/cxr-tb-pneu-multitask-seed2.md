@@ -2,7 +2,7 @@
 
 - **Model:** `cxr-tb-pneu`: one chest X-ray model with a TB output and a pneumonia output (ADR-4, `E2-03`)
 - **Version:** no semantic version yet. Run ID `efficientnet_lite0_multitask_seed2_20261208T012008Z`. The version is set when the model is frozen and signed (`E2-05`).
-- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet.
+- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Not deployed:** the app in use today runs the TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)). The rollout of this model is pending in [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) (`E8-05`).
 - **Owner:** Chelsea (ML lead). Training and export: Michael (`E2-03`, `E5-02`).
 - **Date frozen:** Not frozen yet.
 
@@ -10,7 +10,9 @@
 
 - External TB results (`E11-01`): not scored yet for this model.
 - Calibration and thresholds: from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) (ADR-31), not merged yet.
-- Export and int8: from [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), not merged yet.
+- Device measurements: model-only inference is measured on one phone; the reference phone, end-to-end and peak app memory are pending (`E5-01`).
+
+The export and int8 results come from [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), merged 14 Dec 2026 ([ml/export/README.md](../../ml/export/README.md), "Two-task model").
 
 The earlier TB-only model has its own card: [cxr-tb-m2-slice.md](cxr-tb-m2-slice.md).
 
@@ -46,7 +48,7 @@ AUROC intervals: percentile bootstrap, 1,000 resamples (ML-EVAL-02). Count inter
 
 ### Validation (used to choose the run and the cuts)
 
-| Task | Three seeds, mean (sd) | Seed 2 | Separate single-task model | Difference |
+| Task | Three seeds, mean (sd) | Seed 2 | Separate single-task model | Three-seed mean minus single-task baseline |
 |------|------------------------|--------|----------------------------|------------|
 | TB (94 films) | 0.9188 (0.0182) | 0.927 | 0.922 (sd 0.005) | -0.0032 |
 | Pneumonia (4,301 films) | 0.8808 (0.0046) | 0.876 | 0.8804 | +0.0004 |
@@ -64,7 +66,7 @@ AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md),
 | TB, external | Not measured yet | | `E11-01` |
 | Pneumonia, external | Not measured | | No external set obtained |
 | Phone photos | Not measured | | |
-| On-device int8 | Not measured | | The app ships fp32 |
+| On-device int8 | Not measured | | fp32 is the format selected for the rollout |
 
 **At the ADR-31 cuts** (95/95, chosen on validation only, applied once to the saved internal-test predictions; counts from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159), recomputable with `zone_report.py`):
 
@@ -133,7 +135,9 @@ Not measured for this model. RSNA has age and sex in private metadata, and Shenz
 | int8 QDQ | 3.63 MB | 0.8923 (0.0347, 0.0004 to 0.0718) | 0.8675 (0.0081, 0.0040 to 0.0120) | 15.1 ms |
 | int8 QOperator | 3.42 MB | Same as QDQ | Same as QDQ | 15.1 ms |
 
-TB fails the 0.03 floor; pneumonia passes. One model ships at one precision, so the app ships **fp32** (ADR-5, ADR-18). Latency was measured on a cloud CPU, not on the phone. ONNX against PyTorch parity: largest logit difference 1.4e-5 (TB) and 1.2e-5 (pneumonia).
+TB fails the 0.03 floor; pneumonia passes. One model has one precision, so **fp32** is the format selected for the pending rollout (ADR-5, ADR-18). The CPU latency column is from a cloud CPU. ONNX against PyTorch parity: largest logit difference 1.4e-5 (TB) and 1.2e-5 (pneumonia) (PR #165 description; not in the merged README).
+
+**On a phone** (11 Dec 2026, [PR #166](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/166), [benchmark](../benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md)): fp32 model-only inference on a Samsung Galaxy A16 (Android 16, Chrome, one thread) took **p95 295.6 ms**, against the 2.5 s budget (TRD 8). This was the phone available, not the designated low-end reference phone (D2).
 
 - **Border masking (internal test):** TB AUROC 0.9713 (drop 0.0134), pneumonia 0.8746 (no change). The film border is not driving the score.
 
@@ -149,7 +153,7 @@ TB fails the 0.03 floor; pneumonia passes. One model ships at one precision, so 
 - **Labels:** TB labels come from Shenzhen readings; pneumonia labels are radiologist opacity readings with no clinical confirmation.
 - **No Ghanaian images** in any split.
 - **Worst-20 failure review (ML-EVAL-04):** Not done for this model. No clinical review: no radiologist available.
-- **Not measured on the phone:** latency and memory (`E5-01`), and parity in ONNX Runtime Web near the cuts (`E5-03`).
+- **Device measurements are partial.** Model-only inference is measured on a Samsung Galaxy A16 (p95 295.6 ms, see Robustness). Still pending: the designated reference phone, capture to result, quality gate, peak app memory (`E5-01`), and parity in ONNX Runtime Web near the cuts (`E5-03`).
 - **Training note:** `train.py` logs a harmless `lr_scheduler.step()` warning at the start of full fine-tuning, so the first schedule value is skipped. The recipe was not changed during the freeze.
 
 ## Version and hash
@@ -157,8 +161,8 @@ TB fails the 0.03 floor; pneumonia passes. One model ships at one precision, so 
 | Item | Value |
 |------|-------|
 | File | `fp32.onnx` from the two-task export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)). Outputs `tb_logit`, `pneumonia_logit`, `features` |
-| SHA-256 | `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` (ONNX). Checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d` |
-| Size (MB) | 12.83 (fp32). int8 is 3.4 to 3.6 MB and is not shipped |
+| SHA-256 | `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` (ONNX, from the PR #165 description; confirm from a single-file `fp32.onnx` download at the freeze, as `ml/export/README.md` advises). Checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d` |
+| Size (MB) | 12.83 (fp32). int8 is 3.4 to 3.6 MB and is not selected |
 | Input shape and normalization | [1, 3, 320, 320] float32, `cxr-pre-2`: stretched to 320 by 320, not padded (ADR-16) |
 | Thresholds version | `v2-multitask` (ADR-31, PR #159) |
 | Minimum app version | The app reads the two-task model only after `E8-05` ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172)) |

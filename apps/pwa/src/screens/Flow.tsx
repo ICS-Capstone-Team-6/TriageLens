@@ -3,7 +3,9 @@
 // carries the reminder and the three versions (TRD 7.3, FR-12). Zones: colour plus icon plus
 // words (H8), the one strongly coloured block on the screen (Von Restorff).
 import { useState } from 'react';
+import type { Timings } from '../inference/messages';
 import type { RetakeReason } from '../lib/quality';
+import type { Condition, Zone } from '../lib/triage';
 import { t, type StringKey } from '../strings';
 import { ArrowUpRight, Film, Mark, Retake as RetakeIcon, ZoneIcon } from '../ui/icons';
 import { Facts, Foot, Notice, TopBar, useSwipeDown } from '../ui/kit';
@@ -65,8 +67,13 @@ export function ErrorScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
+type ResultZone = Exclude<Zone, 'retake'>;
+
 interface ResultProps {
-  zone: 'refer_now' | 'unsure' | 'low_risk';
+  /** The case zone: the worst condition zone (TRD 7.2). */
+  zone: ResultZone;
+  /** Per-condition zones (E2-03). When absent, the screen shows the single TB condition. */
+  zones?: Record<Condition, ResultZone>;
   ageBand?: string;
   /** Local case code (E8-06); null when the phone could not save the case; undefined hides it. */
   caseCode?: string | null;
@@ -78,14 +85,37 @@ interface ResultProps {
   onRefer?: () => void;
   /** True while the result is still being saved; the Refer button waits for it. */
   referBusy?: boolean;
-  /** Development builds only: the raw score, for the team (TRD 7.3 keeps it off real screens). */
-  devScore?: { probability: number; screenOut: number; refer: number };
+  /** Development builds only: the raw scores, for the team (TRD 7.3 keeps them off real screens). */
+  devScore?: {
+    tb?: { probability: number; screenOut: number; refer: number };
+    pneumonia?: { probability: number; screenOut: number; refer: number };
+  };
+  /** Development builds only: the worker's stage timings, to check the app budgets on a phone. */
+  timings?: Timings;
+  totalMs?: number;
+  threads?: number;
 }
 
-export function Result({ zone, ageBand, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore }: ResultProps) {
+function caseMessages(zones: Record<Condition, ResultZone>): string[] {
+  const messages: string[] = [];
+  if (zones.tb === 'refer_now') messages.push(t('message_refer_now'));
+  if (zones.pneumonia === 'refer_now') messages.push(t('message_refer_now_pneumonia'));
+  if (messages.length) return messages;
+  if (zones.tb === 'unsure' || zones.pneumonia === 'unsure') return [t('message_unsure')];
+  return [t('message_low_risk')];
+}
+
+function zoneChip(zone: ResultZone) {
+  return <span className={`zone-chip zone-${zone}`}><ZoneIcon zone={zone} size={18} />{t(`zone_${zone}` as StringKey)}</span>;
+}
+
+export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore, timings, totalMs, threads }: ResultProps) {
   const [referred, setReferred] = useState(false);
   const refer = () => (onRefer ? onRefer() : setReferred(true));
   const word = t(`zone_${zone}` as StringKey);
+  const messages = zones ? caseMessages(zones) : [t(`message_${zone}` as StringKey)];
+  // Raw scores are development-only; gate here as well as at the caller (TRD 7.3).
+  const showDevScore = import.meta.env.DEV ? devScore : undefined;
   // The panel looks like a sheet, so it slides down like one, but only for Low risk (it is the
   // same as "Next person"). Refer now and Not sure never slide away by accident: the worker must
   // choose Refer, Retake or Next person (uncertainty moves toward refer, never away from it).
@@ -98,18 +128,32 @@ export function Result({ zone, ageBand, caseCode, versions, saved, onDone, onRet
         <div className={`zone-band zone-${zone}`} {...grip} style={dismissible ? { touchAction: 'none' } : undefined}>
           <span className="grab" aria-hidden="true" style={dismissible ? undefined : { visibility: 'hidden' }} />
           <h1 className="zone-name" id="zone-name"><ZoneIcon zone={zone} size={34} />{word}</h1>
-          <p className="zone-msg">{t(`message_${zone}` as StringKey)}</p>
+          <p className="zone-msg">{messages.map((m) => <span key={m} style={{ display: 'block' }}>{m}</span>)}</p>
           {zone === 'low_risk' && <p style={{ fontSize: 16, fontWeight: 500 }}>{t('action_low_risk')}</p>}
         </div>
         <div className="body has-foot" style={{ gap: 16 }}>
           <Facts rows={[
-            [t('condition_tb'), <b key="z" style={{ fontWeight: 600 }}>{word}</b>],
-            [t('condition_pneumonia'), <span key="p" className="t-small">{t('not_checked')}</span>],
+            [t('condition_tb'), zones ? zoneChip(zones.tb) : <b key="z" style={{ fontWeight: 600 }}>{word}</b>],
+            [t('condition_pneumonia'), zones ? zoneChip(zones.pneumonia) : <span key="p" className="t-small">{t('not_checked')}</span>],
             ...(ageBand ? [[t('age_band'), ageBand] as [string, string]] : []),
             ...(caseCode ? [[t('case_label'), <span key="c" className="code">{caseCode}</span>] as [string, React.ReactNode]] : []),
           ]} />
-          {devScore && (
-            <p className="t-cap num">{t('dev_score', { p: devScore.probability.toFixed(3), so: devScore.screenOut.toFixed(4), ref: devScore.refer.toFixed(3) })}</p>
+          {zones && <p className="t-small">{t('case_zone_note')}</p>}
+          {showDevScore?.tb && (
+            <p className="t-cap num">{t('dev_score', { p: showDevScore.tb.probability.toFixed(3), so: showDevScore.tb.screenOut.toFixed(4), ref: showDevScore.tb.refer.toFixed(3) })}</p>
+          )}
+          {showDevScore?.pneumonia && (
+            <p className="t-cap num">{t('dev_score_pneumonia', { p: showDevScore.pneumonia.probability.toFixed(3), so: showDevScore.pneumonia.screenOut.toFixed(4), ref: showDevScore.pneumonia.refer.toFixed(3) })}</p>
+          )}
+          {import.meta.env.DEV && timings && totalMs != null && (
+            <p className="t-cap num">{t('dev_timings', {
+              total: Math.round(totalMs),
+              decode: Math.round(timings.decode_ms),
+              quality: Math.round(timings.quality_ms),
+              preprocess: Math.round(timings.preprocess_ms),
+              model: Math.round(timings.model_ms),
+              threads: threads ?? 0,
+            })}</p>
           )}
           {referred && <Notice role="status">{t('refer_confirm')}</Notice>}
           {caseCode === null && <Notice tone="warn" role="status">{t('result_case_failed')}</Notice>}

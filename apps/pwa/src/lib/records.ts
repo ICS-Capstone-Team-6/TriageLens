@@ -3,10 +3,10 @@
 // (ADR-10, ADR-19). Every record keeps model, threshold and preprocessing versions (FR-12).
 import type { Screened } from '../inference/messages';
 import { supabase } from './supabase';
-import type { Zone } from './triage';
+import type { Condition, Zone } from './triage';
 
-export const MODEL_NAME = 'cxr-tb';
-export const MODEL_RUN = 'efficientnet_lite0_seed1_20261021T114608Z';
+export const MODEL_NAME = 'cxr-tb-pneu';
+export const MODEL_RUN = 'efficientnet_lite0_multitask_seed2_20261208T012008Z';
 export const APP_BUILD = (import.meta.env.VITE_APP_BUILD as string | undefined) ?? 'dev';
 
 export type AgeBand = '15-24' | '25-34' | '35-44' | '45-54' | '55-64' | '65+';
@@ -16,6 +16,8 @@ export interface SaveInput {
   screened: Screened;
   zone: Zone;
   probability: number | null;
+  pneumoniaProbability: number | null;
+  conditionZones: Record<Condition, Zone>;
   thresholdsVersion: string;
   modelSha256: string;
   totalMs: number;
@@ -38,6 +40,9 @@ export async function saveScreening(s: SaveInput, caseId: string = crypto.random
       outputs: {
         tb_logit: s.screened.logit,
         tb_probability: s.probability,
+        pneumonia_logit: s.screened.pneumoniaLogit,
+        pneumonia_probability: s.pneumoniaProbability,
+        condition_zones: s.conditionZones,
         input_stats: s.screened.stats,
       },
       zone: s.zone,
@@ -62,7 +67,14 @@ export interface InferenceRow {
   thresholds_version: string;
   zone: Zone;
   latency_ms: number;
-  outputs: { tb_logit?: number | null; tb_probability?: number | null; input_stats?: Record<string, number> | null };
+  outputs: {
+    tb_logit?: number | null;
+    tb_probability?: number | null;
+    pneumonia_logit?: number | null;
+    pneumonia_probability?: number | null;
+    condition_zones?: Record<string, string>;
+    input_stats?: Record<string, number> | null;
+  };
   quality_scores: { passed?: boolean; reason?: string | null };
   device_info: { preprocess?: string; app_build?: string; timings?: { model_ms?: number } };
 }

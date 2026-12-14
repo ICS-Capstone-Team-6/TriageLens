@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageAfter, backendRequired, canScreen, modelMatches } from './session';
+import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches } from './session';
 
 describe('age band is per person (H5)', () => {
   it('is cleared when a screening ends', () => {
@@ -32,6 +32,18 @@ describe('modelMatches (H7)', () => {
   it('rejects a different or malformed hash', () => {
     expect(modelMatches(sha, 'b'.repeat(64))).toBe(false);
     expect(modelMatches('', '')).toBe(false);
+  });
+});
+
+describe('hasPneumoniaOutput (H10)', () => {
+  it('blocks a model with no pneumonia head or a non-finite logit', () => {
+    expect(hasPneumoniaOutput({ pneumoniaLogit: null })).toBe(false);
+    expect(hasPneumoniaOutput({ pneumoniaLogit: Number.NaN })).toBe(false);
+    expect(hasPneumoniaOutput({ pneumoniaLogit: Number.POSITIVE_INFINITY })).toBe(false);
+  });
+
+  it('accepts a finite pneumonia logit', () => {
+    expect(hasPneumoniaOutput({ pneumoniaLogit: 0.2 })).toBe(true);
   });
 });
 

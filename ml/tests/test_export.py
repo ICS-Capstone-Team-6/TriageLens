@@ -52,6 +52,24 @@ class TestExport(unittest.TestCase):
         self.assertEqual(len(a), 50)
         np.testing.assert_array_equal(a, b)  # same images every run
 
+    def test_reference_logits_use_bounded_batches_in_order(self):
+        # The full validation split in float32 is several GiB, so the reference forward runs
+        # in batches. Batching must not change the logits or their order (the masks line up).
+        import numpy as np
+        import torch
+
+        import export_onnx
+        from models import BACKBONES, ChestNet
+
+        rng = np.random.default_rng(0)
+        x = rng.integers(0, 256, (5, 320, 320), dtype=np.uint8)
+        model = ChestNet(list(BACKBONES)[0], pretrained=False).eval()
+        with torch.no_grad():
+            full = model(torch.from_numpy(export_onnx.normalize(x))).numpy()
+        batched = export_onnx.torch_ref_logits(model, x, batch_size=2)
+        self.assertEqual(batched.shape, (5, 2))
+        np.testing.assert_allclose(batched, full, rtol=1e-5, atol=1e-5)
+
     def test_full_run_writes_three_models_and_a_report(self):
         import prepare_data
         from test_train_core import make_raw
@@ -80,6 +98,39 @@ class TestExport(unittest.TestCase):
                 self.assertLess(entry["size_mb"], fp32_mb * 0.5, fmt)  # int8 is about a quarter
                 for key in ("auroc_drop", "auroc_drop_ci95", "cam_corr_with_fp32", "passes"):
                     self.assertIn(key, entry)
+
+    def test_multitask_export_writes_both_logits_and_per_task_drops(self):
+        import combine_data
+        import torch
+        from models import ChestNet
+        from test_multitask import prepared_pair
+
+        import export_onnx
+
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            combine_data.combine_tasks(prepared_pair(root), root / "combined")
+            run_dir = root / "run"
+            run_dir.mkdir()
+            torch.save(ChestNet("mobilenetv3_large", pretrained=False).state_dict(),
+                       run_dir / "best.pt")
+            (run_dir / "config.json").write_text(json.dumps({
+                "backbone": "mobilenetv3_large", "seed": 1,
+                "preprocess_spec": "cxr-pre-2", "tasks": ["tb", "pneumonia"],
+            }))
+            report = export_onnx.export_run_multitask(run_dir, root / "combined",
+                                                      log=lambda *_: None)
+            for f in ("fp32.onnx", "int8_qdq.onnx", "int8_qop.onnx", "export_report.json"):
+                self.assertTrue((run_dir / "onnx_multitask" / f).exists(), f)
+            self.assertFalse(list((run_dir / "onnx_multitask").glob("*.prep.onnx")))
+            self.assertEqual(report["outputs"], ["tb_logit", "pneumonia_logit", "features"])
+            self.assertEqual(set(report["formats"]["fp32"]["tasks"]), {"tb", "pneumonia"})
+            for fmt in ("int8_qdq", "int8_qop"):
+                entry = report["formats"][fmt]
+                for task in ("tb", "pneumonia"):
+                    for key in ("auroc_drop", "auroc_drop_ci95", "cam_corr_with_fp32"):
+                        self.assertIn(key, entry["tasks"][task], (fmt, task))
+                self.assertIn("size_le_15mb", entry["passes"])
 
     def test_sweep_compares_settings_without_using_validation_to_choose(self):
         import prepare_data

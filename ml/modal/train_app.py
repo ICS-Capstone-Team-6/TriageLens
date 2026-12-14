@@ -29,6 +29,8 @@ Multi-task TB + pneumonia (story E2-03, ADR-4), after uploading the RSNA arrays:
         --init-from /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
     modal run ml/modal/train_app.py::evaluate_multitask \
         --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
+    modal run ml/modal/train_app.py::export_multitask \
+        --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
 
 The training code is plain Python in ml/train/ (ADR-13). This file only moves it to a GPU.
 Raw images are read from the triagelens-data volume, runs are written to triagelens-runs.
@@ -207,6 +209,21 @@ def export_remote(run_dir: str) -> dict:
 
     runs_volume.reload()
     report = export_onnx.export_run(run_dir, PROCESSED)
+    runs_volume.commit()
+    return report
+
+
+@app.function(cpu=4, memory=8192, timeout=30 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def export_multitask_remote(run_dir: str) -> dict:
+    """E5-02: fp32 ONNX and static int8 for the two-task model, with per-task drop checks."""
+    _train_code()
+    sys.path.insert(0, "/root/ml/export")
+    import export_onnx
+
+    runs_volume.reload()
+    data_volume.reload()
+    report = export_onnx.export_run_multitask(run_dir, MULTITASK)
     runs_volume.commit()
     return report
 
@@ -620,6 +637,11 @@ def evaluate_combined(summary: str = "", backbone: str = "efficientnet_lite0"):
     dest = runs_dir / f"eval_{Path(run_dir).name}.json"  # git-ignored
     dest.write_text(json.dumps(r, indent=2))
     print(f"\nSaved to {dest.relative_to(REPO)}. Subgroups: modal volume get --force triagelens-runs /eval ml/runs/")
+
+
+@app.local_entrypoint()
+def export_multitask(run_dir: str):
+    print(json.dumps(export_multitask_remote.remote(run_dir), indent=2))
 
 
 @app.local_entrypoint()

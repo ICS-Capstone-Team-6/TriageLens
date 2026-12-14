@@ -14,6 +14,8 @@ export interface Screened {
   quality: QualityResult;
   stats: InputStats | null;
   logit: number | null;
+  /** Pneumonia logit from the two-task model (E2-03). Null when the loaded model has no such output. */
+  pneumoniaLogit: number | null;
   preprocess: string;
   timings: Timings;
   threads: number;

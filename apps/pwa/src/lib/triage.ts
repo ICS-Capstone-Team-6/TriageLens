@@ -45,3 +45,43 @@ export function withSymptoms(zone: Zone, symptomsTicked: number): Zone {
   if (zone === 'low_risk' && !(symptomsTicked === 0)) return 'unsure';
   return zone;
 }
+
+// Two conditions share one image (E2-03, ADR-4). Each condition has its own cuts in the
+// versioned file. The case zone is the worst condition zone (TRD 7.2): refer_now beats
+// unsure, unsure beats low_risk. A failed quality check gives no zone at all, so a retake
+// in any condition makes the whole case a retake.
+export type Condition = 'tb' | 'pneumonia';
+
+export interface ConditionThresholds {
+  tb: Thresholds;
+  pneumonia: Thresholds;
+}
+
+const SEVERITY: Record<Zone, number> = { retake: 3, refer_now: 2, unsure: 1, low_risk: 0 };
+
+export function caseZone(zones: Partial<Record<Condition, Zone>>): Zone {
+  if (zones.tb === undefined && zones.pneumonia === undefined) return 'retake';
+  // A condition with no zone (for example a model with no pneumonia output) is treated as
+  // unsure, never low risk: missing input must never reassure (NFR-SAFE-02).
+  const values: Zone[] = [zones.tb ?? 'unsure', zones.pneumonia ?? 'unsure'];
+  if (values.includes('retake')) return 'retake';
+  return values.reduce<Zone>((worst, z) => (SEVERITY[z] > SEVERITY[worst] ? z : worst), 'low_risk');
+}
+
+export interface CaseZones {
+  conditions: Record<Condition, Zone>;
+  case: Zone;
+}
+
+export function zonesForCase(
+  scores: Record<Condition, number>,
+  t: ConditionThresholds,
+  qualityPassed: boolean,
+  symptomsTicked = 0,
+): CaseZones {
+  const conditions: Record<Condition, Zone> = {
+    tb: withSymptoms(zoneFor(scores.tb, t.tb, qualityPassed), symptomsTicked),
+    pneumonia: withSymptoms(zoneFor(scores.pneumonia, t.pneumonia, qualityPassed), symptomsTicked),
+  };
+  return { conditions, case: caseZone(conditions) };
+}

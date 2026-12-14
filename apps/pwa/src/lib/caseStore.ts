@@ -5,7 +5,7 @@
 // Images are stored only encrypted (imageCrypto.ts); without a key there is no image at all.
 import type { QualityResult } from './quality';
 import type { AgeBand } from './records';
-import type { Zone } from './triage';
+import type { Condition, Zone } from './triage';
 
 export const DB_NAME = 'triagelens';
 const DB_VERSION = 1;
@@ -19,6 +19,8 @@ export type CaseStatus = 'captured' | 'result' | 'retake' | 'error';
 /** Everything a result needs on its own (NFR-SAFE-03, H7): on an offline phone this is the only record. */
 export interface CaseResult {
   zone: Zone;
+  /** Per-condition zones (E2-03); absent on records written before the two-task model. */
+  conditionZones?: Record<Condition, Zone>;
   modelVersion: string;
   /** SHA-256 of the model file that ran, as checked by the worker. */
   modelSha256: string;

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { sigmoid, validThresholds, withSymptoms, zoneFor, type Thresholds } from './triage';
+import {
+  caseZone, sigmoid, validThresholds, withSymptoms, zoneFor, zonesForCase,
+  type ConditionThresholds, type Thresholds,
+} from './triage';
 
 // Test thresholds only. Real values come from public/config/thresholds.json (ADR-20).
 const t: Thresholds = { version: 'test', screenOut: 0.2, refer: 0.7 };
@@ -92,5 +95,86 @@ describe('withSymptoms (FR-05: raise, never lower)', () => {
   it('an invalid count is treated as symptoms present, toward refer', () => {
     expect(withSymptoms('low_risk', Number.NaN)).toBe('unsure');
     expect(withSymptoms('low_risk', -1)).toBe('unsure');
+  });
+});
+
+describe('caseZone (TRD 7.2: case zone is the worst condition)', () => {
+  it('refer_now beats unsure and low_risk', () => {
+    expect(caseZone({ tb: 'refer_now', pneumonia: 'unsure' })).toBe('refer_now');
+    expect(caseZone({ tb: 'low_risk', pneumonia: 'refer_now' })).toBe('refer_now');
+  });
+
+  it('unsure beats low_risk', () => {
+    expect(caseZone({ tb: 'unsure', pneumonia: 'low_risk' })).toBe('unsure');
+    expect(caseZone({ tb: 'low_risk', pneumonia: 'unsure' })).toBe('unsure');
+  });
+
+  it('both low_risk gives low_risk', () => {
+    expect(caseZone({ tb: 'low_risk', pneumonia: 'low_risk' })).toBe('low_risk');
+  });
+
+  it('a retake gives no case zone', () => {
+    expect(caseZone({ tb: 'retake', pneumonia: 'refer_now' })).toBe('retake');
+    expect(caseZone({})).toBe('retake');
+  });
+
+  it('a missing condition is at least unsure, never low risk', () => {
+    expect(caseZone({ tb: 'low_risk' })).toBe('unsure');
+    expect(caseZone({ pneumonia: 'low_risk' })).toBe('unsure');
+    expect(caseZone({ tb: 'refer_now' })).toBe('refer_now');
+    expect(caseZone({ pneumonia: 'refer_now' })).toBe('refer_now');
+  });
+
+  it('takes the worst of every pair', () => {
+    const order = { low_risk: 0, unsure: 1, refer_now: 2 } as const;
+    const values = ['low_risk', 'unsure', 'refer_now'] as const;
+    for (const tb of values) for (const pneumonia of values) {
+      const expected = order[tb] >= order[pneumonia] ? tb : pneumonia;
+      expect(caseZone({ tb, pneumonia })).toBe(expected);
+    }
+  });
+});
+
+describe('zonesForCase', () => {
+  const both: ConditionThresholds = { tb: t, pneumonia: { version: 'test', screenOut: 0.3, refer: 0.8 } };
+
+  it('scores each condition and takes the worst', () => {
+    const z = zonesForCase({ tb: 0.1, pneumonia: 0.9 }, both, true);
+    expect(z.conditions).toEqual({ tb: 'low_risk', pneumonia: 'refer_now' });
+    expect(z.case).toBe('refer_now');
+  });
+
+  it('a symptom raises a low-risk condition and the case zone', () => {
+    const z = zonesForCase({ tb: 0.1, pneumonia: 0.1 }, both, true, 1);
+    expect(z.conditions).toEqual({ tb: 'unsure', pneumonia: 'unsure' });
+    expect(z.case).toBe('unsure');
+  });
+
+  it('a failed quality check gives no zone for either condition', () => {
+    const z = zonesForCase({ tb: 0.99, pneumonia: 0.99 }, both, false);
+    expect(z.conditions).toEqual({ tb: 'retake', pneumonia: 'retake' });
+    expect(z.case).toBe('retake');
+  });
+
+  it('pneumonia can be the worse condition', () => {
+    const z = zonesForCase({ tb: 0.1, pneumonia: 0.5 }, both, true);
+    expect(z.case).toBe('unsure');
+  });
+
+  it('never gives low risk for invalid input, a failed quality check or any symptom', () => {
+    const scores = [Number.NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, -0.1, 1.1, 0, 0.1, 0.5, 0.9];
+    for (const tb of scores) for (const pneumonia of scores) {
+      for (const quality of [true, false]) for (const symptoms of [0, 1]) {
+        const z = zonesForCase({ tb, pneumonia }, both, quality, symptoms);
+        if (z.case === 'low_risk') {
+          expect(Number.isFinite(tb) && tb >= 0 && tb <= 1).toBe(true);
+          expect(Number.isFinite(pneumonia) && pneumonia >= 0 && pneumonia <= 1).toBe(true);
+          expect(tb).toBeLessThan(both.tb.screenOut);
+          expect(pneumonia).toBeLessThan(both.pneumonia.screenOut);
+          expect(quality).toBe(true);
+          expect(symptoms).toBe(0);
+        }
+      }
+    }
   });
 });

@@ -140,6 +140,21 @@ limit. The pneumonia shape check is undefined because every RSNA image is square
 internal test numbers, not external validation. The test splits are now locked for this
 candidate.
 
+**Zones on the frozen E6-01 cuts (one-time, after the cut decision).** Applying the shipped
+cuts to the saved test predictions (`predictions_combined_test.csv` in the run folder) gives
+the table below. The cuts were chosen on validation only; this check came after the decision
+and did not change it. Reproduce with
+`python ml/train/zone_report.py --predictions runs/eval_multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z/predictions_combined_test.csv --thresholds <thresholds-multitask.json>`.
+
+| Task | Low risk (pos / normal) | Unsure (pos / normal) | Refer (pos / normal) | Not-sure share | Screen-out sensitivity | Refer specificity |
+| --- | --- | --- | --- | --- | --- | --- |
+| TB | 0 / 24 | 11 / 22 | 36 / 0 | 35.5% | 100% [92.4, 100] | 100% [92.3, 100] |
+| Pneumonia | 52 / 1,720 | 514 / 1,403 | 450 / 161 | 44.6% | 94.9% [93.3, 96.1] | 95.1% [94.3, 95.8] |
+
+Pneumonia screen-out sensitivity on this one-time test is 94.9%, slightly below the 95%
+validation rule (95.1% on validation). The decision rests on validation. Any evaluation
+after a later change to the cuts is post hoc.
+
 External pneumonia validation is not available for this freeze. VinDr-CXR and BRAX both need
 PhysioNet credentialing, CITI training and a data use agreement, and neither was requested in
 time. Record external pneumonia as a gap in the model card; do not claim it.
@@ -147,6 +162,27 @@ time. Record external pneumonia as a gap in the model card; do not claim it.
 `train.py` emits a harmless `lr_scheduler.step()` warning at the start of full fine-tuning: the
 first call is detected before any optimizer step, so the first schedule value is skipped. Record
 it in the model card. Do not change the recipe during the freeze.
+
+### Calibration on validation (9 December 2026, E6-01)
+
+Seed 2, checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d`,
+combined validation split. Both tasks use the 95/95 ADR-20 rules; cuts are on the raw
+sigmoid scale the app uses. The proposed file is `thresholds-multitask.json` (v2-multitask).
+
+| Task | n (positives) | Temperature | screen-out | refer | ECE raw to calibrated | Not-sure share | Sensitivity / specificity |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TB | 94 (49) | 1.3119 | 0.0606 | 0.6244 | 0.109 to 0.139 [0.103, 0.215] | 35.1% | 95.9% / 95.6% |
+| Pneumonia | 4,301 (1,017) | 1.0975 | 0.0561 | 0.4771 | 0.035 to 0.032 [0.024, 0.043] | 42.9% | 95.1% / 95.0% |
+
+Pneumonia meets the ECE target of 0.05. **TB does not**: the calibrated ECE is 0.139 with a
+95% interval from 0.103 to 0.215 on 94 images, worse than the raw 0.109. The v1 model had
+the same problem. Record the TB ECE as missed; do not claim TB calibration. The app applies
+the raw cuts, so the zones are unaffected by the temperature; the calibrated values are
+information only (ADR-27).
+
+Validation zones. TB: 2 TB in low risk (4.1%), 2 normal in refer (4.4%), 35.1% unsure.
+Pneumonia: 50 of 1,017 in low risk (4.9%), 164 of 3,284 normal in refer (5.0%), 42.9%
+unsure. The high pneumonia unsure share is a workload and usability point for E8-05.
 
 ## What each run records
 

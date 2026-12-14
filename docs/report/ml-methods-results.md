@@ -2,12 +2,10 @@
 
 Story `E14-01`. Owner: Chelsea. Support: Kweku. Due: G4, Fri 18 Dec 2026.
 
-**Status: draft, 14 Dec 2026.** The methods, data, earlier TB results and the two-task internal results are written. Items marked **To come** wait on work this week:
+**Status: draft, 14 Dec 2026.** The methods, data, earlier TB results and the two-task internal results are written. The calibration ([PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159)), the export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)) and the two-task rollout ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172), `E8-05`) merged on 14 Dec 2026. Items marked **To come** wait on work this week:
 
 - the two-task model's external TB score (`E11-01`)
-- the freeze, version and signature (`E2-05`)
-- merging the calibration PR ([PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159)); the export ([PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165)) merged on 14 Dec 2026
-- the two-task rollout in the app ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172), `E8-05`)
+- the G4 freeze, version and signature (`E2-05`)
 - the reference-phone and end-to-end device measurements (`E5-01`)
 - the GPU hours and the run's starting weights
 
@@ -15,9 +13,9 @@ Every number names its data set and, where it applies, its threshold and 95% con
 
 ## 1. Summary
 
-TriageLens runs a chest X-ray model on a phone, offline, to suggest a screening zone. **The deployed app today screens for TB only**, with the earlier TB-only model. A two-task model that adds pneumonia is chosen for the G4 freeze, and its rollout in the app is pending (PR #172, `E8-05`). A diabetic retinopathy (DR) model was planned but not trained. The app suggests; a clinician decides.
+TriageLens runs a chest X-ray model on a phone, offline, to suggest a screening zone. **The production app now screens for TB and pneumonia** with the two-task FP32 model and `v2-multitask` thresholds, after PR #172 merged on 14 Dec 2026. The earlier deployment ran the TB-only model. The G4 freeze and signature are a separate status and are still to come (`E2-05`). A diabetic retinopathy (DR) model was planned but not trained. The app suggests; a clinician decides.
 
-- **Chest X-ray model (candidate).** One EfficientNet-Lite0 network with two outputs, TB and pneumonia, chosen for the G4 freeze. Full precision (fp32, 12.8 MB) is the format selected for the rollout, because 8-bit compression lost too much TB accuracy. On a Samsung Galaxy A16, model inference took 295.6 ms at p95, well inside the 2.5 s budget (model only, not the designated reference phone). On its own sources' held-back test images it scores AUROC 0.985 for TB (93 films, wide interval) and 0.874 for pneumonia (4,300 films). Neither is an external result.
+- **Chest X-ray model (candidate).** One EfficientNet-Lite0 network with two outputs, TB and pneumonia, chosen for the G4 freeze and deployed in the production app since 14 Dec 2026 (PR #172). The freeze and signature are still to come (`E2-05`). Full precision (fp32, 12.8 MB) is the deployed format, because 8-bit compression lost too much TB accuracy. On a Samsung Galaxy A16, model inference took 295.6 ms at p95, well inside the 2.5 s budget (model only, not the designated reference phone). On its own sources' held-back test images it scores AUROC 0.985 for TB (93 films, wide interval) and 0.874 for pneumonia (4,300 films). Neither is an external result.
 - **TB on other sites.** The earlier TB-only model kept its ranking on three external sets (AUROC 0.846 to 0.908). But at the referral cut it found only 70% to 78% of TB films, below the 85% floor. The two-task model's external TB result is **To come**.
 - **Pneumonia** has no external result. The external sets needed credentialed access that was not requested in time.
 - **Calibration.** Pneumonia probabilities are well calibrated (ECE 0.032). TB probabilities are not (0.139). The app shows zones, not probabilities.
@@ -77,8 +75,8 @@ The same preprocessing must run in Python and in the browser (TRD 9.3). The brow
 ### 4.2 Models
 
 - **Backbone.** MobileNetV3-Large and EfficientNet-Lite0 were compared, judged on validation AUROC, then 8-bit drop, then size (ADR-15). Over three seeds, validation AUROC was 0.912 (sd 0.008) and 0.924 (sd 0.014): a tie. EfficientNet-Lite0 lost about half as much accuracy in 8-bit form and was chosen (ADR-18).
-- **TB-only model (deployed in the app now).** One TB output and the feature map (ADR-14). Frozen run `efficientnet_lite0_seed1_20261021T114608Z`.
-- **Two-task model (chosen for the G4 freeze; rollout pending, PR #172).** One backbone with a TB row and a pneumonia row. Each film trains only the condition its source labels, through a masked loss (ADR-4, `E2-03`).
+- **TB-only model (earlier deployment; superseded in production on 14 Dec 2026).** One TB output and the feature map (ADR-14). Frozen run `efficientnet_lite0_seed1_20261021T114608Z`.
+- **Two-task model (chosen for the G4 freeze; deployed in the production app since 14 Dec 2026 after PR #172 merged; freeze and signature still to come, `E2-05`).** One backbone with a TB row and a pneumonia row. Each film trains only the condition its source labels, through a masked loss (ADR-4, `E2-03`).
 - **Heatmap.** A class activation map from the last feature map and the output weights, with no gradients (ADR-9).
 - **DR model (built, not trained).** A rank-consistent ordinal head (CORAL, Cao et al. 2020) with 4 grade-step outputs. The referable score is P(grade 2 or higher). The head keeps step probabilities in order by construction, and can start from the training grade mix (`ml/train/dr_model.py`).
 
@@ -99,12 +97,12 @@ The same preprocessing must run in Python and in the browser (TRD 9.3). The brow
   - the screen-out cut keeps at least 95% of positives out of Low risk;
   - the refer cut keeps at least 95% of normal films below Refer.
 - TB-only model: cuts `v1-calibrated`, screen-out 0.088844 and refer 0.901772 (ADR-27).
-- Two-task model: cuts `v2-multitask` (ADR-31). TB 0.06057 and 0.624419; pneumonia 0.056074 and 0.477053. Kept at 95/95 by Kweku (10 Dec 2026) and Chelsea (14 Dec 2026). Merge pending in PR #159.
+- Two-task model: cuts `v2-multitask`, accepted in [ADR-31](../adr/0031-multitask-thresholds-v1.md) and merged in PR #159 on 14 Dec 2026. TB 0.06057 and 0.624419; pneumonia 0.056074 and 0.477053. Kept at 95/95 by Kweku (10 Dec 2026) and Chelsea (14 Dec 2026).
 - A signed thresholds file (ML-CALIB-03): **To come** at the freeze (`E2-05`).
 
 ### 4.5 Export and 8-bit compression
 
-Models are exported to ONNX (opset 17) and tested as static 8-bit (int8) versions, calibrated on 300 training images (ADR-5, ADR-17). The rule is an AUROC drop of at most 0.015 (floor 0.03). Both models failed it for TB, so fp32 (12.8 MB) is the selected format, within the 15 MB budget: the deployed TB-only model runs fp32, and the two-task model will too (ADR-5, ADR-18, PR #165, merged 14 Dec 2026). The two-task export matched PyTorch to within 1.4e-5 on the logits (PR #165 description).
+Models are exported to ONNX (opset 17) and tested as static 8-bit (int8) versions, calibrated on 300 training images (ADR-5, ADR-17). The rule is an AUROC drop of at most 0.015 (floor 0.03). Both models failed it for TB, so fp32 (12.8 MB) is the selected format, within the 15 MB budget: the earlier TB-only deployment ran fp32, and the production app now runs the two-task model in fp32 (ADR-5, ADR-18, PR #165, merged 14 Dec 2026). The two-task export matched PyTorch to within 1.4e-5 on the logits (PR #165 description).
 
 ### 4.6 Phone-photo simulation
 
@@ -271,6 +269,6 @@ What was decided for each miss:
 ## Appendix
 
 - **A. Model cards:** [TB-only](../model-cards/cxr-tb-m2-slice.md); two-task (draft, [PR #174](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/174)).
-- **B. Decisions used:** ADR-4, 5, 8, 9, 13 to 18, 20, 23, 24, 26, 27, 30 (DR data), 31 (PR #159). Two ADRs on main share the number 30; this report means `0030-dr-training-data-ddr.md`.
+- **B. Decisions used:** ADR-4, 5, 8, 9, 13 to 18, 20, 23, 24, 26, 27, 30 (DR data), 31 (ADR-31, PR #159, merged 14 Dec 2026). Two ADRs on main share the number 30; this report means `0030-dr-training-data-ddr.md`.
 - **C. Full subgroup tables:** in the TB-only model card.
 - **D. Run log:** `ml/runs/` on the Modal runs volume (not committed).

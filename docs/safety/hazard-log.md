@@ -4,6 +4,8 @@ Living document. Seeded from the initial hazard log in [TRD section 12.2](../pla
 
 The hazard log is created in Sprint 1 (E12-02) and closed or accepted in Sprint 4 (E12-04) (TRD 12.2). Owner of this file: Kweku (safety and ethics lead).
 
+v1.0 has no retinal screening ([ADR-32](../adr/0032-drop-dr-from-v1.md)), so the diabetic retinopathy parts of the baseline hazard text do not apply. Proposed final dispositions are in the [safety case](safety-case.md).
+
 **Status values:** Open, Mitigation in progress, Mitigated (evidence linked), Accepted (with reason).
 
 | ID | Hazard | Possible harm | Mitigation | Owner | Status | Evidence | Sprint to close |
@@ -40,4 +42,4 @@ The hazard log is created in Sprint 1 (E12-02) and closed or accepted in Sprint 
 
 ## Adding a hazard
 
-Add a new row with the next ID (H21 and up). Name the harm, the mitigation, the owner and the story that will close it. Link evidence (a test, a report, a PR) when the status changes.
+Add a new row with the next ID (H30 and up). Name the harm, the mitigation, the owner and the story that will close it. Link evidence (a test, a report, a PR) when the status changes.

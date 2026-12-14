@@ -72,7 +72,8 @@ Every document in `docs/`, who owns it and how it changes.
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [safety/intended-use.md](safety/intended-use.md) | One-page intended use and success metrics for sign-off (TRD 3.3, 3.4; E0-04) | Kweku | Frozen after sign-off; change by ADR |
-| [safety/hazard-log.md](safety/hazard-log.md) | Hazards H1 to H20 with status and evidence (TRD 12.2) | Kweku | Living |
+| [safety/hazard-log.md](safety/hazard-log.md) | Hazards H1 to H29 with status and evidence (TRD 12.2) | Kweku | Living |
+| [safety/safety-case.md](safety/safety-case.md) | Safety claims, evidence, limitations and proposed hazard dispositions (E12-04) | Kweku | Draft |
 | [ethics/ethics-pathway.md](ethics/ethics-pathway.md) | Review route, protocol outline, submission checklist, timing (E12-01) | Kweku | Living |
 | [ethics/clinic-contacts.md](ethics/clinic-contacts.md) | Clinic contact log; roles only, no personal details (E12-01) | Kweku | Living |
 | [ethics/irb-checklist.md](ethics/irb-checklist.md) | Ethics pathway checklist (TRD 12.3) | Kweku | Living |

@@ -5,8 +5,9 @@ per task, sets two cuts per task by the 95% rules (ADR-20), and reports per-task
 reliability. It writes:
 
 - <out>/calibration_multitask_report.json, reliability_<task>.png (git-ignored run folder)
-- a proposed per-condition thresholds file (default
-  apps/pwa/public/config/thresholds-multitask.json), version v2-multitask
+- a proposed per-condition thresholds file under <out> by default
+  (<out>/thresholds-multitask.json), version v2-multitask. Pass --thresholds
+  apps/pwa/public/config/thresholds-multitask.json only when publishing it to the app.
 
 The app still reads the single-condition `thresholds.json`; E8-05 switches it to this
 schema and E5-02 fills `model_sha256` after the ONNX export. Zone cuts stay on the raw
@@ -34,7 +35,6 @@ from calibrate import ECE_TARGET, SENS, SPEC, build  # noqa: E402
 from models import TASKS  # noqa: E402
 
 VERSION = "v2-multitask"
-THRESHOLDS = "apps/pwa/public/config/thresholds-multitask.json"
 
 
 def val_logits(run_dir, data_dir):
@@ -176,7 +176,7 @@ def run(run_dir, data_dir, out_dir, thresholds_path=None, write_thresholds=True)
     for task, r in results.items():
         plot_task(r, out / f"reliability_{task}.png", task)
     if write_thresholds:
-        path = Path(thresholds_path or THRESHOLDS)
+        path = Path(thresholds_path) if thresholds_path else out / "thresholds-multitask.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(tfile, indent=2) + "\n")
         report["thresholds_file"] = str(path)
@@ -193,7 +193,9 @@ def main(argv=None):
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--data", default="ml/data/processed/cxr_multitask_v1_cxr-pre-2")
     ap.add_argument("--out", default=None, help="default: ml/runs/calibration/<run>")
-    ap.add_argument("--thresholds", default=THRESHOLDS)
+    ap.add_argument("--thresholds", default=None,
+                    help="default: <out>/thresholds-multitask.json; pass "
+                         "apps/pwa/public/config/thresholds-multitask.json only when publishing")
     ap.add_argument("--check", action="store_true", help="compute and print only; write nothing")
     a = ap.parse_args(argv)
     if a.check:

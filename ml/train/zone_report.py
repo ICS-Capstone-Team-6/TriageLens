@@ -2,7 +2,9 @@
 
 Reads a predictions CSV with columns `file,task,label,prob_fp32,aspect` (made by
 `evaluate.py`) and a v2 per-condition thresholds file, applies the raw sigmoid cuts
-exactly as the app does, and prints the zone table with Wilson 95% intervals.
+exactly as the app does (low risk strictly below screen-out, refer at or above refer,
+so a tie at the screen-out cut is unsure), and prints the zone table with Wilson 95%
+intervals.
 
     python ml/train/zone_report.py \
         --predictions ml/runs/eval_multitask/predictions_combined_test.csv \
@@ -18,6 +20,7 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -37,8 +40,14 @@ def load_predictions(path):
     if missing:
         raise ValueError(f"{path}: missing columns {sorted(missing)}")
     out = {}
-    for r in rows:
-        out.setdefault(r["task"], []).append((int(r["label"]), float(r["prob_fp32"])))
+    for i, r in enumerate(rows, start=2):
+        label, p = int(r["label"]), float(r["prob_fp32"])
+        if label not in (0, 1):
+            raise ValueError(f"{path}:{i}: label must be 0 or 1, got {label}")
+        if not math.isfinite(p):
+            raise ValueError(f"{path}:{i}: probability is not finite ({r['prob_fp32']!r}); "
+                             "the app gives no zone for a non-finite score")
+        out.setdefault(r["task"], []).append((label, p))
     return out
 
 
@@ -58,7 +67,10 @@ def load_cuts(path):
 
 
 def zone(p, lo, hi):
-    return "low_risk" if p <= lo else ("refer" if p >= hi else "unsure")
+    # Same as apps/pwa/src/lib/triage.ts: refer at or above refer, low risk strictly
+    # below screen-out; a score exactly on the screen-out cut is unsure (a tie goes
+    # toward refer, never toward reassurance).
+    return "refer" if p >= hi else ("low_risk" if p < lo else "unsure")
 
 
 def table_for(rows, lo, hi):

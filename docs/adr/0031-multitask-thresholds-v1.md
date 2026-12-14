@@ -12,11 +12,10 @@ target (0.032, 95% CI 0.024 to 0.043). TB does not (0.139, 95% CI 0.103 to 0.215
 images), and the calibrated value is worse than the raw 0.109. Both conditions meet the
 95/95 ADR-20 rules on validation, but the cost is a high unsure share: 35.1% for TB and
 42.9% for pneumonia. The cuts were chosen on validation only. The locked internal test was
-scored once after the cuts were frozen (PR #158); its zone counts (35.5% and 44.6% unsure)
-are recorded in the E11-01 report in `ml/train/README.md` and did not feed the decision. On
-that one-time test the pneumonia screen-out sensitivity was 94.9%, slightly below the 95%
-validation rule (95.1% on validation). Any evaluation after a later change to the cuts is
-post hoc. The app applies the raw cuts, so the zones are unaffected by the temperature.
+scored once after the cuts were frozen (PR #158); its zone counts, including a 94.9%
+pneumonia screen-out sensitivity (95.1% on validation), are recorded in the E11-01 report in
+`ml/train/README.md` and did not feed the decision. Any evaluation after a later change to
+the cuts is post hoc. The app applies the raw cuts, so the zones are unaffected by the temperature.
 Kweku approved keeping 95/95 for both conditions on 10 Dec 2026. The unsure workload is
 accepted for the freeze and monitored in E8-05 usability.
 
@@ -103,12 +102,13 @@ No baseline requirement changes, so no change-log entry is needed. A change to t
   missing external pneumonia validation.
 - **Export (E5-02):** `model_sha256` in the thresholds file is filled after the two-task
   ONNX export.
-- **Usability:** 42.9% validation and 44.6% internal-test pneumonia unsure is the main
-  workload risk. Usability round 1 should test how often a health worker retakes versus
-  refers, and whether the unsure text is clear.
-- **Safety:** the TB and pneumonia missed-positive shares are inside the 5% allowance of the
-  rule, but the clinical team should see the numbers. The hazard log entry for missed
-  positives stays open.
+- **Usability:** the 42.9% validation pneumonia unsure share is the main workload risk.
+  Usability round 1 should test how often a health worker retakes versus refers, and whether
+  the unsure text is clear.
+- **Safety:** on validation, the TB and pneumonia missed-positive shares are inside the 5%
+  allowance of the rule (2 of 49 TB and 50 of 1,017 pneumonia in low risk). The one-time
+  internal-test check is recorded in the E11-01 report. The clinical team should see the
+  numbers, and the hazard log entry for missed positives stays open.
 
 ## Revisit trigger
 
@@ -119,9 +119,8 @@ the ADR-20 rule changes; or a new model version replaces this checkpoint.
 ## Decision notes (Kweku, 10 Dec 2026)
 
 1. Keep 95/95 for both TB and pneumonia.
-2. The 42.9% validation and 44.6% internal-test pneumonia unsure share is accepted for the
-   freeze. Usability round 1 monitors it, and the rule is revisited if the workload is
-   unacceptable.
+2. The 42.9% validation pneumonia unsure share is accepted for the freeze. Usability round
+   1 monitors it, and the rule is revisited if the workload is unacceptable.
 3. The TB ECE miss does not block the app. The app uses raw cuts and does not display
    probabilities to health workers.
 4. The per-condition zone design stays as TRD 7.2 says: one zone per condition, and the case

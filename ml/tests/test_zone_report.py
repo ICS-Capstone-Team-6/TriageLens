@@ -34,12 +34,16 @@ class TestZoneReport(unittest.TestCase):
         self.assertEqual(r["specificity"], 1.0)
         self.assertAlmostEqual(r["unsure_share"], 1 / 3)
 
-    def test_edges_are_low_at_screen_out_and_refer_at_cut(self):
-        # The app uses p <= screen-out as low risk and p >= refer as refer.
+    def test_edges_are_unsure_at_screen_out_and_refer_at_cut(self):
+        # Same rule as the app: refer at or above refer, low risk strictly below screen-out,
+        # so a score exactly on the screen-out cut is unsure, never low risk.
+        self.assertEqual(zr.zone(0.06057, 0.06057, 0.624419), "unsure")
+        self.assertEqual(zr.zone(0.624419, 0.06057, 0.624419), "refer")
+        self.assertEqual(zr.zone(0.060569, 0.06057, 0.624419), "low_risk")
         r = zr.table_for([(0, 0.05), (1, 0.40)], 0.05, 0.40)
-        self.assertEqual(r["counts"]["low_risk"], {"pos": 0, "normal": 1})
+        self.assertEqual(r["counts"]["low_risk"], {"pos": 0, "normal": 0})
+        self.assertEqual(r["counts"]["unsure"], {"pos": 0, "normal": 1})
         self.assertEqual(r["counts"]["refer"], {"pos": 1, "normal": 0})
-        self.assertEqual(r["counts"]["unsure"], {"pos": 0, "normal": 0})
 
     def test_cli_prints_the_table_from_files(self):
         with tempfile.TemporaryDirectory() as d:
@@ -74,6 +78,15 @@ class TestZoneReport(unittest.TestCase):
             p.write_text("file,task,prob_fp32\n")
             with self.assertRaises(ValueError):
                 zr.load_predictions(p)
+
+    def test_refuses_non_finite_probabilities(self):
+        # The app gives no zone for a non-finite score, so the report must not put it in a zone.
+        with tempfile.TemporaryDirectory() as d:
+            for bad in ("nan", "inf", "-inf"):
+                p = Path(d, "pred.csv")
+                p.write_text(f"file,task,label,prob_fp32\na,tb,1,{bad}\n")
+                with self.assertRaises(ValueError):
+                    zr.load_predictions(p)
 
 
 if __name__ == "__main__":

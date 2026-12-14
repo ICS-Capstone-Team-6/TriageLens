@@ -1,6 +1,6 @@
 # TriageLens
 
-Offline-first PWA that runs AI on a low-end Android phone to triage tuberculosis and pneumonia (chest X-ray) and referable diabetic retinopathy (retinal image) for district clinics in Ghana. Four-person, nine-week capstone. It is a research prototype for screening support only, never a diagnosis.
+Offline-first PWA that runs AI on a low-end Android phone to triage tuberculosis and pneumonia (chest X-ray) for district clinics in Ghana. Retinal (diabetic retinopathy) screening is not part of v1.0 (ADR-32). Four-person, nine-week capstone. It is a research prototype for screening support only, never a diagnosis.
 
 @docs/ai-context.md
 

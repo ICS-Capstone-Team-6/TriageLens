@@ -4,6 +4,7 @@
 // Desktop: list and case side by side.
 import { useEffect, useState } from 'react';
 import { countCases, findByCode, getCase, listCases, NOTES_MAX, PAGE_SIZE, setNotes, type LocalCase } from '../lib/caseStore';
+import { symptomText } from './Flow';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Camera, Folder, Search, ZoneIcon } from '../ui/icons';
 import { Empty, Facts, TopBar, useWide, ZoneRow } from '../ui/kit';
@@ -11,8 +12,11 @@ import { Empty, Facts, TopBar, useWide, ZoneRow } from '../ui/kit';
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const whenLong = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
-const zoneOf = (c: LocalCase) => (c.status === 'result' && c.result && c.result.zone !== 'retake' ? c.result.zone : null);
-const statusKey = (c: LocalCase) => (c.status === 'result' ? 'error' : c.status);
+// A Low risk whose symptom question was never answered is not a result yet (ADR-33): showing it
+// could send the person home. Not sure and Refer now still show, since answering cannot lower them.
+const unanswered = (c: LocalCase) => c.status === 'result' && c.result?.awaitingSymptoms === true && c.result.zone === 'low_risk';
+const zoneOf = (c: LocalCase) => (c.status === 'result' && !unanswered(c) && c.result && c.result.zone !== 'retake' ? c.result.zone : null);
+const statusKey = (c: LocalCase) => (unanswered(c) ? 'unanswered' : c.status === 'result' ? 'error' : c.status);
 
 /** One row's state: the zone's icon and words in its ink (colour plus icon plus text), no pill. */
 function RowState({ c }: { c: LocalCase }) {
@@ -60,6 +64,7 @@ function CaseView({ db, id, onSaved }: { db: IDBDatabase; id: string; onSaved: (
       )}
       <Facts rows={[
         [t('case_age'), c.ageBand],
+        ...(c.status === 'result' && c.result?.symptoms !== undefined ? [[t('symptoms_row'), c.result.awaitingSymptoms ? t('symptoms_unanswered') : symptomText(c.result.symptoms)] as [string, string]] : []),
         ...(c.result ? [[t('case_quality'), t(c.result.quality.passed ? 'passed' : 'failed')] as [string, string]] : []),
       ]} />
       <label className="field">{t('notes_label')}

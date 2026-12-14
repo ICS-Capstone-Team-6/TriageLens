@@ -5,7 +5,7 @@
 // Images are stored only encrypted (imageCrypto.ts); without a key there is no image at all.
 import type { QualityResult } from './quality';
 import type { AgeBand } from './records';
-import type { Condition, Zone } from './triage';
+import type { Condition, Symptom, Zone } from './triage';
 
 export const DB_NAME = 'triagelens';
 const DB_VERSION = 1;
@@ -21,6 +21,10 @@ export interface CaseResult {
   zone: Zone;
   /** Per-condition zones (E2-03); absent on records written before the two-task model. */
   conditionZones?: Record<Condition, Zone>;
+  /** Ticked symptoms (ADR-33); null when not asked; absent on older records. */
+  symptoms?: Symptom[] | null;
+  /** True from the model run until the symptom question is answered (ADR-33). */
+  awaitingSymptoms?: boolean;
   modelVersion: string;
   /** SHA-256 of the model file that ran, as checked by the worker. */
   modelSha256: string;
@@ -129,6 +133,18 @@ export function finishCase(db: IDBDatabase, id: string, status: Exclude<CaseStat
     if (c.status !== 'captured') throw new Error('case already finished');
     if (status === 'error' || !result) return { status, result: null };
     return { status, result: status === 'retake' ? { ...result, zone: 'retake' } : result };
+  });
+}
+
+const RANK: Record<Zone, number> = { low_risk: 0, unsure: 1, refer_now: 2, retake: 3 };
+
+/** The one change allowed to a finished result: the answer to the symptom question, which
+ *  can keep or raise the zone and never lower it (FR-05). */
+export function addSymptoms(db: IDBDatabase, id: string, result: CaseResult) {
+  return update(db, id, (c) => {
+    if (!c.result?.awaitingSymptoms) throw new Error('case not awaiting symptoms');
+    if (RANK[result.zone] < RANK[c.result.zone]) throw new Error('symptoms never lower a zone');
+    return { result };
   });
 }
 

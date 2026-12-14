@@ -18,6 +18,7 @@ v1.0 is fit to **demonstrate with public or fake data**. It is **not** fit to sc
 | Results use colour, icon and words, with checked contrast | [design.test.ts](../../apps/pwa/src/ui/design.test.ts) |
 | The model file is checked by SHA-256 and bound to its thresholds | [config.test.ts](../../apps/pwa/src/lib/config.test.ts) |
 | Result wording is linted in CI | `scripts/check_wording.py` |
+| A ticked symptom moves Low risk to Unsure and never lowers a zone | [App.test.tsx](../../apps/pwa/src/App.test.tsx) |
 | Low risk says it does not rule out disease, and every result says a clinician decides | [en.json](../../apps/pwa/src/strings/en.json) |
 
 ## 3. Limitations
@@ -32,7 +33,7 @@ These must appear in the report. The app already says it is a research prototype
 - **Many Unsure results:** 35.5% (TB) and 44.6% (pneumonia) on the internal test.
 - **Wrong image types can get a zone.** There is no learned gate, so a grey image that is not a chest X-ray, including a grey retinal image, may pass the quality checks.
 - **Quality limits are not calibrated** against a labelled set of bad images.
-- **Symptoms do not change the zone in the app.** The rule exists, but no checklist on the screening screen feeds it.
+- **The symptom list is not clinician-confirmed.** It is the WHO four-symptom TB screen ([ADR-33](../adr/0033-four-symptom-checklist.md)), and a worker can answer "Not asked".
 - **No usability evidence.** No ethics approval was received, so no sessions were run.
 - **Not measured:** phone photos, subgroups for the two-task model, the designated reference phone.
 - **Not signed.** The model and thresholds files have no signature.
@@ -46,7 +47,7 @@ Sources for the numbers: the two model cards ([TB-only](../model-cards/cxr-tb-m2
 
 | ID | Proposed | Reason or condition |
 |----|----------|---------------------|
-| H1 | Keep open | Decide the symptom checklist: wire it in, or accept that it is missing |
+| H1 | Keep open | The symptom list is not clinician-confirmed, and external TB sensitivity is below the floor |
 | H2 | Accept | Reminder and Unsure state exist; not tested with users |
 | H3 | Accept | Quality gate only; no modality gate |
 | H4 | Accept | External gaps stated in section 3 |

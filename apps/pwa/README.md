@@ -11,10 +11,11 @@ The installable React + TypeScript + Vite progressive web app (TRD 10.2, 10.4, 1
 3. Photograph the film or upload the image.
 4. In a Web Worker: decode, quality v2 (size, blank, exposure, colour, glare, blur, framing; one retake reason on failure), `cxr-pre-2`, then the frozen TB model `efficientnet_lite0_seed1_20261021T114608Z` (fp32 ONNX) through ONNX Runtime Web.
 5. Zone from the versioned thresholds file ([ADR-20](../../docs/adr/0020-interim-slice-thresholds.md)): Refer now, Not sure or Low risk, with the exact TRD 7.2 wording, icon and the reminder "Screening support only. A clinician decides."
+Before the zone shows, the worker is asked about the four WHO TB symptoms ([ADR-33](../../docs/adr/0033-four-symptom-checklist.md)).
 6. Save through `save_case` and `append_inference`: versions, input statistics, score, zone, timings. Never the image.
 7. `#/monitor`: the monitoring page for the signed-in team.
 
-Not in the slice: pneumonia, the eye check, roles and admin, offline queue and sync, case log, symptoms, heatmaps, the learned modality gate.
+Not in the slice: pneumonia, the eye check, roles and admin, offline queue and sync, case log, heatmaps, the learned modality gate.
 
 ## Commands
 

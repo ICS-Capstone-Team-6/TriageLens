@@ -109,3 +109,18 @@ describe('Cases: empty and unavailable', () => {
     expect(r.el.querySelector('[role="alert"]')?.textContent).toContain(t('cases_unavailable_title'));
   });
 });
+
+it('a Low risk still waiting on the symptom question shows no zone, in the list or opened', async () => {
+  const db = await openCaseDb(new IDBFactory());
+  const c = await createCase(db, '35-44');
+  await finishCase(db, c.id, 'result', { ...result('low_risk'), symptoms: null, awaitingSymptoms: true });
+  r = await render(<Cases db={db} onScreen={() => {}} />);
+  await r.flush();
+  expect(r.text()).toContain(t('status_unanswered'));
+  expect(r.text()).not.toContain(t('zone_low_risk'));
+  await r.click(r.el.querySelector('.case-state')!.closest('button'));
+  expect(r.text()).toContain(t('case_no_result_unanswered'));
+  expect(r.text()).not.toContain(t('message_low_risk'));
+  expect(r.text()).not.toContain(t('symptoms_not_asked'));
+});
+

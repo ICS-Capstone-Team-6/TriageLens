@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
-  countCases, createCase, findByCode, finishCase, getCase, getImage, listCases, makeCode, normaliseQuery,
+  countCases, createCase, findByCode, addSymptoms, finishCase, getCase, getImage, listCases, makeCode, normaliseQuery,
   NOTES_MAX, openCaseDb, putImage, setNotes, type CaseResult,
 } from './caseStore';
 
@@ -63,6 +63,8 @@ describe('local case log (E8-06, FR-07)', () => {
     const c = await createCase(db, '15-24');
     await finishCase(db, c.id, 'result', result);
     await expect(finishCase(db, c.id, 'result', { ...result, zone: 'low_risk' })).rejects.toThrow();
+    // Only a result still awaiting symptoms may change, and never downward.
+    await expect(addSymptoms(db, c.id, { ...result, zone: 'refer_now' })).rejects.toThrow();
     expect((await getCase(db, c.id))?.result?.zone).toBe('unsure');
   });
 

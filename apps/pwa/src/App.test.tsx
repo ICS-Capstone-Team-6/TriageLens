@@ -77,6 +77,18 @@ async function chooseAgeAndScan(demo: DemoHooks) {
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
 }
 
+const button = (label: string) => [...(r?.el.querySelectorAll('button') ?? [])].find((b) => b.textContent === label) ?? null;
+
+/** The checklist sits between the model and the result (ADR-33). */
+async function answerSymptoms(ticked: string[] = [], then = ticked.length ? t('symptoms_show') : t('symptoms_none')) {
+  await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
+  expect(r!.el.querySelector('.zone-chip, .zone-band')).toBeNull();
+  for (const label of ticked) {
+    await r!.click([...r!.el.querySelectorAll('label')].find((l) => l.textContent === label)?.querySelector('input') ?? null);
+  }
+  await r!.click(button(then));
+}
+
 async function storedCases() {
   const db = await openCaseDb(indexedDB, 'triagelens-demo');
   return listCases(db);
@@ -121,11 +133,115 @@ describe('App: quality gate before the pneumonia-head check', () => {
   it('a two-task result shows both condition chips and the dev timings', async () => {
     const record = vi.fn();
     await chooseAgeAndScan(hooks(screened(true, 0.1), record));
+    await answerSymptoms();
     await until(() => (r?.el.textContent ?? '').includes(t('case_zone_note')));
 
     expect(record).toHaveBeenCalledTimes(1);
     expect(r!.el.querySelectorAll('.zone-chip')).toHaveLength(2);
     expect(r!.el.textContent).toContain('ms from image to result');
     expect(r!.el.textContent).toContain(t('reminder'));
+  });
+});
+
+describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => {
+  // Low logits: both conditions are Low risk from the image alone.
+  const low = (): Screened => ({ ...screened(true, -3), logit: -3 });
+  const zoneShown = () => r!.el.querySelector('.zone-band')?.className ?? '';
+
+  it('no symptoms leaves Low risk and records an empty list', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await answerSymptoms();
+    await until(() => zoneShown() !== '');
+    expect(zoneShown()).toContain('zone-low_risk');
+    expect((await storedCases())[0].result?.symptoms).toEqual([]);
+  });
+
+  it('a ticked symptom turns Low risk into Not sure, on screen and in the record', async () => {
+    const record = vi.fn();
+    await chooseAgeAndScan(hooks(low(), record));
+    await answerSymptoms([t('symptom_cough')]);
+    await until(() => zoneShown() !== '');
+    expect(zoneShown()).toContain('zone-unsure');
+    expect(r!.el.textContent).toContain(t('symptoms_raised'));
+    expect(record.mock.calls[0][1]).toBe('unsure');
+    const [saved] = await storedCases();
+    expect(saved.result?.zone).toBe('unsure');
+    expect(saved.result?.symptoms).toEqual(['cough']);
+  });
+
+  it('Refer now is not lowered by answering no symptoms', async () => {
+    await chooseAgeAndScan(hooks({ ...screened(true, 3), logit: 3 }));
+    await answerSymptoms();
+    await until(() => zoneShown() !== '');
+    expect(zoneShown()).toContain('zone-refer_now');
+  });
+
+  it('Not asked records null, not "none"', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await answerSymptoms([], t('symptoms_not_asked'));
+    await until(() => zoneShown() !== '');
+    expect((await storedCases())[0].result?.symptoms).toBeNull();
+  });
+
+  it('ticks carry over to a retake, where "Not asked" is not offered', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await answerSymptoms([t('symptom_fever')]);
+    await until(() => zoneShown() !== '');
+    await r!.click(button(t('retake')));
+    const input = r!.el.querySelectorAll<HTMLInputElement>('input[type="file"]')[1];
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'b.jpg', { type: 'image/jpeg' })], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
+    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(1);
+    expect(button(t('symptoms_not_asked'))).toBeNull();
+  });
+
+  const rescan = async () => {
+    const input = r!.el.querySelectorAll<HTMLInputElement>('input[type="file"]')[1];
+    Object.defineProperty(input, 'files', { value: [new File(['x'], 'c.jpg', { type: 'image/jpeg' })], configurable: true });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
+  };
+  const goTo = async (hash: string) => {
+    await act(async () => { location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    await r!.flush();
+  };
+
+  it('the screening is already saved while the question is open', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
+    const [saved] = await storedCases();
+    expect(saved.status).toBe('result');
+    expect(saved.result).toMatchObject({ zone: 'low_risk', symptoms: null, awaitingSymptoms: true });
+  });
+
+  it('ticks survive leaving the question and coming back', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
+    await r!.click(r!.el.querySelector('label.check input'));
+    await goTo('#/cases');
+    await goTo('#/scan');
+    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(1);
+  });
+
+  it('carried ticks can be cleared for a new person, and are not carried to another age', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await answerSymptoms([t('symptom_cough')]);
+    await until(() => zoneShown() !== '');
+    await r!.click(button(t('retake')));
+    await rescan();
+    await r!.click(button(t('symptoms_new_person')));
+    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(button(t('symptoms_not_asked'))).not.toBeNull();
+  });
+
+  it('another age band after a retake starts with no ticks', async () => {
+    await chooseAgeAndScan(hooks(low()));
+    await answerSymptoms([t('symptom_cough')]);
+    await until(() => zoneShown() !== '');
+    await r!.click(button(t('retake')));
+    await r!.click([...r!.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === '45-54') ?? null);
+    await rescan();
+    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(0);
   });
 });

@@ -104,7 +104,7 @@ function rec(id: string, code: string, initials: string, from: string, to: strin
         toName: fac(to)?.name ?? '', conditions: ['tb'], urgency, createdAt: at, expiresAt: ago(daysAgo - 60), imageShared: false,
         fromPhone: fac(from)?.phone ?? '', toPhone: fac(to)?.phone ?? '',
       },
-      ageBand: '35-44', sex: null, symptoms,
+      ageBand: '35-44', sex: null, symptoms, symptomsAsked: symptoms.length > 0,
       results: [{ zone, modelVersion: 'demo-stand-in', thresholdsVersion: 'demo-only', createdAt: at }],
       events,
     },

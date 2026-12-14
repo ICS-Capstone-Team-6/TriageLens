@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import type { Timings } from '../inference/messages';
 import type { RetakeReason } from '../lib/quality';
-import type { Condition, Zone } from '../lib/triage';
+import { SYMPTOMS, type Condition, type Symptom, type Zone } from '../lib/triage';
 import { t, type StringKey } from '../strings';
 import { ArrowUpRight, Film, Mark, Retake as RetakeIcon, ZoneIcon } from '../ui/icons';
 import { Facts, Foot, Notice, TopBar, useSwipeDown } from '../ui/kit';
@@ -52,6 +52,51 @@ export function Retake({ reason, onRetake, onCancel }: { reason: RetakeReason; o
   );
 }
 
+/** Asked after the model runs and before any result shows (ADR-33), so no zone is seen and
+ *  then changed. No back or close: a finished screening is never dropped from here. */
+export function Symptoms({ ticked, carried, about, onChange, onDone }: {
+  /** Held by the app, so leaving the screen and coming back keeps the ticks. */
+  ticked: Symptom[];
+  /** True when the ticks came from the last photo. */
+  carried: boolean;
+  /** Who is being asked about: age band and case code. */
+  about: string;
+  onChange: (ticked: Symptom[], carried: boolean) => void;
+  onDone: (symptoms: Symptom[] | null) => void;
+}) {
+  const toggle = (s: Symptom) => onChange(SYMPTOMS.filter((x) => (x === s ? !ticked.includes(s) : ticked.includes(x))), carried);
+  return (
+    <main className="screen">
+      <TopBar title={t('screening_header')} />
+      <div className="body has-foot pane">
+        <div className="stack-tight">
+          <h2 className="t-display">{t('symptoms_title')}</h2>
+          <p className="t-strong">{about}</p>
+          <p className="t-lead">{t('symptoms_body')}</p>
+        </div>
+        {carried && (
+          <Notice tone="warn" role="status">
+            {t('symptoms_carried')}
+            <button className="link" type="button" style={{ display: 'block', minHeight: 48 }} onClick={() => onChange([], false)}>{t('symptoms_new_person')}</button>
+          </Notice>
+        )}
+        <div className="stack-tight" role="group" aria-label={t('symptoms_row')}>
+          {SYMPTOMS.map((s) => (
+            <label className="check" key={s}>
+              <input type="checkbox" checked={ticked.includes(s)} onChange={() => toggle(s)} />
+              <span className="check-label">{t(`symptom_${s}` as StringKey)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <Foot remind={false}>
+        <button className="btn btn-primary btn-lg btn-full" type="button" onClick={() => onDone(ticked)}>{ticked.length ? t('symptoms_show') : t('symptoms_none')}</button>
+        {!carried && ticked.length === 0 && <button className="btn btn-ghost btn-full" type="button" onClick={() => onDone(null)}>{t('symptoms_not_asked')}</button>}
+      </Foot>
+    </main>
+  );
+}
+
 export function ErrorScreen({ onBack }: { onBack: () => void }) {
   return (
     <main className="screen">
@@ -75,6 +120,10 @@ interface ResultProps {
   /** Per-condition zones (E2-03). When absent, the screen shows the single TB condition. */
   zones?: Record<Condition, ResultZone>;
   ageBand?: string;
+  /** Ticked symptoms; null when not asked; undefined hides the row. */
+  symptoms?: Symptom[] | null;
+  /** True when symptoms moved the image's Low risk to Not sure. */
+  raised?: boolean;
   /** Local case code (E8-06); null when the phone could not save the case; undefined hides it. */
   caseCode?: string | null;
   versions: { model: string; thresholds: string; preprocess: string };
@@ -105,11 +154,16 @@ function caseMessages(zones: Record<Condition, ResultZone>): string[] {
   return [t('message_low_risk')];
 }
 
+export function symptomText(symptoms: Symptom[] | null): string {
+  if (!symptoms) return t('symptoms_not_asked');
+  return symptoms.length ? symptoms.map((s) => t(`symptom_${s}` as StringKey)).join(', ') : t('symptoms_row_none');
+}
+
 function zoneChip(zone: ResultZone) {
   return <span className={`zone-chip zone-${zone}`}><ZoneIcon zone={zone} size={18} />{t(`zone_${zone}` as StringKey)}</span>;
 }
 
-export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore, timings, totalMs, threads }: ResultProps) {
+export function Result({ zone, zones, ageBand, symptoms, raised = false, caseCode, versions, saved, onDone, onRetake, onRefer, referBusy = false, devScore, timings, totalMs, threads }: ResultProps) {
   const [referred, setReferred] = useState(false);
   const refer = () => (onRefer ? onRefer() : setReferred(true));
   const word = t(`zone_${zone}` as StringKey);
@@ -136,8 +190,10 @@ export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone
             [t('condition_tb'), zones ? zoneChip(zones.tb) : <b key="z" style={{ fontWeight: 600 }}>{word}</b>],
             [t('condition_pneumonia'), zones ? zoneChip(zones.pneumonia) : <span key="p" className="t-small">{t('not_checked')}</span>],
             ...(ageBand ? [[t('age_band'), ageBand] as [string, string]] : []),
+            ...(symptoms === undefined ? [] : [[t('symptoms_row'), symptomText(symptoms)] as [string, string]]),
             ...(caseCode ? [[t('case_label'), <span key="c" className="code">{caseCode}</span>] as [string, React.ReactNode]] : []),
           ]} />
+          {raised && <Notice tone="warn">{t('symptoms_raised')}</Notice>}
           {zones && <p className="t-small">{t('case_zone_note')}</p>}
           {showDevScore?.tb && (
             <p className="t-cap num">{t('dev_score', { p: showDevScore.tb.probability.toFixed(3), so: showDevScore.tb.screenOut.toFixed(4), ref: showDevScore.tb.refer.toFixed(3) })}</p>
@@ -164,8 +220,8 @@ export function Result({ zone, zones, ageBand, caseCode, versions, saved, onDone
       <Foot>
         {zone === 'unsure' ? (
           <div className="grid2">
-            <button className="btn btn-primary btn-lg" type="button" onClick={onRetake}><RetakeIcon />{t('retake')}</button>
-            <button className="btn btn-ghost btn-lg" type="button" onClick={refer} disabled={referBusy} style={{ background: '#fff' }}><ArrowUpRight />{t('refer')}</button>
+            <button className={`btn btn-lg ${raised ? 'btn-ghost' : 'btn-primary'}`} type="button" onClick={onRetake} style={raised ? { background: '#fff' } : undefined}><RetakeIcon />{t('retake')}</button>
+            <button className={`btn btn-lg ${raised ? 'btn-primary' : 'btn-ghost'}`} type="button" onClick={refer} disabled={referBusy} style={raised ? undefined : { background: '#fff' }}><ArrowUpRight />{t('refer')}</button>
           </div>
         ) : zone === 'refer_now' && onRefer ? (
           <div className="grid2">

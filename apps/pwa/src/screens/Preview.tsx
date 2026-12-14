@@ -1,6 +1,6 @@
 // Development only (import.meta.env.DEV): renders one screen with sample props so the UI
 // checkers (taste-skill inspector, impeccable detect) can see every state. Not in builds.
-import { Blocked, Checking, Retake, Result } from './Flow';
+import { Blocked, Checking, Retake, Result, Symptoms } from './Flow';
 import { Home } from './Home';
 import { SignIn } from './SignIn';
 import { Start } from './Start';
@@ -50,6 +50,8 @@ export function Preview({ name }: { name: string }) {
     case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} />;
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;
+    case 'symptoms': return <Symptoms ticked={['cough']} carried about="Age 35-44 · TL-7K3MPQ" onChange={noop} onDone={noop} />;
+    case 'result-raised': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'unsure' }} symptoms={['cough', 'night_sweats']} raised ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
     case 'retake': return <Retake reason="too_dark" onRetake={noop} onCancel={noop} />;
     case 'result-refer': return <Result zone="refer_now" zones={{ tb: 'refer_now', pneumonia: 'refer_now' }} ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
     case 'result-unsure': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop}

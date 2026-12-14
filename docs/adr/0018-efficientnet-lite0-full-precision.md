@@ -57,6 +57,7 @@ Option 3.
 - Offline footprint: 12.8 MB of the 60 MB budget for this model, instead of 3.6 MB.
 - int8 work continues (`E5-02`, `E5-03`): try int8 activations as well as int8 weights (avoids the x86 overflow), and measure the drop in ONNX Runtime Web, which is the number that counts. Quantization-aware training goes to the backlog if both fail.
 - The bake-off re-runs on external AUROC and phone latency before release (ADR-15).
+- 10 Dec 2026: the two-task model (E2-03) follows this precedent. Its TB int8 drop is 0.0347 [0.0004, 0.0718], above the 0.03 floor, so it ships fp32 at 12.83 MB. Pneumonia int8 passes at 0.0081, but one model has one precision. See ADR-5.
 - Change-log entry in `docs/planning/04_Team_Rules_and_Requirements.md`; ADR-3 default noted as replaced for M2.
 
 ## Revisit trigger

@@ -116,9 +116,18 @@ Every document in `docs/`, who owns it and how it changes.
 | [process/setup-report-05-hygiene.md](process/setup-report-05-hygiene.md) | Report on templates, CI, wording lint and process docs | Kweku | Record; do not edit after merge |
 | [process/setup-report-final.md](process/setup-report-final.md) | Final audit of the whole setup, with the manual to-do list | Kweku | Record; do not edit after merge |
 
+## Delivery (E14, E0-06)
+
+| Document | Description | Owner | Update rule |
+|----------|-------------|-------|-------------|
+| [delivery/README.md](delivery/README.md) | Delivery documents index and rules | Micheal | Living |
+| [delivery/demo-script.md](delivery/demo-script.md) | E14-04 three-minute video script, live offline demo, fallback plan and rehearsal checklist | Micheal | Living |
+| [delivery/health-worker-quick-guide.md](delivery/health-worker-quick-guide.md) | E14-05 one-page guide for health workers | Micheal | Living |
+| [delivery/handover-pack.md](delivery/handover-pack.md) | E0-06 handover skeleton: deliverables, provenance, limits, checklist and sign-off | Micheal | Living |
+
 ## Folder READMEs
 
-Each folder has a `README.md` with its purpose, owner, and what must not go in it: [planning](planning/README.md), [figures](figures/README.md), [adr](adr/README.md), [safety](safety/README.md), [ethics](ethics/README.md), [model-cards](model-cards/README.md), [benchmarks](benchmarks/README.md), [usability](usability/README.md), [sprints](sprints/README.md), [runbook](runbook/README.md), [process](process/README.md).
+Each folder has a `README.md` with its purpose, owner, and what must not go in it: [planning](planning/README.md), [figures](figures/README.md), [adr](adr/README.md), [safety](safety/README.md), [ethics](ethics/README.md), [model-cards](model-cards/README.md), [benchmarks](benchmarks/README.md), [usability](usability/README.md), [sprints](sprints/README.md), [runbook](runbook/README.md), [process](process/README.md), [delivery](delivery/README.md).
 
 ## Android test distribution
 

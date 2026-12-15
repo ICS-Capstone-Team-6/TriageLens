@@ -2,7 +2,7 @@
 
 **Story:** E14-03. **Owner:** Kweku. **Support:** Micheal. **Status:** DRAFT for the owner to check, 15 Dec 2026. Nothing here is signed off.
 
-This is the second half of the G4 report. The ML methods and results are written separately (E14-01, outline in [PR #173](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/173), not merged yet). Every claim names its evidence. Each section carries one of these tags:
+This is the second half of the G4 report. The ML methods and results are written separately: the report in [ml-methods-results.md](ml-methods-results.md) (E14-01) and the two-task [model card](../model-cards/cxr-tb-pneu-multitask-seed2.md) (E11-03). Both are drafts. Every claim names its evidence. Each section carries one of these tags:
 
 - **Ready:** checked against the code, a test or a merged document.
 - **To confirm:** true as far as the repository shows; a person must check it on the live system or a phone.
@@ -128,7 +128,7 @@ They marked these as not tested: open storage, metadata, denial of service, pars
 
 ### 2.8 Testing and delivery
 
-The app has 605 automated tests (Node 24), plus the database access tests, type-checking, a production build, a wording lint, a link check, a markdown lint and a secret scan, all required on every pull request ([ci.yml](../../.github/workflows/ci.yml)). **Switched off, with a TODO:** lint, bundle budget, dependency scan, ONNX parity, and offline end-to-end tests (`E0-02`, `E13-02`, `E13-03`, `E5-03`). Every merge to `main` deploys to Vercel and builds the APK. The deploy, roll back and incident steps are drafted in the [runbook](../runbook/README.md); the roll back steps have **not been tried**.
+The app has over 640 automated tests (Node 24), plus the database access tests, type-checking, a production build, a wording lint, a link check, a markdown lint and a secret scan, all required on every pull request ([ci.yml](../../.github/workflows/ci.yml)). **Switched off, with a TODO:** lint, bundle budget, dependency scan, ONNX parity, and offline end-to-end tests (`E0-02`, `E13-02`, `E13-03`, `E5-03`). Every merge to `main` deploys to Vercel and builds the APK. The deploy, roll back and incident steps are drafted in the [runbook](../runbook/README.md); the roll back steps have **not been tried**. **Still TODO in the runbook:** Rotate keys (`E14-02`), Publish a model version (`E9-04`, `E2-05`, `E14-02`) and Backups (`E13-04`).
 
 ### 2.9 Planned and not built
 
@@ -154,6 +154,8 @@ The interface is one visual style, light and open, with plain words and large ta
 | The symptom question comes before the zone | A worker never sees Low risk and then a change | [ADR-33](../adr/0033-four-symptom-checklist.md) |
 | "Not asked" is separate from "None of these" | A skipped question must not look like a "no" answer | [ADR-33](../adr/0033-four-symptom-checklist.md) |
 | Low risk says it does not rule out disease; every result says a clinician decides | Over-trust (H2) | [en.json](../../apps/pwa/src/strings/en.json) |
+| An About and limits screen is one tap from the first screen: not fit to screen patients, demonstration with public or fake data only, nine limits | A demo must not be read as more than it is (H10) | [About.test.tsx](../../apps/pwa/src/screens/About.test.tsx) |
+| The saved-cases screen says the list is only on this phone, and warns when space is low or the browser may clear it | Lost cases (H9) | [storage.test.ts](../../apps/pwa/src/lib/storage.test.ts) |
 | Allowed words only; forbidden words linted | The tool must not sound like a diagnosis (TRD 7.3) | `scripts/check_wording.py` in CI |
 | A more urgent clinician review is shown first and on the list; a lower one never hides the app result | Uncertainty must not become reassurance (H30) | [Review.test.tsx](../../apps/pwa/src/screens/Review.test.tsx) |
 | The phone signs out after 15 idle minutes while online | Shared clinic phones (Team 1 finding) | [idle.test.tsx](../../apps/pwa/src/lib/idle.test.tsx) |
@@ -247,7 +249,7 @@ These are the limits the report must state, with their sources in [safety-case.m
 
 - **Ethics.** No approval or exemption was received, so no human-subject work was done. The pathway is in [ethics-pathway.md](../ethics/ethics-pathway.md) and [irb-checklist.md](../ethics/irb-checklist.md). **To confirm:** the supervisor has been told.
 - **Data.** Public, de-identified datasets only; no real patient data in the repo, chat, dev or preview. Dataset licences are in the [register](../../ml/manifests/licence-register.md); **To confirm** that every row used is signed off.
-- **Privacy design.** No names, phone numbers or birth dates; an age band and a random case code; the image is not sent. Retention and deletion for server records is a procedure, not a feature: a delete control for saved cases is **Not delivered**.
+- **Privacy design.** No names, phone numbers or birth dates; an age band and a random case code; the image is not sent. A worker can delete a saved case from the phone, with a confirmation and warnings ([PR #184](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/184)). The server's record stays, because inference records there are append-only, so retention and deletion on the server is a procedure, not a feature. A deleted case leaves no trace on the phone, so one could be removed to hide a missed result; this is a known gap in hazard H9.
 - **Law.** Ghana's data protection requirements (TRD 11.4) were **not assessed** beyond the design above.
 - **Claims.** The report, video and demo must follow the [claims discipline](../planning/01_TRD.md) (TRD 12.5): public or fake data stated on screen, no number that is not in the model card or the report. The demo script review is open ([PR #176](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/176)).
 
@@ -277,4 +279,4 @@ These are the limits the report must state, with their sources in [safety-case.m
 | Monitoring signals and runbook | [monitoring.md](../runbook/monitoring.md), [runbook](../runbook/README.md) |
 | Decisions | [docs/adr](../adr/README.md) |
 | Team 1 interim security feedback | A PDF received on 15 Dec 2026, not in the repository. **To confirm:** ask Team 1 whether it may be added with names removed |
-| ML methods and results | [PR #173](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/173) (outline, not merged) |
+| ML methods and results | [ml-methods-results.md](ml-methods-results.md) (draft), [two-task model card](../model-cards/cxr-tb-pneu-multitask-seed2.md) (draft) |

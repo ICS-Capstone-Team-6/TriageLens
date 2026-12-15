@@ -85,8 +85,10 @@ Every document in `docs/`, who owns it and how it changes.
 |----------|-------------|-------|-------------|
 | [model-cards/TEMPLATE.md](model-cards/TEMPLATE.md) | Model card template (TRD 9.10) | Chelsea | Template |
 | [model-cards/cxr-tb-m2-slice.md](model-cards/cxr-tb-m2-slice.md) | E11-03 model card for the M2 slice TB model (run `efficientnet_lite0_seed1_20261021T114608Z`, fp32, thresholds `v1-calibrated`) | Chelsea | Living until E2-05 freezes a release model |
+| [model-cards/cxr-tb-pneu-multitask-seed2.md](model-cards/cxr-tb-pneu-multitask-seed2.md) | E11-03 model card for the two-task TB and pneumonia candidate (run `efficientnet_lite0_multitask_seed2_20261208T012008Z`, fp32, thresholds `v2-multitask`); draft | Chelsea | Living until E2-05 freezes it |
 | [benchmarks/README.md](benchmarks/README.md) | Where device benchmark reports go | Nana Yaw | Living |
 | [benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md](benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md) | On-device fp32 multi-task model on a Samsung Galaxy A16, Android 16: p95 295.6 ms, single thread (E5-01) | Nana Yaw | Living |
+| [report/ml-methods-results.md](report/ml-methods-results.md) | E14-01 report: ML methods and results (draft) | Chelsea | Living until G4 |
 | [usability/ux-plan/README.md](usability/ux-plan/README.md) | E8-01 UX plan: interview guide, notes and synthesis templates, user journeys, low-fi flows | Kweku | Living |
 | [usability/test-plan.md](usability/test-plan.md) | Usability test plan (TRD 13.4) | Kweku | Living |
 

@@ -201,21 +201,24 @@ v1.0 is fit to **demonstrate with public or fake data**. It is **not** fit to sc
 
 ### 4.3 Hazard log
 
-The [hazard log](../safety/hazard-log.md) holds 30 hazards (H1 to H30). **None is closed.** 20 are Open and 10 are Mitigation in progress (H11, H22 to H30). The [safety case](../safety/safety-case.md) proposes a disposition for each: accept for demonstration only, mitigated, or keep open. The main ones:
+The [hazard log](../safety/hazard-log.md) holds 30 hazards (H1 to H30). **None is closed in the log yet.** 20 are Open and 10 are Mitigation in progress (H11, H22 to H30). On 15 Dec 2026 the safety lead chose a disposition for each in the [safety case](../safety/safety-case.md): **2 mitigated** (H5, H8), **16 accepted for demonstration with public or fake data only**, and **12 kept open**. The log changes when the safety case is signed. The main ones:
 
-| Hazard | Proposed | What stops it being closed |
-|--------|----------|----------------------------|
+| Hazard | Decision | What it rests on, or what stops it closing |
+|--------|----------|--------------------------------------------|
 | H1 Missed TB (false reassurance) | Keep open | The symptom list has no clinician confirmation; the earlier TB-only model's external sensitivity (0.70 to 0.78) missed the 85% floor; the two-task model has no external result |
 | H2 Over-reliance | Accept | Reminder and Not sure state exist; not tested with users |
 | H3 Wrong image type | Accept | No learned gate: a grey image that is not a chest X-ray can pass |
 | H4 Different machines, patients, film | Accept | No Ghanaian images; no phone-photo test |
+| H5 Used on children | Mitigated | Tested age gate; relies on the age the worker enters |
 | H6 Data breach | Keep open | Nana Yaw to confirm access rules on the live project |
 | H7 Tampered model | Accept | Hash check only; no signature |
-| H14 to H21 Referral and ambulance | Keep open | Confirm the features hold fake data only or are switched off; no clinician has signed off the rules |
-| H23 to H28 Dictation and AI | Keep open | Confirm the draft rules and AI switches in the production build; consent wording not reviewed by an ethics body |
-| H30 Review missed | Mitigation in progress | A review is visible only on its own phone |
+| H10 Misuse as a diagnostic tool | Keep open | The claims review of the report and demo is not finished |
+| H14 to H17, H20, H21 Referral, map, beds | Accept | Always on, but the backend holds fake clinics and team accounts only; no clinician has signed off the rules |
+| H18, H19 Ambulance | Keep open | Nana Yaw to confirm the ambulance switch is off in production |
+| H23 to H28 Dictation and AI | Keep open | Nana Yaw to confirm the three AI switches are off in production; the consent wording has had no ethics review (H27) |
+| H30 Review missed | Keep open | A review is visible only on its own phone; needs sync |
 
-**Sign-off is open.** The safety case's section 5 is unsigned: the owner must decide on each disposition.
+**Sign-off is open.** The decisions are chosen but the safety case's section 5 is unsigned.
 
 ### 4.4 Human oversight
 
@@ -252,7 +255,7 @@ These are the limits the report must state, with their sources in [safety-case.m
 
 | Item | Owner | By |
 |------|-------|-----|
-| Decide each hazard disposition and sign the safety case | Kweku | G4, Fri 18 Dec |
+| Sign the safety case (dispositions chosen on 15 Dec) | Kweku | G4, Fri 18 Dec |
 | Record team agreement on the Proposed ADRs | Team | Next sync |
 | Apply the review migration and mark a reviewer | Nana Yaw | [#181](https://github.com/ICS-Capstone-Team-6/TriageLens/issues/181) |
 | Confirm access rules and which features are off in production (H6, H14 to H21, H23 to H28) | Nana Yaw | Before G4 |

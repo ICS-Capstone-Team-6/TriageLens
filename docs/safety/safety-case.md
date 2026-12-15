@@ -1,6 +1,6 @@
 # Safety case and limitations (v1.0)
 
-**Story:** E12-04. **Owner:** Kweku. **Status:** Draft, 14 Dec 2026. Nothing here is accepted until the owner signs section 5.
+**Story:** E12-04. **Owner:** Kweku. **Status:** Draft, 15 Dec 2026. The owner chose the dispositions in section 4 on 15 Dec 2026. Nothing here is final until the owner signs section 5.
 
 TriageLens is a research prototype for screening support. It never gives a diagnosis. This page says what the team can and cannot claim about its safety, based on the [hazard log](hazard-log.md) and the measured results.
 
@@ -41,11 +41,11 @@ These must appear in the report. The app already says it is a research prototype
 
 Sources for the numbers: the two model cards ([TB-only](../model-cards/cxr-tb-m2-slice.md); two-task in [PR #174](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/174), not merged).
 
-## 4. Proposed hazard dispositions
+## 4. Hazard dispositions
 
-"Accept" means the remaining risk is tolerated **only** for a demonstration with public or fake data. "Keep open" means something must happen first. The hazard log changes only when section 5 is signed.
+Chosen by Kweku (safety and ethics lead) on 15 Dec 2026, from the proposals of 14 Dec. "Accept" means the remaining risk is tolerated **only for a demonstration with public or fake data**. "Keep open" means something must happen first. The hazard log changes only when section 5 is signed.
 
-| ID | Proposed | Reason or condition |
+| ID | Decision | Reason or condition |
 |----|----------|---------------------|
 | H1 | Keep open | The symptom list is not clinician-confirmed, and external TB sensitivity is below the floor |
 | H2 | Accept | Reminder and Unsure state exist; not tested with users |
@@ -56,15 +56,18 @@ Sources for the numbers: the two model cards ([TB-only](../model-cards/cxr-tb-m2
 | H7 | Accept | Hash check only; signing not done. Change if `E2-05` lands |
 | H8 | Mitigated | Automated contrast, icon and text checks |
 | H9 | Accept | No sync and no storage warning |
-| H10 | Keep open | Claims review of the report and demo |
+| H10 | Keep open | Claims review of the report and demo (the demo script is under review in PR #176) |
 | H11 | Accept | Shape shortcut stated in section 3 |
 | H12 | Accept | No two-task subgroup results; say so in the report |
 | H13 | Accept | Quality limits uncalibrated |
-| H14 to H17, H20, H21 | Keep open | Referral features: confirm they hold fake data only; no clinician has signed off the rules |
-| H18, H19 | Keep open | Confirm the ambulance feature is off in the production build, then mitigated |
+| H14 to H17, H20, H21 | Accept | Referral, map and bed features are always on in the app; the backend holds fake clinics and team accounts only; no clinician has signed off the rules |
+| H18, H19 | Keep open | Nana Yaw to confirm the ambulance switch (`VITE_FEATURE_AMBULANCE`) is off in the production build, then mitigated |
 | H22, H29 | Accept | Safeguards exist; not tested with users |
-| H23 to H26, H28 | Keep open | Confirm the draft rules and AI switches are off in the production build |
-| H27 | Keep open | Consent wording has had no ethics review |
+| H23 to H26, H28 | Keep open | Nana Yaw to confirm the dictation and AI switches (`VITE_FEATURE_CONSULT_AI`, `VITE_FEATURE_DRAFT_RULES`, `VITE_FEATURE_AI_KEYPOINTS`) are off in the production build |
+| H27 | Keep open | Consent wording has had no ethics review, whatever the switches say |
+| H30 | Keep open | A clinician review is visible only on its own phone; needs sync (`E9-02`) |
+
+Counts: 2 mitigated (H5, H8), 16 accepted for demonstration only, 12 kept open.
 
 ## 5. Sign-off
 

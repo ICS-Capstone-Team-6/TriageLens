@@ -1,8 +1,8 @@
 # ADR-32. Eye screening (referable diabetic retinopathy) is not part of v1.0
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 14 Dec 2026
-- **Decided by:** Kweku (team lead and product owner; owns scope and DR data). This changes Must requirements, so it needs team agreement (Team Rules 12); the team lead decides if there is no agreement (Team Rules 2).
+- **Decided by:** Kweku (team lead and product owner; owns scope and DR data), 14 Dec 2026, using the team lead's final call (Team Rules 2). This changes Must requirements, for which Team Rules 12 asks for team agreement; no agreement from the other members is recorded.
 - **Related:** E3-01, E3-02, E4-03, E11-01; TRD 3.3, 3.4, FR-04, Appendix A; Team Rules 11; ADR-26, ADR-30 (DR data); hazards H1, H10
 
 ## Context
@@ -30,8 +30,6 @@ This is a removal. No story is added in its place.
 
 ## Consequences
 
-If accepted:
-
 **Requirements**
 
 - TRD 3.3: intended use covers chest X-rays of people aged 15 and over. The retinal image and "adults with diabetes" clauses no longer apply to v1.0.
@@ -50,7 +48,7 @@ If accepted:
 
 - ADR-26 and ADR-30 (DR data) are not pursued for v1.0. No DR weights are released, so the open DDR share-alike question does not need an answer for v1.0.
 
-**Documents to update after acceptance**
+**Documents to update**
 
 - `README.md`, `docs/ai-context.md`, `CLAUDE.md` and `docs/safety/intended-use.md`, so none of them says the product screens for DR. The intended-use page changes through this ADR and its change-log row.
 - `docs/safety/hazard-log.md`: H1 and other rows that name DR.

@@ -5,7 +5,7 @@
 // Images are stored only encrypted (imageCrypto.ts); without a key there is no image at all.
 import type { QualityResult } from './quality';
 import type { AgeBand } from './records';
-import type { Condition, Zone } from './triage';
+import type { Condition, Symptom, Zone } from './triage';
 
 export const DB_NAME = 'triagelens';
 const DB_VERSION = 1;
@@ -21,6 +21,10 @@ export interface CaseResult {
   zone: Zone;
   /** Per-condition zones (E2-03); absent on records written before the two-task model. */
   conditionZones?: Record<Condition, Zone>;
+  /** Ticked symptoms (ADR-33); null when not asked; absent on older records. */
+  symptoms?: Symptom[] | null;
+  /** True from the model run until the symptom question is answered (ADR-33). */
+  awaitingSymptoms?: boolean;
   modelVersion: string;
   /** SHA-256 of the model file that ran, as checked by the worker. */
   modelSha256: string;
@@ -28,6 +32,17 @@ export interface CaseResult {
   preprocessVersion: string;
   /** The full quality check: its version, every score, pass or fail and the reason. */
   quality: QualityResult;
+}
+
+/** A clinician's review (E10-01). It never changes `result`. */
+export interface CaseReview {
+  id: string;
+  zone: 'refer_now' | 'unsure' | 'low_risk';
+  note: string;
+  at: string;
+  state: 'sent' | 'not_on_server' | 'unsent';
+  /** User id of the reviewer: only they may send it, or the server would record it as someone else's. */
+  by?: string;
 }
 
 export interface LocalCase {
@@ -39,6 +54,9 @@ export interface LocalCase {
   status: CaseStatus;
   result: CaseResult | null;
   notes: string;
+  /** Every review, oldest first. None is ever removed, so a later lower one cannot hide an
+   * earlier more urgent one. */
+  reviews?: CaseReview[];
   version: number;
   synced: boolean;
 }
@@ -132,8 +150,37 @@ export function finishCase(db: IDBDatabase, id: string, status: Exclude<CaseStat
   });
 }
 
+const RANK: Record<Zone, number> = { low_risk: 0, unsure: 1, refer_now: 2, retake: 3 };
+
+/** The one change allowed to a finished result: the answer to the symptom question, which
+ *  can keep or raise the zone and never lower it (FR-05). */
+export function addSymptoms(db: IDBDatabase, id: string, result: CaseResult) {
+  return update(db, id, (c) => {
+    if (!c.result?.awaitingSymptoms) throw new Error('case not awaiting symptoms');
+    if (RANK[result.zone] < RANK[c.result.zone]) throw new Error('symptoms never lower a zone');
+    return { result };
+  });
+}
+
 export function setNotes(db: IDBDatabase, id: string, notes: string) {
   return update(db, id, () => ({ notes: notes.slice(0, NOTES_MAX) }));
+}
+
+/** Adds a review, or updates the send state of the one with the same id. */
+export function addReview(db: IDBDatabase, id: string, review: CaseReview) {
+  return update(db, id, (c) => {
+    const all = c.reviews ?? [];
+    return { reviews: all.some((r) => r.id === review.id) ? all.map((r) => (r.id === review.id ? review : r)) : [...all, review] };
+  });
+}
+
+/** Removes the case and its stored image from this phone, in one transaction. Only this phone's
+ *  copy goes: results already saved to the server are append-only there and stay. */
+export async function deleteCase(db: IDBDatabase, id: string): Promise<void> {
+  const tx = db.transaction([CASES, IMAGES], 'readwrite');
+  tx.objectStore(CASES).delete(id);
+  tx.objectStore(IMAGES).delete(id);
+  await done(tx);
 }
 
 /** Newest first, one page at a time; pass the last case's createdAt to get the next page. */

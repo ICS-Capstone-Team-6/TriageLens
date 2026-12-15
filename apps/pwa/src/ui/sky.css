@@ -224,7 +224,7 @@ a { color: var(--obsidian); text-underline-offset: 4px; text-decoration-color: v
 .shutter { width: 78px; height: 78px; border-radius: var(--r-pill); border: 0; background: #fff; box-shadow: inset 0 0 0 4px var(--obsidian), 0 0 0 4px #fff; cursor: pointer; transition: transform 140ms var(--ease-out), opacity 200ms ease; }
 .shutter:active { transform: scale(.92); }
 .shutter:disabled { opacity: .35; cursor: not-allowed; }
-.upload { width: 48px; height: 48px; border-radius: var(--r-pill); border: 0; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; cursor: pointer; justify-self: end; }
+.upload { min-width: 48px; height: 48px; padding: 0 14px; gap: 6px; color: #fff; font: inherit; font-size: 14px; font-weight: 600; border-radius: var(--r-pill); border: 0; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; cursor: pointer; justify-self: end; }
 .upload:disabled { opacity: .35; cursor: not-allowed; }
 .cam-note { background: #fff; color: var(--obsidian); border-radius: 16px; padding: 12px 14px; margin: 0 16px; font-size: 15px; line-height: 1.4; }
 input.file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -627,3 +627,6 @@ svg.map:active { cursor: grabbing; }
 .flag-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.01em; vertical-align: 0.1em; white-space: nowrap; }
 .flag-tag svg { flex: none; }
 .rv-warn { grid-column: 1 / -1; color: var(--zone-refer-ink); }
+
+.about-list { margin: 0; padding-left: 22px; display: grid; gap: 12px; list-style: disc; }
+.btn-danger { background: #fff; color: var(--zone-refer-ink); box-shadow: inset 0 0 0 1px var(--zone-refer-ink); }

@@ -34,6 +34,7 @@ export interface ReferralDetail {
   ageBand: string | null;
   sex: string | null;
   symptoms: string[]; // keys ticked true
+  symptomsAsked: boolean; // false: nobody asked, which is not the same as none
   results: { zone: Zone; modelVersion: string; thresholdsVersion: string; createdAt: string }[];
   events: { status: Status; note: string; at: string }[];
 }
@@ -97,9 +98,8 @@ export function parseDetail(raw: unknown): ReferralDetail | null {
   const summary = parseSummary(ref);
   if (!summary || !ref) return null;
   const c = (d.case ?? {}) as Record<string, unknown>;
-  const symptoms = c.symptoms && typeof c.symptoms === 'object'
-    ? Object.entries(c.symptoms as Record<string, unknown>).filter(([, v]) => v === true).map(([k]) => k).sort()
-    : [];
+  const answers = c.symptoms && typeof c.symptoms === 'object' ? Object.entries(c.symptoms as Record<string, unknown>) : [];
+  const symptoms = answers.filter(([, v]) => v === true).map(([k]) => k).sort();
   const results = (Array.isArray(d.inferences) ? d.inferences : []).flatMap((x) => {
     const i = x as Record<string, unknown>;
     if (!ZONES.includes(i.zone as Zone)) return [];
@@ -114,6 +114,7 @@ export function parseDetail(raw: unknown): ReferralDetail | null {
     ageBand: typeof c.age_band === 'string' ? c.age_band : null,
     sex: typeof c.sex === 'string' ? c.sex : null,
     symptoms,
+    symptomsAsked: answers.length > 0,
     results,
     events,
   };

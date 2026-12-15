@@ -3,17 +3,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { modelTimeMs, summarize, toCsv, type DriftStat, type Reference } from '../lib/monitor';
 import { loadInferences, type InferenceRow } from '../lib/records';
+import { alerts } from '../lib/alerts';
+import { loadReviewStats, type ReviewStats } from '../lib/review';
 import { t, type StringKey } from '../strings';
 import { Mark } from '../ui/icons';
+import { SYMPTOMS } from '../lib/triage';
 
 const fmt = (v: number | null, d = 2) => (v == null ? '–' : v.toFixed(d));
 
 export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: InferenceRow[] }) {
   const [rows, setRows] = useState<InferenceRow[] | null | 'loading'>(given ?? 'loading');
   const [ref, setRef] = useState<Reference | null>(null);
+  const [review, setReview] = useState<ReviewStats | null>(null);
 
   useEffect(() => {
     if (!given) void loadInferences(100).then(setRows);
+    if (!given) void loadReviewStats().then(setReview, () => {});
     fetch('/config/reference.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then(setRef).catch(() => setRef(null));
   }, []);
 
@@ -30,6 +35,7 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
     URL.revokeObjectURL(url);
   }
 
+  const crossed = alerts(s, review);
   const scoredN = s ? s.total - s.qualityFailed : 0;
   const refN = s?.refHist ? s.refHist.reduce((a, b) => a + b, 0) : 0;
 
@@ -47,6 +53,29 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
 
         {rows === 'loading' && <p className="t-lead" role="status">{t('monitor_loading')}</p>}
         {rows === null && <p className="notice notice-danger" role="alert">{t('monitor_failed')}</p>}
+
+        {crossed.length > 0 && (
+          <section className="notice notice-danger" role="alert" aria-label={t('alerts_title')} style={{ flexDirection: 'column' }}>
+            <h2>{t('alerts_title')}</h2>
+            <ul>
+              {crossed.map((a) => (
+                <li key={a}><strong>{t(`alert_${a}` as StringKey)}</strong> {t(`alert_${a}_do` as StringKey)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {review && (
+          <section className="card">
+            <h2>{t('review_counts_title')}</h2>
+            <dl className="facts">
+              <div><dt>{t('review_counts_reviewed')}</dt><dd>{review.reviewed}</dd></div>
+              <div><dt>{t('review_counts_agreed')}</dt><dd>{review.reviewed ? `${review.agreed} (${Math.round((100 * review.agreed) / review.reviewed)}%)` : '–'}</dd></div>
+              <div><dt>{t('review_counts_missed')}</dt><dd>{review.missed}</dd></div>
+              <div><dt>{t('review_counts_own')}</dt><dd>{review.own_case}</dd></div>
+            </dl>
+          </section>
+        )}
 
         {s && (
           <>
@@ -80,6 +109,7 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
               <section className="card">
                 <h2>{t('drift_title')}</h2>
                 {s.drift.every((d) => d.psi === null) && <p className="t-small">{t('drift_pending')}</p>}
+                {s.drift.some((d) => d.psi === null) && s.drift.some((d) => d.psi !== null) && <p className="t-small">{t('drift_partial')}</p>}
                 {s.drift.map((d) => (
                   <div key={d.stat} className="stack" style={{ gap: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}>
@@ -120,6 +150,35 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
                   <div><dt>{t('v_preprocess')}</dt><dd>{s.versions.preprocess.join(', ') || '–'}</dd></div>
                   <div><dt>{t('v_build')}</dt><dd>{s.versions.build.join(', ') || '–'}</dd></div>
                 </dl>
+              </section>
+            </div>
+
+            <div className="grid2">
+              <section className="card">
+                <h2>{t('cond_title')}</h2>
+                <dl className="facts num">
+                  {(['tb', 'pneumonia'] as const).map((c) => {
+                    const z = s.conditions[c];
+                    const n = z.refer_now + z.unsure + z.low_risk;
+                    return (
+                      <div key={c}>
+                        <dt>{t(`cond_${c}` as StringKey)}</dt>
+                        <dd>{t('zone_refer_now')} {z.refer_now} · {t('zone_unsure')} {z.unsure}{n ? ` (${Math.round((100 * z.unsure) / n)}%)` : ''} · {t('zone_low_risk')} {z.low_risk}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+                <span className="t-small">{t('cond_note')}</span>
+              </section>
+              <section className="card">
+                <h2>{t('sym_title')}</h2>
+                <dl className="facts num">
+                  <div><dt>{t('sym_answered')}</dt><dd>{s.symptoms.answered}</dd></div>
+                  <div><dt>{t('sym_not_asked')}</dt><dd>{s.symptoms.notAsked}</dd></div>
+                  <div><dt>{t('sym_any')}</dt><dd>{s.symptoms.anyTicked}</dd></div>
+                  {SYMPTOMS.map((k) => <div key={k}><dt>{t(`symptom_${k}` as StringKey)}</dt><dd>{s.symptoms.ticked[k]}</dd></div>)}
+                </dl>
+                <span className="t-small">{t('sym_note')}</span>
               </section>
             </div>
 

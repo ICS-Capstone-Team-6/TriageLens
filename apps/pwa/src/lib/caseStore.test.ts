@@ -2,8 +2,8 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
-  countCases, createCase, findByCode, finishCase, getCase, getImage, listCases, makeCode, normaliseQuery,
-  NOTES_MAX, openCaseDb, putImage, setNotes, type CaseResult,
+  countCases, createCase, findByCode, addSymptoms, finishCase, getCase, getImage, listCases, makeCode, normaliseQuery,
+  deleteCase, NOTES_MAX, openCaseDb, putImage, setNotes, type CaseResult,
 } from './caseStore';
 
 const fresh = () => openCaseDb(new IDBFactory());
@@ -63,6 +63,8 @@ describe('local case log (E8-06, FR-07)', () => {
     const c = await createCase(db, '15-24');
     await finishCase(db, c.id, 'result', result);
     await expect(finishCase(db, c.id, 'result', { ...result, zone: 'low_risk' })).rejects.toThrow();
+    // Only a result still awaiting symptoms may change, and never downward.
+    await expect(addSymptoms(db, c.id, { ...result, zone: 'refer_now' })).rejects.toThrow();
     expect((await getCase(db, c.id))?.result?.zone).toBe('unsure');
   });
 
@@ -117,5 +119,27 @@ describe('local case log (E8-06, FR-07)', () => {
     const iv = new Uint8Array(12).fill(7);
     await putImage(db, { caseId: c.id, iv, data: new Uint8Array([1, 2, 3]).buffer, type: 'image/webp' });
     expect((await getImage(db, c.id))?.type).toBe('image/webp');
+  });
+});
+
+describe('deleting a case', () => {
+  it('removes the case and its image, and leaves other cases alone', async () => {
+    const db = await fresh();
+    const a = await createCase(db, '25-34');
+    const b = await createCase(db, '35-44');
+    await putImage(db, { caseId: a.id, iv: new Uint8Array(12), data: new Uint8Array([1]).buffer, type: 'image/webp' });
+    await putImage(db, { caseId: b.id, iv: new Uint8Array(12), data: new Uint8Array([2]).buffer, type: 'image/webp' });
+    await deleteCase(db, a.id);
+    expect(await getCase(db, a.id)).toBeUndefined();
+    expect(await getImage(db, a.id)).toBeUndefined();
+    expect(await getCase(db, b.id)).toBeDefined();
+    expect(await getImage(db, b.id)).toBeDefined();
+    expect(await countCases(db)).toBe(1);
+    expect(await findByCode(db, a.code)).toEqual([]);
+  });
+
+  it('is quiet when the case is already gone', async () => {
+    const db = await fresh();
+    await expect(deleteCase(db, 'missing')).resolves.toBeUndefined();
   });
 });

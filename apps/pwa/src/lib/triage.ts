@@ -40,7 +40,11 @@ export function validThresholds(t: Pick<Thresholds, 'screenOut' | 'refer'>): boo
 // Symptoms (FR-05, TRD 7.2): an optional checklist can raise a zone, never lower it.
 // Any symptom ticked against a low score is a contradiction, so low_risk becomes unsure.
 // Refer now and unsure are never lowered, and a retake stays a retake (no zone without a
-// good image). Which symptoms are on the list is a clinical choice still to confirm (ADR).
+// good image). The list is the WHO four-symptom TB screen (ADR-33): the team lead's choice,
+// not yet confirmed by a clinician.
+export const SYMPTOMS = ['cough', 'fever', 'night_sweats', 'weight_loss'] as const;
+export type Symptom = (typeof SYMPTOMS)[number];
+
 export function withSymptoms(zone: Zone, symptomsTicked: number): Zone {
   if (zone === 'low_risk' && !(symptomsTicked === 0)) return 'unsure';
   return zone;

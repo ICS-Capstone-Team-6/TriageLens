@@ -4,14 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { InferenceClient, ModelError, type Ready } from './inference/client';
 import type { Screened, Timings } from './inference/messages';
-import { createCase, finishCase, openCaseDb, type CaseResult, type LocalCase } from './lib/caseStore';
+import { addSymptoms, createCase, finishCase, openCaseDb, type CaseResult, type LocalCase } from './lib/caseStore';
 import { loadMultiThresholds, type MultiThresholdsState } from './lib/config';
 import { PREPROCESS_VERSION } from './lib/preprocess';
 import type { RetakeReason } from './lib/quality';
 import { MODEL_RUN, saveScreening, type AgeBand, type InferenceRow } from './lib/records';
-import { backendConfigured, supabase } from './lib/supabase';
+import { backendConfigured, supabase, backendReachable } from './lib/supabase';
 import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches, type EndAction } from './lib/session';
-import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Zone } from './lib/triage';
+import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Symptom, type Zone } from './lib/triage';
+import { About } from './screens/About';
 import { Monitor } from './screens/Monitor';
 import { Home, useOnline } from './screens/Home';
 import { Start } from './screens/Start';
@@ -19,7 +20,7 @@ import { Consult } from './screens/Consult';
 import { realConsult, type ConsultDeps } from './lib/dictation/consult';
 import { clearDraft } from './lib/dictation/draft';
 import { SignIn } from './screens/SignIn';
-import { Blocked, Checking, ErrorScreen, Retake, Result } from './screens/Flow';
+import { Blocked, Checking, ErrorScreen, Retake, Result, Symptoms } from './screens/Flow';
 import { Referral, type ReferralDeps } from './screens/Referral';
 import { MapScreen } from './screens/Map';
 import { Cases } from './screens/Cases';
@@ -32,6 +33,8 @@ import { Facility } from './screens/Facility';
 import { canReceiveImages, loadDirectory, loadOwnFacilityId, sendReferral, shareImage, type CamForShare } from './lib/referral/api';
 import { computeCam, loadCamHead, normalizeCam, type CamHead } from './lib/heatmap';
 import { forgetKeys } from './lib/referral/keys';
+import { canReview, forgetReviewer } from './lib/review';
+import { clearActive, markActive, useIdleSignOut } from './lib/idle';
 import type { Screened as ScreenedMsg } from './inference/messages';
 import { t } from './strings';
 import { Dock, type Tab } from './ui/kit';
@@ -39,8 +42,9 @@ import { Dock, type Tab } from './ui/kit';
 type View =
   | { name: 'home' }
   | { name: 'checking'; step: 0 | 1 | 2 }
+  | { name: 'symptoms'; ticked: Symptom[]; carried: boolean; about: string; answer: (symptoms: Symptom[] | null) => void }
   | { name: 'retake'; reason: RetakeReason }
-  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; zones: Record<Condition, Exclude<Zone, 'retake'>>; saved: boolean | null; probability: number | null; pneumoniaProbability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null; timings: Timings; totalMs: number; threads: number }
+  | { name: 'result'; zone: 'refer_now' | 'unsure' | 'low_risk'; zones: Record<Condition, Exclude<Zone, 'retake'>>; saved: boolean | null; probability: number | null; pneumoniaProbability: number | null; caseId: string; caseCode: string | null; image: Blob; cam: CamForShare | null; timings: Timings; totalMs: number; threads: number; symptoms: Symptom[] | null; raised: boolean }
   | { name: 'refer'; zone: 'refer_now' | 'unsure'; caseId: string | null; result: Extract<View, { name: 'result' }> }
   | { name: 'error' };
 
@@ -49,7 +53,7 @@ export interface DemoHooks {
   client: { init(): Promise<Ready>; screen(file: Blob, onProgress: (step: 1 | 2) => void): Promise<Screened> };
   thresholds: ConditionThresholds;
   sha: string;
-  record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) => void;
+  record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number, extra?: { conditionZones: Record<Condition, Zone>; symptoms: Symptom[] | null }) => void;
   rows: InferenceRow[];
   banner: React.ReactNode;
   referral: ReferralDeps;
@@ -62,8 +66,8 @@ export interface DemoHooks {
   consult: ConsultDeps;
 }
 
-type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start';
-const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan' };
+type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start' | 'about';
+const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan', '#/about': 'about' };
 function routeOf(hash: string): Route {
   return ROUTES[hash] ?? 'start';
 }
@@ -123,6 +127,12 @@ export function App({ demo }: { demo?: DemoHooks }) {
     return () => open?.close();
   }, [demo]);
   const client = useRef<Pick<DemoHooks['client'], 'screen'> | null>(null);
+  // Symptoms stay with the person across a retake, so a new photo cannot drop them (ADR-33).
+  const carried = useRef<{ age: AgeBand; ticks: Symptom[] } | null>(null);
+  // Bumped when the signed-in person changes, so a screening in progress is never shown to,
+  // or saved under, the next one.
+  const session = useRef(0);
+  const user = useRef<string | null>(null);
   const camHead = useRef<CamHead | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
@@ -160,7 +170,18 @@ export function App({ demo }: { demo?: DemoHooks }) {
       void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
       // However the session ends (sign-out, expiry, another tab), kept consult notes go with it,
       // so the next worker never sees them (H29).
-      const { data } = supabase.auth.onAuthStateChange((_e, session) => { if (!session) clearDraft(); setSignedIn(Boolean(session)); });
+      const { data } = supabase.auth.onAuthStateChange((_e, next) => {
+        const id = next?.user?.id ?? null;
+        if (!next) { clearDraft(); clearActive(); forgetReviewer(); }
+        if (user.current && user.current !== id) {
+          session.current += 1;
+          carried.current = null;
+          setAge(null);
+          setView({ name: 'home' });
+        }
+        user.current = id;
+        setSignedIn(Boolean(next));
+      });
       return () => data.subscription.unsubscribe();
     }
   }, []);
@@ -174,19 +195,36 @@ export function App({ demo }: { demo?: DemoHooks }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) return;
+    markActive();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return setSignInError(t('signin_failed'));
     const { data: profile } = await supabase.from('profiles').select('facility_id').single();
     if (!profile?.facility_id) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
       return setSignInError(t('no_clinic'));
     }
     setSignInError(null);
+    setIdleOut(false);
   }, []);
+
+  // Sign out clears this phone without needing the network.
+  const endSession = useCallback(() => {
+    clearDraft();
+    void forgetKeys();
+    void supabase?.auth.signOut({ scope: 'local' });
+  }, []);
+  const [idleOut, setIdleOut] = useState(false);
+  const idleSignOut = useCallback(() => { setIdleOut(true); endSession(); }, [endSession]);
+  useIdleSignOut(Boolean(supabase && signedIn && !demo), idleSignOut, backendReachable);
 
   const go = (hash: string) => { location.hash = hash; };
   const online = useOnline();
   const consultDeps = demo ? demo.consult : realConsult;
+  const [reviewer, setReviewer] = useState(false);
+  useEffect(() => {
+    if (!signedIn || demo) return setReviewer(false);
+    void canReview().then(setReviewer, () => setReviewer(false));
+  }, [signedIn, demo, online]);
   const [clinician, setClinician] = useState(false);
   useEffect(() => {
     if (!signedIn && !demo) return setClinician(false);
@@ -196,6 +234,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   async function screen(file: File) {
     if (!client.current || typeof model !== 'object' || !thresholds?.ok || !canScreen(true, true, age) || age === null || age === 'under15') return;
     const started = performance.now();
+    const mine = session.current;
     setView({ name: 'checking', step: 0 });
     // Write the case before the model runs, so a crash cannot lose it (FR-07, H9).
     const store = db && db !== 'unavailable' ? db : null;
@@ -204,11 +243,14 @@ export function App({ demo }: { demo?: DemoHooks }) {
       store && local ? finishCase(store, local.id, status, result).then(() => true, () => false) : Promise.resolve(false);
     let r: Screened;
     try {
-      r = await client.current.screen(file, (step) => setView({ name: 'checking', step }));
+      r = await client.current.screen(file, (step) => { if (session.current === mine) setView({ name: 'checking', step }); });
     } catch {
       void finish('error', null);
-      return setView({ name: 'error' });
+      if (session.current === mine) setView({ name: 'error' });
+      return;
     }
+    // Someone else signed in while the model ran: nothing is shown to them or saved as theirs.
+    if (session.current !== mine) return;
     // A failed quality check gives no zone, only a retake reason (TRD 7.2), and the worker
     // reports null logits in that case. Check quality first so a retake is never mistaken
     // for a model without a pneumonia head.
@@ -220,35 +262,50 @@ export function App({ demo }: { demo?: DemoHooks }) {
     }
     const probability = r.logit == null ? null : sigmoid(r.logit);
     const pneumoniaProbability = r.pneumoniaLogit == null ? null : sigmoid(r.pneumoniaLogit);
-    // Two conditions share the image (E2-03); the case zone is the worse one (TRD 7.2).
-    const zones = zonesForCase(
-      { tb: probability ?? Number.NaN, pneumonia: pneumoniaProbability ?? Number.NaN },
-      thresholds.thresholds,
-      r.quality.passed,
-    );
-    const zone = zones.case;
-    const resultZones = zones.conditions as Record<Condition, Exclude<Zone, 'retake'>>;
     const totalMs = performance.now() - started;
+    // Two conditions share the image (E2-03); the case zone is the worse one (TRD 7.2).
+    const scores = { tb: probability ?? Number.NaN, pneumonia: pneumoniaProbability ?? Number.NaN };
+    const fromImage = zonesForCase(scores, thresholds.thresholds, r.quality.passed);
     // One id for the case on the phone and on the server, so a referral points at both.
     const caseId = local?.id ?? crypto.randomUUID();
-    const kept = await finish(zone === 'retake' ? 'retake' : 'result', {
-      zone, modelVersion: demo ? 'demo-stand-in' : MODEL_RUN, modelSha256: model.modelSha256,
+    const resultFor = (z: typeof fromImage, ticks: Symptom[] | null): CaseResult => ({
+      zone: z.case, modelVersion: demo ? 'demo-stand-in' : MODEL_RUN, modelSha256: model.modelSha256,
       thresholdsVersion: thresholds.thresholds.tb.version, preprocessVersion: r.preprocess, quality: r.quality,
-      conditionZones: zones.conditions,
+      conditionZones: z.conditions, symptoms: ticks,
     });
+    // Ask before any zone shows. A failed quality check has no zone, so nothing to ask.
+    let symptoms: Symptom[] | null = null;
+    let kept = false;
+    if (r.quality.passed) {
+      // Keep the finished screening first, so closing the app on the question cannot lose it (H9).
+      kept = await finish('result', { ...resultFor(fromImage, null), awaitingSymptoms: true });
+      if (session.current !== mine) return;
+      const before = carried.current?.age === age ? carried.current.ticks : [];
+      const about = [t('symptoms_about', { age }), kept && local ? local.code : ''].filter(Boolean).join(' · ');
+      symptoms = await new Promise<Symptom[] | null>((answer) => setView({ name: 'symptoms', ticked: before, carried: before.length > 0, about, answer }));
+      if (session.current !== mine) return;
+      carried.current = symptoms?.length ? { age, ticks: symptoms } : null;
+      setView({ name: 'checking', step: 2 });
+    }
+    const zones = zonesForCase(scores, thresholds.thresholds, r.quality.passed, symptoms?.length ?? 0);
+    const zone = zones.case;
+    const raised = fromImage.case === 'low_risk' && zone === 'unsure';
+    const resultZones = zones.conditions as Record<Condition, Exclude<Zone, 'retake'>>;
+    if (!r.quality.passed) kept = await finish('retake', resultFor(zones, null));
+    else if (kept && store && local) kept = await addSymptoms(store, local.id, resultFor(zones, symptoms)).then(() => true, () => false);
     const caseCode = kept && local ? local.code : null;
     const cam = demo ? demo.cam(r) : camFor(r, camHead.current);
-    const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, conditionZones: zones.conditions, thresholdsVersion: thresholds.thresholds.tb.version, modelSha256: model.modelSha256, totalMs };
+    const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, conditionZones: zones.conditions, imageZones: fromImage.conditions, symptoms, thresholdsVersion: thresholds.thresholds.tb.version, modelSha256: model.modelSha256, totalMs };
     if (demo) {
-      demo.record(r, zone, probability, pneumoniaProbability, totalMs);
-      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads });
+      demo.record(r, zone, probability, pneumoniaProbability, totalMs, { conditionZones: zones.conditions, symptoms });
+      return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads, symptoms, raised });
     }
     if (zone === 'retake') {
       setView({ name: 'retake', reason: r.quality.reason ?? 'blank' });
       void saveScreening(record, caseId);
       return;
     }
-    setView({ name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads });
+    setView({ name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads, symptoms, raised });
     const saved = await saveScreening(record, caseId);
     setView((v) => (v.name === 'result' ? { ...v, saved } : v));
   }
@@ -270,11 +327,18 @@ export function App({ demo }: { demo?: DemoHooks }) {
   function renderScreen() {
   if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
   if (!demo && backendConfigured && signedIn === null) return null;
-  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} />;
+  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
+  if (route === 'about') return <About onBack={() => go('#/')} versions={t('versions', versionsNow())} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
-  if (route === 'cases') return <Cases db={db} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
-  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} />;
+  if (route === 'cases') return <Cases db={db} reviewer={reviewer} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
+  // Signing out clears this phone without the network. Signing in again needs it, so ask first
+  // when offline: an accidental tap would stop screening until there is a connection.
+  const signOut = supabase && !demo ? () => {
+    if (!navigator.onLine && !window.confirm(t('sign_out_offline'))) return;
+    endSession();
+  } : null;
+  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} onSignOut={signOut} />;
   if (route === 'consult') {
     const dir = demo ? demo.referral : realReferral;
     return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} onScan={() => go('#/scan')} />;
@@ -301,11 +365,23 @@ export function App({ demo }: { demo?: DemoHooks }) {
   }
   const end = (action: EndAction) => {
     setAge((a) => ageAfter(action, a));
+    // Ticks survive a retake and a failed run of the same person, not a finished or cancelled one.
+    if (action === 'done' || action === 'cancel') carried.current = null;
     setView({ name: 'home' });
   };
   switch (view.name) {
     case 'checking':
       return <Checking step={view.step} />;
+    case 'symptoms':
+      return (
+        <Symptoms
+          ticked={view.ticked}
+          carried={view.carried}
+          about={view.about}
+          onChange={(ticked, fromLast) => setView({ ...view, ticked, carried: fromLast })}
+          onDone={view.answer}
+        />
+      );
     case 'retake':
       return <Retake reason={view.reason} onRetake={() => end('retake')} onCancel={() => end('cancel')} />;
     case 'error':
@@ -335,6 +411,8 @@ export function App({ demo }: { demo?: DemoHooks }) {
           zones={view.zones}
           ageBand={age && age !== 'under15' ? age : undefined}
           caseCode={view.caseCode}
+          symptoms={view.symptoms}
+          raised={view.raised}
           saved={backendConfigured ? view.saved : null}
           versions={versionsNow()}
           timings={view.timings}
@@ -363,7 +441,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
           modelReady={typeof model === 'object'}
           onMonitor={() => go('#/monitor')}
           tabs={tabs}
-          onSignOut={supabase && !demo ? () => { clearDraft(); void forgetKeys(); void supabase!.auth.signOut(); } : null}
+          onSignOut={signOut}
           backendNote={!backendConfigured && !demo}
           demo={Boolean(demo)}
         />

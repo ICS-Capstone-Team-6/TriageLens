@@ -87,11 +87,11 @@ export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, onSignO
         <div className="shoot-row">
           <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <button className="link" type="button" onClick={onMonitor} style={{ color: '#fff', fontSize: 13, minHeight: 48 }}>{t('monitor_link')}</button>
-            {onSignOut && <button className="link" type="button" onClick={onSignOut} style={{ color: '#fff', fontSize: 13, minHeight: 48 }}>{t('sign_out')}</button>}
+            {onSignOut && <button className="link" type="button" onClick={onSignOut} style={{ color: '#fff', fontSize: 15, fontWeight: 600, minHeight: 48 }}>{t('sign_out')}</button>}
           </span>
           <button className="shutter" type="button" aria-label={t('take_photo')} disabled={!canShoot} onClick={() => void shoot()} />
           <button className="upload" type="button" aria-label={t('upload')} disabled={!canShoot} onClick={() => upload.current?.click()}>
-            <ImageIcon size={22} color="#ffffff" />
+            <ImageIcon size={22} color="#ffffff" />{t('upload_short')}
           </button>
         </div>
         <input ref={camera} className="file" type="file" accept="image/*" capture="environment" onChange={pick} tabIndex={-1} aria-hidden="true" />

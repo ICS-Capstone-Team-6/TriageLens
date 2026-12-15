@@ -10,8 +10,8 @@ import { Dock, type Tab } from '../ui/kit';
 // Bar heights of the drawn voice, as fractions; fixed so it never shifts between renders.
 const WAVE = [0.28, 0.5, 0.78, 0.46, 0.92, 0.62, 0.36, 0.7, 1, 0.58, 0.3, 0.66, 0.42, 0.84, 0.5, 0.24];
 
-export function Start({ tabs, online, clinician, onPick, onSignOut }: { tabs: { id: Tab; href: string }[]; online: boolean; clinician: boolean; onPick: (hash: '#/scan' | '#/consult') => void; onSignOut: (() => void) | null }) {
-  const go = (hash: '#/scan' | '#/consult') => (e: React.MouseEvent) => {
+export function Start({ tabs, online, clinician, onPick, onSignOut }: { tabs: { id: Tab; href: string }[]; online: boolean; clinician: boolean; onPick: (hash: '#/scan' | '#/consult' | '#/about') => void; onSignOut: (() => void) | null }) {
+  const go = (hash: '#/scan' | '#/consult' | '#/about') => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     onPick(hash);
@@ -49,6 +49,7 @@ export function Start({ tabs, online, clinician, onPick, onSignOut }: { tabs: { 
           <span className="mode-go" aria-hidden="true"><ArrowRight size={20} /></span>
         </a>
         {clinician && <p className="t-small start-note">{t('start_ai')}</p>}
+        <a href="#/about" className="link" style={{ minHeight: 48, display: 'inline-flex', alignItems: 'center' }} onClick={go('#/about')}>{t('about_link')}</a>
       </div>
       <Dock current="screen" tabs={tabs} />
     </main>

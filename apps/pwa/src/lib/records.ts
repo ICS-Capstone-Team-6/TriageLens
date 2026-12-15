@@ -83,6 +83,8 @@ export interface InferenceRow {
     input_stats?: Record<string, number> | null;
   };
   quality_scores: { passed?: boolean; reason?: string | null };
+  /** The case's symptom answers (ADR-33). Missing or empty means the question was not asked. */
+  symptoms?: Record<string, boolean> | null;
   device_info: { preprocess?: string; app_build?: string; timings?: { model_ms?: number } };
 }
 
@@ -94,8 +96,9 @@ export async function loadInferences(limit = 100): Promise<InferenceRow[] | null
   const rows: InferenceRow[] = [];
   for (const c of cases as { id: string }[]) {
     const { data } = await supabase.rpc('get_case', { p_case_id: c.id });
-    const inf = (data as { inferences?: InferenceRow[] } | null)?.inferences;
-    if (Array.isArray(inf)) rows.push(...inf);
+    const got = data as { case?: { symptoms?: Record<string, boolean> | null }; inferences?: InferenceRow[] } | null;
+    const inf = got?.inferences;
+    if (Array.isArray(inf)) rows.push(...inf.map((i) => ({ ...i, symptoms: got?.case?.symptoms ?? null })));
   }
   return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }

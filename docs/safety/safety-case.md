@@ -55,7 +55,7 @@ Chosen by Kweku (safety and ethics lead) on 15 Dec 2026, from the proposals of 1
 | H6 | Keep open | Nana Yaw to confirm row-level security and access on the live project |
 | H7 | Accept | Hash check only; signing not done. Change if `E2-05` lands |
 | H8 | Mitigated | Automated contrast, icon and text checks |
-| H9 | Accept | No sync and no storage warning |
+| H9 | Accept | No sync; the storage warning shows only on the saved-cases screen |
 | H10 | Keep open | Claims review of the report and demo (the demo script is under review in PR #176) |
 | H11 | Accept | Shape shortcut stated in section 3 |
 | H12 | Accept | No two-task subgroup results; say so in the report |

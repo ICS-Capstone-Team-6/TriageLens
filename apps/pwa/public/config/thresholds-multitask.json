@@ -1,0 +1,167 @@
+{
+  "version": "v2-multitask",
+  "status": "set",
+  "run_id": "efficientnet_lite0_multitask_seed2_20261208T012008Z",
+  "split": "combined validation (Shenzhen TB and RSNA pneumonia)",
+  "probability_space": "raw_sigmoid",
+  "conditions": {
+    "tb": {
+      "rule": {
+        "screen_out": "halfway below the lowest score that keeps sensitivity >= 0.95 on validation (E6-01, ADR-20 rule)",
+        "refer": "halfway above the highest score that keeps specificity >= 0.95 on validation (E6-01, ADR-20 rule)"
+      },
+      "screen_out_probability": 0.06057,
+      "refer_probability": 0.624419,
+      "calibration": {
+        "method": "temperature scaling on validation logits (ADR-8)",
+        "temperature": 1.3119,
+        "calibrated_screen_out_probability": 0.110106,
+        "calibrated_refer_probability": 0.595676,
+        "ece_10_bins": {
+          "before": 0.1087,
+          "after": 0.1394,
+          "after_ci95": [
+            0.1034,
+            0.2145
+          ]
+        },
+        "ece_target": 0.05,
+        "ece_target_met": false,
+        "for_display": false,
+        "note": "Zones use the raw cuts; the calibrated values are the same cuts on the calibrated scale. Not for display to health workers until the ECE target is met on more validation data (ADR-27)."
+      },
+      "validation": {
+        "n": 94,
+        "n_positive": 49,
+        "screen_out": {
+          "tb_not_low_risk": 47,
+          "n_tb": 49,
+          "sensitivity": 0.9591836734693877,
+          "sensitivity_ci95": [
+            0.8628671652316889,
+            0.9887346030720717
+          ],
+          "normal_in_low_risk": 25,
+          "specificity": 0.5555555555555556,
+          "specificity_ci95": [
+            0.4117588341636533,
+            0.6906129145096089
+          ]
+        },
+        "refer": {
+          "normal_below_refer": 43,
+          "n_normal": 45,
+          "specificity": 0.9555555555555556,
+          "specificity_ci95": [
+            0.8517222081611939,
+            0.9877261309595557
+          ],
+          "tb_in_refer": 32,
+          "sensitivity": 0.6530612244897959,
+          "sensitivity_ci95": [
+            0.5131093521943979,
+            0.7707579039068555
+          ]
+        },
+        "counts": {
+          "low_risk": {
+            "tb": 2,
+            "normal": 25
+          },
+          "unsure": {
+            "tb": 15,
+            "normal": 18
+          },
+          "refer": {
+            "tb": 32,
+            "normal": 2
+          }
+        },
+        "not_sure_share": 0.351
+      }
+    },
+    "pneumonia": {
+      "rule": {
+        "screen_out": "halfway below the lowest score that keeps sensitivity >= 0.95 on validation (E6-01, ADR-20 rule)",
+        "refer": "halfway above the highest score that keeps specificity >= 0.95 on validation (E6-01, ADR-20 rule)"
+      },
+      "screen_out_probability": 0.056074,
+      "refer_probability": 0.477053,
+      "calibration": {
+        "method": "temperature scaling on validation logits (ADR-8)",
+        "temperature": 1.0975,
+        "calibrated_screen_out_probability": 0.070932,
+        "calibrated_refer_probability": 0.47909,
+        "ece_10_bins": {
+          "before": 0.0347,
+          "after": 0.0322,
+          "after_ci95": [
+            0.0239,
+            0.0425
+          ]
+        },
+        "ece_target": 0.05,
+        "ece_target_met": true,
+        "for_display": false,
+        "note": "Zones use the raw cuts; the calibrated values are the same cuts on the calibrated scale. Not for display to health workers until the ECE target is met on more validation data (ADR-27)."
+      },
+      "validation": {
+        "n": 4301,
+        "n_positive": 1017,
+        "screen_out": {
+          "tb_not_low_risk": 967,
+          "n_tb": 1017,
+          "sensitivity": 0.9508357915437562,
+          "sensitivity_ci95": [
+            0.9357677737417589,
+            0.9625106663218124
+          ],
+          "normal_in_low_risk": 1773,
+          "specificity": 0.5398903775883069,
+          "specificity_ci95": [
+            0.5228070596417271,
+            0.5568804776167589
+          ]
+        },
+        "refer": {
+          "normal_below_refer": 3120,
+          "n_normal": 3284,
+          "specificity": 0.9500609013398295,
+          "specificity_ci95": [
+            0.942070942684122,
+            0.956999134171162
+          ],
+          "tb_in_refer": 471,
+          "sensitivity": 0.4631268436578171,
+          "sensitivity_ci95": [
+            0.4326764695952061,
+            0.4938547375969773
+          ]
+        },
+        "counts": {
+          "low_risk": {
+            "tb": 50,
+            "normal": 1773
+          },
+          "unsure": {
+            "tb": 496,
+            "normal": 1347
+          },
+          "refer": {
+            "tb": 471,
+            "normal": 164
+          }
+        },
+        "not_sure_share": 0.429
+      }
+    }
+  },
+  "model_sha256": "6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1",
+  "checkpoint_sha256": "cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d",
+  "signature": null,
+  "signature_note": "Signing (ADR-11) is deferred to E2-05. The file is bound to the checkpoint by checkpoint_sha256; model_sha256 is filled by E5-02.",
+  "created_utc": "2026-12-09T17:08:20+00:00",
+  "model_format": "fp32",
+  "model_file": "onnx_multitask/fp32.onnx",
+  "model_size_mb": 12.826
+}

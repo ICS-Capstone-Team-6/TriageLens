@@ -3,6 +3,7 @@
 // Receiver: open requests pinned on top of the Referrals page, answered there.
 // The app never suggests an ambulance; the health worker decides and gives a reason.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { holdActive } from '../lib/idle';
 import { formatCode } from '../lib/referral/api';
 import {
   ETAS, isOpen, minutesSince, newOpenIds, notSeenTooLong, notifyNewRequest, POLL_MS, REASONS, URGENT_REASONS,
@@ -128,6 +129,7 @@ export function AmbulancePanel({ referralId, toName, toPhone, deps }: { referral
 
 /** Receiver side: open requests, pinned on top of the Referrals page. */
 export function AmbulanceQueue({ deps }: { deps: AmbulanceDeps }) {
+  useHoldActive(true);
   const [rows, setRows] = useState<AmbulanceRequest[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [eta, setEta] = useState<Record<string, number | undefined>>({});
@@ -203,6 +205,16 @@ export function AmbulanceQueue({ deps }: { deps: AmbulanceDeps }) {
   );
 }
 
+/** Some screens are watched without being touched, and signing them out would hide a request
+ * (ADR-34, H18). */
+function useHoldActive(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    const id = setInterval(holdActive, 30_000);
+    return () => clearInterval(id);
+  }, [on]);
+}
+
 /**
  * App-wide alert (H18): any request this clinic sent that nobody has seen for 10 minutes
  * shows on every screen, not only on the slip. Checks every 30 seconds while signed in.
@@ -220,6 +232,7 @@ export function AmbulanceAlert({ deps }: { deps: AmbulanceDeps }) {
     const id = setInterval(refresh, 30_000);
     return () => clearInterval(id);
   }, [refresh]);
+  useHoldActive(late.length > 0);
   if (late.length === 0) return null;
   return (
     <div className="amb-alert" role="alert">

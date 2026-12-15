@@ -29,6 +29,8 @@ Multi-task TB + pneumonia (story E2-03, ADR-4), after uploading the RSNA arrays:
         --init-from /runs/frozen/efficientnet_lite0_seed1_20261021T114608Z
     modal run ml/modal/train_app.py::evaluate_multitask \
         --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
+    modal run ml/modal/train_app.py::calibrate_multitask \
+        --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
     modal run ml/modal/train_app.py::export_multitask \
         --run-dir /runs/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z
 
@@ -137,6 +139,22 @@ def combine_multitask_remote() -> dict:
         {"shenzhen": ("tb", PROCESSED), "rsna": ("pneumonia", RSNA_PROCESSED)}, MULTITASK)
     data_volume.commit()
     return report
+
+
+@app.function(cpu=4, memory=16384, timeout=60 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def calibrate_multitask_remote(run_dir: str) -> dict:
+    """E6-01: fit per-task temperature and cuts on the combined validation split."""
+    _train_code()
+    import calibrate_multitask as cm
+
+    runs_volume.reload()
+    data_volume.reload()
+    out = f"{RUNS_DIR}/calibration/{Path(run_dir).name}"
+    report, tfile = cm.run(run_dir, MULTITASK, out,
+                           thresholds_path=f"{out}/thresholds-multitask.json")
+    runs_volume.commit()
+    return {"report": report, "thresholds": tfile}
 
 
 @app.function(gpu=GPU, cpu=4, timeout=30 * 60, volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
@@ -358,6 +376,16 @@ def combine_multitask():
     print(json.dumps(combine_multitask_remote.remote(), indent=2))
 
 
+@app.local_entrypoint()
+def calibrate_multitask(run_dir: str):
+    """E6-01: per-task temperature and cuts on validation.
+
+    Writes the report and a proposed per-condition thresholds file on the runs volume.
+    Download it and wire it into the app with E8-05.
+    """
+    print(json.dumps(calibrate_multitask_remote.remote(run_dir), indent=2))
+
+
 def _check_data(data, sampler):
     if data not in DATA_SETS:
         raise SystemExit(f"unknown data {data!r}, expected one of {sorted(DATA_SETS)}")
@@ -365,6 +393,59 @@ def _check_data(data, sampler):
         raise SystemExit(f"unknown sampler {sampler!r}")
     if sampler == "source_balanced" and data != "combined":
         raise SystemExit("--sampler source_balanced needs --data combined")
+
+
+@app.function(cpu=4, memory=16384, timeout=60 * 60,
+              volumes={DATA_DIR: data_volume, RUNS_DIR: runs_volume})
+def reference_multitask_remote(run_dir: str) -> dict:
+    """Per-image input statistics of the training split and TB probabilities of the
+    validation split, for the monitoring reference. Numbers only; never the test split."""
+    _train_code()
+    import numpy as np
+
+    import calibrate_multitask as cm
+    from data import load_split
+
+    runs_volume.reload()
+    data_volume.reload()
+    train = load_split(MULTITASK, "train")
+    brightness, edges = [], []
+    for image in train["x"]:
+        small = np.squeeze(image).astype(np.float64)
+        if small.ndim != 2:
+            raise ValueError(f"expected one grey channel, got shape {image.shape}")
+        c = small[1:-1, 1:-1]
+        lap = np.abs(4 * c - small[1:-1, :-2] - small[1:-1, 2:] - small[:-2, 1:-1] - small[2:, 1:-1])
+        brightness.append(float(small.mean()))
+        edges.append(float(lap.mean() / 255.0))
+    width, height = train["meta"][:, 0].astype(float), train["meta"][:, 1].astype(float)
+    tasks, _ = cm.val_logits(run_dir, MULTITASK)
+    probs = 1.0 / (1.0 + np.exp(-tasks["tb"]["logit"]))
+    return {"stats": {"aspect_ratio": (width / height).tolist(), "edge_energy": edges,
+                      "mean_brightness": brightness, "width": width.tolist()},
+            "tb_probability": probs.tolist()}
+
+
+@app.local_entrypoint()
+def reference_multitask(run_dir: str):
+    """Write apps/pwa/public/config/reference.json for the two-task model (monitoring drift)."""
+    import numpy as np
+
+    sys.path.insert(0, str(REPO / "apps" / "pwa" / "scripts"))
+    from make_reference import STATS, decile_bins
+
+    got = reference_multitask_remote.remote(run_dir)
+    n, val = len(got["stats"]["width"]), got["tb_probability"]
+    ref = {
+        "status": "set",
+        "run_id": Path(run_dir).name,
+        "note": f"Training input statistics from {n} images; TB validation scores from {len(val)} images. Numbers only.",
+        "score_hist_validation": [int(c) for c in np.histogram(np.clip(val, 0, 1), bins=10, range=(0, 1))[0]],
+        "inputs": {k: decile_bins(got["stats"][k]) for k in STATS},
+    }
+    out = REPO / "apps" / "pwa" / "public" / "config" / "reference.json"
+    out.write_text(json.dumps(ref, indent=2) + "\n")
+    print(f"wrote {out}")
 
 
 @app.local_entrypoint()

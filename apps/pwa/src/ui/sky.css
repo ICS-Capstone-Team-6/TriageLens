@@ -115,6 +115,7 @@ a { color: var(--obsidian); text-underline-offset: 4px; text-decoration-color: v
 .zone-unsure { background: var(--zone-unsure); color: var(--zone-unsure-ink); }
 .zone-low_risk { background: var(--zone-low); color: var(--zone-low-ink); }
 .zone-word { font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.zone-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-weight: 600; font-size: 14px; }
 .zone-band { padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 10px; border-radius: var(--r-big) var(--r-big) 0 0; }
 .zone-band .zone-name { display: flex; align-items: center; gap: 12px; font-size: 36px; line-height: 1; letter-spacing: -.045em; font-weight: 600; margin-top: 10px; }
 .zone-band .zone-msg { font-size: 20px; line-height: 1.3; letter-spacing: -.02em; font-weight: 600; }
@@ -223,7 +224,7 @@ a { color: var(--obsidian); text-underline-offset: 4px; text-decoration-color: v
 .shutter { width: 78px; height: 78px; border-radius: var(--r-pill); border: 0; background: #fff; box-shadow: inset 0 0 0 4px var(--obsidian), 0 0 0 4px #fff; cursor: pointer; transition: transform 140ms var(--ease-out), opacity 200ms ease; }
 .shutter:active { transform: scale(.92); }
 .shutter:disabled { opacity: .35; cursor: not-allowed; }
-.upload { width: 48px; height: 48px; border-radius: var(--r-pill); border: 0; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; cursor: pointer; justify-self: end; }
+.upload { min-width: 48px; height: 48px; padding: 0 14px; gap: 6px; color: #fff; font: inherit; font-size: 14px; font-weight: 600; border-radius: var(--r-pill); border: 0; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; cursor: pointer; justify-self: end; }
 .upload:disabled { opacity: .35; cursor: not-allowed; }
 .cam-note { background: #fff; color: var(--obsidian); border-radius: 16px; padding: 12px 14px; margin: 0 16px; font-size: 15px; line-height: 1.4; }
 input.file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

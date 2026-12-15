@@ -71,8 +71,44 @@ describe('Result actions per zone', () => {
 
   it('shows the raw score only when a development build passes it', async () => {
     r = await render(<Result zone="unsure" versions={versions} saved={null} onDone={() => {}} onRetake={() => {}}
-      devScore={{ probability: 0.4321, screenOut: 0.1, refer: 0.8 }} />);
+      devScore={{ tb: { probability: 0.4321, screenOut: 0.1, refer: 0.8 } }} />);
     expect(r.text()).toContain('0.432');
+  });
+});
+
+describe('Result with two conditions (E2-03)', () => {
+  it('shows a chip per condition and the worse condition message', async () => {
+    r = await render(<Result zone="refer_now" zones={{ tb: 'low_risk', pneumonia: 'refer_now' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    const chips = [...r.el.querySelectorAll('.zone-chip')];
+    expect(chips).toHaveLength(2);
+    expect(chips[0].classList.contains('zone-low_risk')).toBe(true);
+    expect(chips[1].classList.contains('zone-refer_now')).toBe(true);
+    for (const chip of chips) expect(chip.querySelector('svg')).not.toBeNull();
+    expect(r.el.querySelector('#zone-name')?.textContent).toBe(t('zone_refer_now'));
+    expect(r.el.querySelector('.zone-msg')?.textContent).toBe(t('message_refer_now_pneumonia'));
+    expect(r.text()).toContain(t('case_zone_note'));
+  });
+
+  it('both conditions refer: both referral messages show', async () => {
+    r = await render(<Result zone="refer_now" zones={{ tb: 'refer_now', pneumonia: 'refer_now' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    expect(r.text()).toContain(t('message_refer_now'));
+    expect(r.text()).toContain(t('message_refer_now_pneumonia'));
+  });
+
+  it('keeps the reminder, versions and no raw probability', async () => {
+    r = await render(<Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    const text = r.text();
+    expect(text).toContain(t('reminder'));
+    expect(text).toContain(t('versions', versions));
+    expect(text).not.toMatch(FORBIDDEN);
+    expect(text).not.toMatch(/\d\.\d{3}/);
+  });
+
+  it('shows the worker timings line in a development build', async () => {
+    const timings = { decode_ms: 120, quality_ms: 41.4, preprocess_ms: 60, model_ms: 950.6 };
+    r = await render(<Result zone="unsure" versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} timings={timings} totalMs={1172.4} threads={1} />);
+    expect(r.text()).toContain(t('dev_timings', { total: 1172, decode: 120, quality: 41, preprocess: 60, model: 951, threads: 1 }));
+    expect(r.text()).toContain('5000 ms');
   });
 });
 

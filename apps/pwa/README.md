@@ -11,10 +11,11 @@ The installable React + TypeScript + Vite progressive web app (TRD 10.2, 10.4, 1
 3. Photograph the film or upload the image.
 4. In a Web Worker: decode, quality v2 (size, blank, exposure, colour, glare, blur, framing; one retake reason on failure), `cxr-pre-2`, then the frozen TB model `efficientnet_lite0_seed1_20261021T114608Z` (fp32 ONNX) through ONNX Runtime Web.
 5. Zone from the versioned thresholds file ([ADR-20](../../docs/adr/0020-interim-slice-thresholds.md)): Refer now, Not sure or Low risk, with the exact TRD 7.2 wording, icon and the reminder "Screening support only. A clinician decides."
+Before the zone shows, the worker is asked about the four WHO TB symptoms ([ADR-33](../../docs/adr/0033-four-symptom-checklist.md)).
 6. Save through `save_case` and `append_inference`: versions, input statistics, score, zone, timings. Never the image.
 7. `#/monitor`: the monitoring page for the signed-in team.
 
-Not in the slice: pneumonia, the eye check, roles and admin, offline queue and sync, case log, symptoms, heatmaps, the learned modality gate.
+Not in the slice: pneumonia, the eye check, roles and admin, offline queue and sync, case log, heatmaps, the learned modality gate.
 
 ## Commands
 
@@ -49,6 +50,16 @@ Two reviewed files in `public/config/` control results:
 - `thresholds.json`: the two thresholds, the run ID and the model SHA-256 (ADR-20). Until Chelsea sets `status` to `set` with all values, **the app shows no results**. If the loaded model's hash differs from the file's, the app shows no results.
   Fill it with `python3 scripts/set_thresholds.py --val val_logits.csv --model <fp32.onnx>`: the validation split's `label,logit` CSV and the exact model file. It applies the ADR-20 rules, reports sensitivity and specificity with 95% CIs, and refuses to write if the thresholds cross.
 - `reference.json`: the validation score histogram and training input-statistic histograms for drift (PSI). Made with `scripts/make_reference.py`. Until it is set, the monitoring page shows live numbers only.
+
+## Test on a phone (secure context)
+
+WebCrypto (`crypto.subtle`, `crypto.randomUUID`) exists only in a secure context. A phone opening `http://<PC-IP>:5173` is not one: the model file check cannot run and the app stops with "the phone could not start the model". Use one of these instead:
+
+- **USB (recommended):** enable USB debugging, plug the phone in, run `adb reverse tcp:5173 tcp:5173`, then open `http://localhost:5173` on the phone. Chrome treats localhost as secure, so the model check, case IDs and image encryption work. Keep `npm run dev` running; `--host` is not needed.
+- **Chrome flag:** open `chrome://flags`, enable "Insecure origins treated as secure", add `http://<PC-IP>:5173`, relaunch Chrome, then open the LAN address. Development only.
+- **HTTPS deploy:** the Vercel preview or production URL is HTTPS and is the closest to the real install.
+
+The Android app serves bundled files over `https` ([capacitor.config.ts](capacitor.config.ts)), so it is a secure context already.
 
 ## Case log on the phone (E8-06)
 

@@ -30,6 +30,7 @@ describe('parseDetail', () => {
       events: [{ status: 'created', note: '', occurred_at: 'a' }, { status: 'bogus' }],
     });
     expect(d?.symptoms).toEqual(['cough_2_weeks', 'night_sweats']);
+    expect(d?.symptomsAsked).toBe(true);
     expect(d?.results).toHaveLength(1);
     expect(d?.events).toEqual([{ status: 'created', note: '', at: 'a' }]);
     expect(d?.referral.fromPhone).toBe('+233000000001');

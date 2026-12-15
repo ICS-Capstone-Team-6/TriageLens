@@ -65,13 +65,15 @@ Every document in `docs/`, who owns it and how it changes.
 | [adr/0029-dictation-and-clinician-ai-suggestions.md](adr/0029-dictation-and-clinician-ai-suggestions.md) | ADR-29. Dictated consults, offline key points, clinician-only AI suggestions (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0030-ai-key-points-online.md](adr/0030-ai-key-points-online.md) | ADR-30. MedGemma key points when online, the word list offline (proposed) | Kweku | Living (supersede with a new ADR) |
 | [adr/0030-dr-training-data-ddr.md](adr/0030-dr-training-data-ddr.md) | ADR-30. DR training data: DDR in place of APTOS and EyePACS until their terms are checked (proposed) | Kweku | Living (supersede with a new ADR) |
+| [adr/0031-multitask-thresholds-v1.md](adr/0031-multitask-thresholds-v1.md) | ADR-31. Multi-task thresholds: per-condition 95/95 cuts, TB ECE missed (accepted) | Kweku | Living (supersede with a new ADR) |
 
 ## Safety and ethics
 
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [safety/intended-use.md](safety/intended-use.md) | One-page intended use and success metrics for sign-off (TRD 3.3, 3.4; E0-04) | Kweku | Frozen after sign-off; change by ADR |
-| [safety/hazard-log.md](safety/hazard-log.md) | Hazards H1 to H20 with status and evidence (TRD 12.2) | Kweku | Living |
+| [safety/hazard-log.md](safety/hazard-log.md) | Hazards H1 to H29 with status and evidence (TRD 12.2) | Kweku | Living |
+| [safety/safety-case.md](safety/safety-case.md) | Safety claims, evidence, limitations and proposed hazard dispositions (E12-04) | Kweku | Draft |
 | [ethics/ethics-pathway.md](ethics/ethics-pathway.md) | Review route, protocol outline, submission checklist, timing (E12-01) | Kweku | Living |
 | [ethics/clinic-contacts.md](ethics/clinic-contacts.md) | Clinic contact log; roles only, no personal details (E12-01) | Kweku | Living |
 | [ethics/irb-checklist.md](ethics/irb-checklist.md) | Ethics pathway checklist (TRD 12.3) | Kweku | Living |
@@ -100,7 +102,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [sprints/sprint-04.md](sprints/sprint-04.md) | Sprint 4 plan, gate, review, retro, workload, velocity | Micheal | Living |
 | [sprints/board-snapshot-2026-10-16.csv](sprints/board-snapshot-2026-10-16.csv) | First board snapshot, taken after setup | Micheal | Record |
 | [Supabase teammate handoff](../supabase/TEAM_HANDOFF.md) | Live Prosit 2 backend, app accounts, connection and RPC contract | Nana Yaw | Living |
-| [runbook/README.md](runbook/README.md) | Deploy, rollback, keys, model publishing, incidents (placeholders until E14-02) | Nana Yaw | Living |
+| [runbook/README.md](runbook/README.md) | Deploy, rollback and incidents (draft for Nana Yaw to check); keys, model publishing and backups still to write | Nana Yaw | Living |
 | [process/README.md](process/README.md) | How the team works with its tools | Micheal | Living |
 | [process/claude-code-setup.md](process/claude-code-setup.md) | What Claude Code loads, when, and who updates it | Kweku | Living |
 | [process/skills-and-agents.md](process/skills-and-agents.md) | Every Claude Code skill and agent, and how to use /sprint-ops and /board-sync | Kweku | Living |
@@ -125,5 +127,7 @@ Each folder has a `README.md` with its purpose, owner, and what must not go in i
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [adr/0021-android-test-apks.md](adr/0021-android-test-apks.md) | Proposed Android test packaging decision | Nana Yaw | Living |
+| [runbook/monitoring.md](runbook/monitoring.md) | Monitoring signals, alert lines, actions and the drift reference | Nana Yaw | Living |
+| [report/system-design-hci-safety.md](report/system-design-hci-safety.md) | E14-03 report: system design, usability and HCI, safety (draft) | Kweku | Living |
 | [runbook/android-apk.md](runbook/android-apk.md) | Build, download, signing and device checks | Nana Yaw | Living |
 | [runbook/frozen-tb-checkpoint.md](runbook/frozen-tb-checkpoint.md) | Frozen TB checkpoint: run ID, hash, settings, preprocessing, how to load and build on it (E2-03) | Chelsea | Living |

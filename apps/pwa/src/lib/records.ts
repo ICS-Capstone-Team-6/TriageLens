@@ -3,10 +3,10 @@
 // (ADR-10, ADR-19). Every record keeps model, threshold and preprocessing versions (FR-12).
 import type { Screened } from '../inference/messages';
 import { supabase } from './supabase';
-import type { Zone } from './triage';
+import { SYMPTOMS, type Condition, type Symptom, type Zone } from './triage';
 
-export const MODEL_NAME = 'cxr-tb';
-export const MODEL_RUN = 'efficientnet_lite0_seed1_20261021T114608Z';
+export const MODEL_NAME = 'cxr-tb-pneu';
+export const MODEL_RUN = 'efficientnet_lite0_multitask_seed2_20261208T012008Z';
 export const APP_BUILD = (import.meta.env.VITE_APP_BUILD as string | undefined) ?? 'dev';
 
 export type AgeBand = '15-24' | '25-34' | '35-44' | '45-54' | '55-64' | '65+';
@@ -16,6 +16,12 @@ export interface SaveInput {
   screened: Screened;
   zone: Zone;
   probability: number | null;
+  pneumoniaProbability: number | null;
+  conditionZones: Record<Condition, Zone>;
+  /** Ticked symptoms (ADR-33); null when the worker did not ask. */
+  symptoms: Symptom[] | null;
+  /** What the image alone gave, before symptoms could raise it. */
+  imageZones: Record<Condition, Zone>;
   thresholdsVersion: string;
   modelSha256: string;
   totalMs: number;
@@ -24,8 +30,10 @@ export interface SaveInput {
 /** `caseId` is chosen by the caller so a referral can point at the same case (E10-03). */
 export async function saveScreening(s: SaveInput, caseId: string = crypto.randomUUID()): Promise<boolean> {
   if (!supabase) return false;
+  // Not asked stays an empty object, so it is never read as "no symptoms".
+  const symptoms = s.symptoms ? Object.fromEntries(SYMPTOMS.map((k) => [k, s.symptoms!.includes(k)])) : {};
   const { error: caseError } = await supabase.rpc('save_case', {
-    p_case: { id: caseId, age_band: s.ageBand, status: 'open', notes: 'M2 slice screening', client_version: 1 },
+    p_case: { id: caseId, age_band: s.ageBand, symptoms, status: 'open', notes: 'M2 slice screening', client_version: 1 },
   });
   if (caseError) return false;
   const { error } = await supabase.rpc('append_inference', {
@@ -38,6 +46,10 @@ export async function saveScreening(s: SaveInput, caseId: string = crypto.random
       outputs: {
         tb_logit: s.screened.logit,
         tb_probability: s.probability,
+        pneumonia_logit: s.screened.pneumoniaLogit,
+        pneumonia_probability: s.pneumoniaProbability,
+        condition_zones: s.conditionZones,
+        image_zones: s.imageZones,
         input_stats: s.screened.stats,
       },
       zone: s.zone,
@@ -62,7 +74,14 @@ export interface InferenceRow {
   thresholds_version: string;
   zone: Zone;
   latency_ms: number;
-  outputs: { tb_logit?: number | null; tb_probability?: number | null; input_stats?: Record<string, number> | null };
+  outputs: {
+    tb_logit?: number | null;
+    tb_probability?: number | null;
+    pneumonia_logit?: number | null;
+    pneumonia_probability?: number | null;
+    condition_zones?: Record<string, string>;
+    input_stats?: Record<string, number> | null;
+  };
   quality_scores: { passed?: boolean; reason?: string | null };
   device_info: { preprocess?: string; app_build?: string; timings?: { model_ms?: number } };
 }

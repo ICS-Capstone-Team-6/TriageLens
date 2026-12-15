@@ -8,13 +8,15 @@ After sign-off, this page changes only through an ADR plus a row in the Team Rul
 
 ## Intended use (TRD 3.3)
 
+**v1.0 amendment ([ADR-32](../adr/0032-drop-dr-from-v1.md), 14 Dec 2026):** v1.0 analyses chest X-rays of people aged 15 and over only. The retinal image and diabetic retinopathy parts of the baseline text below do not apply.
+
 > TriageLens is a research prototype for **trained health workers** at primary-care and district facilities. It analyses a chest X-ray (people aged 15 and over) or a retinal image (adults with diabetes) and **suggests** a screening result and referral advice. It **does not diagnose**, does not replace laboratory or clinician confirmation, and must not be used for emergencies or as the only basis for a decision. It is not a certified medical device.
 
 | | |
 |---|---|
 | **Users** | Trained health workers at primary-care and district facilities. Clinician reviewers and programme admins use the review and dashboard views (TRD 6.1). |
-| **Patients** | Chest X-ray: people aged 15 and over. Retinal image: adults with diabetes (TRD 3.3, 6.2). |
-| **Conditions** | Tuberculosis and pneumonia (chest X-ray); referable diabetic retinopathy (retinal image) (TRD 4.1). |
+| **Patients** | Chest X-ray: people aged 15 and over (TRD 3.3, 6.2; ADR-32). |
+| **Conditions** | Tuberculosis and pneumonia (chest X-ray) (TRD 4.1; ADR-32). |
 | **Output** | One zone per case: Refer now, Unsure (retake or refer), or Low risk, with plain advice and the model version (FR-05). |
 | **Reminder on every result** | "Screening support only. A clinician decides." (TRD 7.3) |
 
@@ -44,6 +46,8 @@ The **target** is what we aim for. The **floor** is the minimum acceptable. A re
 | Delivery | Must points delivered on schedule | at least 90% | at least 80% | Sprint reports |
 
 `scripts/tests/test_intended_use.py` checks in CI that this table matches TRD 3.4 row for row.
+
+The two DR rows are reported as not measured and not delivered in v1.0 (ADR-32).
 
 ## Goals these metrics serve (TRD 3.1)
 

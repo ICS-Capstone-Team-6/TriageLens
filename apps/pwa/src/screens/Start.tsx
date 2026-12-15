@@ -10,7 +10,7 @@ import { Dock, type Tab } from '../ui/kit';
 // Bar heights of the drawn voice, as fractions; fixed so it never shifts between renders.
 const WAVE = [0.28, 0.5, 0.78, 0.46, 0.92, 0.62, 0.36, 0.7, 1, 0.58, 0.3, 0.66, 0.42, 0.84, 0.5, 0.24];
 
-export function Start({ tabs, online, clinician, onPick }: { tabs: { id: Tab; href: string }[]; online: boolean; clinician: boolean; onPick: (hash: '#/scan' | '#/consult') => void }) {
+export function Start({ tabs, online, clinician, onPick, onSignOut }: { tabs: { id: Tab; href: string }[]; online: boolean; clinician: boolean; onPick: (hash: '#/scan' | '#/consult') => void; onSignOut: (() => void) | null }) {
   const go = (hash: '#/scan' | '#/consult') => (e: React.MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -21,6 +21,7 @@ export function Start({ tabs, online, clinician, onPick }: { tabs: { id: Tab; hr
       <header className="bar">
         <span className="brand"><Mark size={24} />{t('app_name')}</span>
         <span className="right net-word" role="status">{online ? <Wifi size={16} /> : <WifiOff size={16} />}{online ? t('online') : t('offline')}</span>
+        {onSignOut && <button className="link" type="button" onClick={onSignOut}>{t('sign_out')}</button>}
       </header>
       <div className="start-body">
         <div className="start-head">

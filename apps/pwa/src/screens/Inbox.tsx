@@ -93,7 +93,7 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
         {latest && latest.zone !== 'retake' && <ZoneRow zone={latest.zone} word={t(`zone_${latest.zone}` as StringKey)} sub={t('needs_confirmation')} />}
         <Facts rows={[
           ...(d.ageBand ? [[t('detail_age'), d.ageBand] as [string, string]] : []),
-          [t('detail_symptoms'), d.symptoms.length ? d.symptoms.map(pretty).join(', ') : t('detail_none_recorded')],
+          [t('detail_symptoms'), d.symptoms.length ? d.symptoms.map(pretty).join(', ') : t(d.symptomsAsked ? 'symptoms_row_none' : 'symptoms_not_asked')],
           ...(r.urgency ? [[t('slip_when'), t(`urgency_${r.urgency}` as StringKey)] as [string, string]] : []),
         ]} />
         {latest && <p className="t-cap">{t('model_line', { model: latest.modelVersion, thresholds: latest.thresholdsVersion })}</p>}

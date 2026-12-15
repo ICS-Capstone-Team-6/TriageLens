@@ -20,6 +20,11 @@ function post(msg: WorkerResponse, transfer: Transferable[] = []) {
 }
 
 async function sha256Hex(buf: ArrayBuffer): Promise<string> {
+  // WebCrypto exists only in a secure context. A LAN http:// address is not one, so say
+  // what is wrong instead of failing with "cannot read properties of undefined".
+  if (typeof crypto.subtle?.digest !== 'function') {
+    throw new Error('This page is not a secure context. Open the app over HTTPS or localhost so the model file check can run.');
+  }
   const d = await crypto.subtle.digest('SHA-256', buf);
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); // hex digest, not a label: taste-skill-ignore
 }
@@ -67,7 +72,7 @@ async function screen(file: Blob) {
   const t1b = performance.now();
   if (quality.passed) post({ type: 'progress', step: 1 });
   if (!quality.passed) {
-    return post({ type: 'screened', quality, stats: null, logit: null, preprocess: PREPROCESS_VERSION, timings: { decode_ms: t1 - t0, quality_ms: t1b - t1, preprocess_ms: 0, model_ms: 0 }, threads });
+    return post({ type: 'screened', quality, stats: null, logit: null, pneumoniaLogit: null, preprocess: PREPROCESS_VERSION, timings: { decode_ms: t1 - t0, quality_ms: t1b - t1, preprocess_ms: 0, model_ms: 0 }, threads });
   }
   const { small, tensor } = preprocess(rgba, width, height);
   const stats = inputStats(small, INPUT_SIZE, width, height);
@@ -77,10 +82,14 @@ async function screen(file: Blob) {
   if (!session) return post({ type: 'error', code: 'model_not_ready' });
   try {
     const feeds = { [session.inputNames[0]]: new ort.Tensor('float32', tensor, [1, 3, INPUT_SIZE, INPUT_SIZE]) };
-    // The feature map is only fetched when the model has it; the TB logit never depends on it.
+    // Optional outputs are only fetched when the model has them. The TB-only model has no
+    // pneumonia head; the two-task model does (E2-03). The feature map feeds the heatmap.
+    const wantPneumonia = session.outputNames.includes('pneumonia_logit');
     const wantFeatures = session.outputNames.includes('features');
-    const out = await session.run(feeds, wantFeatures ? ['tb_logit', 'features'] : ['tb_logit']);
+    const wanted = ['tb_logit', ...(wantPneumonia ? ['pneumonia_logit'] : []), ...(wantFeatures ? ['features'] : [])];
+    const out = await session.run(feeds, wanted);
     const logit = Number((out.tb_logit.data as Float32Array)[0]);
+    const pneumoniaLogit = wantPneumonia ? Number((out.pneumonia_logit.data as Float32Array)[0]) : null;
     const t3 = performance.now();
     let features: Screened['features'];
     const f = wantFeatures ? out.features : undefined;
@@ -88,7 +97,7 @@ async function screen(file: Blob) {
       const data = Float32Array.from(f.data as Float32Array);
       features = { data, dims: [Number(f.dims[1]), Number(f.dims[2]), Number(f.dims[3])] };
     }
-    post({ type: 'screened', quality, stats, logit, preprocess: PREPROCESS_VERSION, timings: { decode_ms: t1 - t0, quality_ms: t1b - t1, preprocess_ms: t2 - t1b, model_ms: t3 - t2 }, threads, features },
+    post({ type: 'screened', quality, stats, logit, pneumoniaLogit, preprocess: PREPROCESS_VERSION, timings: { decode_ms: t1 - t0, quality_ms: t1b - t1, preprocess_ms: t2 - t1b, model_ms: t3 - t2 }, threads, features },
       features ? [features.data.buffer] : []);
   } catch {
     return post({ type: 'error', code: 'model_run' });

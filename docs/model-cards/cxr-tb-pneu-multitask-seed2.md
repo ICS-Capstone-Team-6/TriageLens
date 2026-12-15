@@ -2,17 +2,17 @@
 
 - **Model:** `cxr-tb-pneu`: one chest X-ray model with a TB output and a pneumonia output (ADR-4, `E2-03`)
 - **Version:** no semantic version yet. Run ID `efficientnet_lite0_multitask_seed2_20261208T012008Z`. The version is set when the model is frozen and signed (`E2-05`).
-- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Not deployed:** the app in use today runs the TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)). The rollout of this model is pending in [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) (`E8-05`).
+- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Deployed:** the production app has run this model (fp32) with the `v2-multitask` thresholds since [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) merged on 14 Dec 2026 (`E8-05`). The TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)) was the earlier deployment. Deployment is not the freeze: this model is still not frozen or signed (`E2-05`), and its external TB results are still to come (`E11-01`).
 - **Owner:** Chelsea (ML lead). Training and export: Michael (`E2-03`, `E5-02`).
 - **Date frozen:** Not frozen yet.
 
-**Card status: draft, 14 Dec 2026.** Three parts are still open and are marked in the text:
+**Card status: draft, 15 Dec 2026.** Three parts are still open and are marked in the text:
 
 - External TB results (`E11-01`): not scored yet for this model.
-- Calibration and thresholds: from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) (ADR-31), not merged yet.
+- Freeze and signature (`E2-05`): the deployed thresholds file records the model SHA-256 but has no signature yet.
 - Device measurements: model-only inference is measured on one phone; the reference phone, end-to-end and peak app memory are pending (`E5-01`).
 
-The export and int8 results come from [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), merged 14 Dec 2026 ([ml/export/README.md](../../ml/export/README.md), "Two-task model").
+The calibration and thresholds come from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and [ADR-31](../adr/0031-multitask-thresholds-v1.md), merged 14 Dec 2026. The export and int8 results come from [PR #165](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/165), merged 14 Dec 2026 ([ml/export/README.md](../../ml/export/README.md), "Two-task model").
 
 The earlier TB-only model has its own card: [cxr-tb-m2-slice.md](cxr-tb-m2-slice.md).
 
@@ -66,9 +66,9 @@ AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md),
 | TB, external | Not measured yet | | `E11-01` |
 | Pneumonia, external | Not measured | | No external set obtained |
 | Phone photos | Not measured | | |
-| On-device int8 | Not measured | | fp32 is the format selected for the rollout |
+| On-device int8 | Not measured | | The app runs fp32 |
 
-**At the ADR-31 cuts** (95/95, chosen on validation only, applied once to the saved internal-test predictions; counts from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159), recomputable with `zone_report.py`):
+**At the ADR-31 cuts** (95/95, chosen on validation only, applied once to the saved internal-test predictions; counts from [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) (merged), recomputable with `zone_report.py`):
 
 | Task | Zones, positives (Low, Unsure, Refer) | Zones, normals (Low, Unsure, Refer) | Not Low risk sensitivity | Refer-cut sensitivity | Specificity below refer | Normals in Low risk | Unsure share |
 |------|---------------------------------------|-------------------------------------|--------------------------|-----------------------|-------------------------|---------------------|--------------|
@@ -106,17 +106,17 @@ The TB point estimates of 1.000 only mean no TB film was in Low risk and no norm
 
 ## Calibration
 
-From [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and ADR-31 (not merged yet). Fitted on the validation split only (ML-CALIB-01, ML-CALIB-02).
+From [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and [ADR-31](../adr/0031-multitask-thresholds-v1.md), both merged 14 Dec 2026. Fitted on the validation split only (ML-CALIB-01, ML-CALIB-02).
 
 | Task | Temperature | Screen-out cut | Refer cut | ECE (10 bins), raw to calibrated | Unsure share (validation) |
 |------|-------------|----------------|-----------|----------------------------------|---------------------------|
 | TB | 1.3119 | 0.06057 | 0.624419 | 0.1087 to 0.1394 (95% CI 0.1034 to 0.2145) | 35.1% |
 | Pneumonia | 1.0975 | 0.056074 | 0.477053 | 0.0347 to 0.0322 (95% CI 0.0239 to 0.0425) | 42.9% |
 
-- **Thresholds version:** `v2-multitask`, file `thresholds-multitask.json`. The cuts are on the raw sigmoid scale the app uses. Temperatures are recorded but not displayed (ADR-27).
+- **Thresholds version:** `v2-multitask`, file `apps/pwa/public/config/thresholds-multitask.json`, used by the production app since PR #172. The deployed cuts match the table above. The cuts are on the raw sigmoid scale the app uses. Temperatures are recorded but not displayed (ADR-27).
 - **Rule:** 95/95. Screen-out keeps at least 95% of validation positives out of Low risk; refer keeps at least 95% of validation normals below it. Kept by Kweku (10 Dec 2026) and Chelsea (14 Dec 2026).
 - **TB calibration is not claimed.** Calibrated ECE is worse than raw and above the 0.10 floor, on 94 films. Pneumonia meets the 0.05 target.
-- `model_sha256` and `signature` in the thresholds file are still empty. They are filled at the freeze (`E2-05`).
+- In the deployed thresholds file, `model_sha256` is filled (the same SHA-256 as the Version table) and `signature` is still empty. The signature is added at the freeze (`E2-05`, ADR-11).
 - Reliability plots: in the calibration run folder (`ml/runs/calibration/<run>/`), not committed. Selective-prediction curve: Not measured.
 
 ## Subgroups
@@ -135,7 +135,7 @@ Not measured for this model. RSNA has age and sex in private metadata, and Shenz
 | int8 QDQ | 3.63 MB | 0.8923 (0.0347, 0.0004 to 0.0718) | 0.8675 (0.0081, 0.0040 to 0.0120) | 15.1 ms |
 | int8 QOperator | 3.42 MB | Same as QDQ | Same as QDQ | 15.1 ms |
 
-TB fails the 0.03 floor; pneumonia passes. One model has one precision, so **fp32** is the format selected for the pending rollout (ADR-5, ADR-18). The CPU latency column is from a cloud CPU. ONNX against PyTorch parity: largest logit difference 1.4e-5 (TB) and 1.2e-5 (pneumonia) (PR #165 description; not in the merged README).
+TB fails the 0.03 floor; pneumonia passes. One model has one precision, so the production app runs **fp32** (ADR-5, ADR-18; deployed with PR #172 on 14 Dec 2026). The CPU latency column is from a cloud CPU. ONNX against PyTorch parity: largest logit difference 1.4e-5 (TB) and 1.2e-5 (pneumonia) (PR #165 description; not in the merged README).
 
 **On a phone** (11 Dec 2026, [PR #166](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/166), [benchmark](../benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md)): fp32 model-only inference on a Samsung Galaxy A16 (Android 16, Chrome, one thread) took **p95 295.6 ms**, against the 2.5 s budget (TRD 8). This was the phone available, not the designated low-end reference phone (D2).
 
@@ -164,8 +164,8 @@ TB fails the 0.03 floor; pneumonia passes. One model has one precision, so **fp3
 | SHA-256 | `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1` (ONNX, from the PR #165 description; confirm from a single-file `fp32.onnx` download at the freeze, as `ml/export/README.md` advises). Checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d` |
 | Size (MB) | 12.83 (fp32). int8 is 3.4 to 3.6 MB and is not selected |
 | Input shape and normalization | [1, 3, 320, 320] float32, `cxr-pre-2`: stretched to 320 by 320, not padded (ADR-16) |
-| Thresholds version | `v2-multitask` (ADR-31, PR #159) |
-| Minimum app version | The app reads the two-task model only after `E8-05` ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172)) |
+| Thresholds version | `v2-multitask` (ADR-31, PR #159, merged 14 Dec 2026) |
+| Minimum app version | The app build that includes `E8-05` ([PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172), merged 14 Dec 2026) |
 | Signature (ECDSA P-256) | Not signed yet (`E2-05`, ADR-11) |
 | Training code commit | `31e7fc02db3cff8f6cba535d856e9201b615f3f1` (from the run config, as recorded by the export) |
 | Data manifest hash | Combined `4ca0cd37b46e7fdd` (old formula); Shenzhen v2 `0445b087fed038c4`; RSNA v1 `174fd584284d944e` |

@@ -4,7 +4,7 @@ Short digest loaded into every Claude Code session through `CLAUDE.md`. Every fa
 
 ## Project
 
-A phone app (an installable PWA) for trained health workers at district clinics in Ghana. It checks image quality, runs AI on the phone with no internet, and shows Refer now, Unsure (retake or refer), or Low risk for TB and pneumonia (chest X-ray, ages 15 and over) and referable diabetic retinopathy (retinal image). It runs on a low-end Android phone with 2 GB RAM and syncs when online. This is a nine-week capstone research prototype, built by four people (TRD 2, 3.1).
+A phone app (an installable PWA) for trained health workers at district clinics in Ghana. It checks image quality, runs AI on the phone with no internet, and shows Refer now, Unsure (retake or refer), or Low risk for TB and pneumonia (chest X-ray, ages 15 and over). Referable diabetic retinopathy (retinal image) was planned and is not part of v1.0 (ADR-32). It runs on a low-end Android phone with 2 GB RAM and syncs when online. This is a nine-week capstone research prototype, built by four people (TRD 2, 3.1).
 
 ## Intended use (TRD 3.3, frozen)
 
@@ -25,6 +25,8 @@ Research prototype for trained health workers. It **suggests** a screening resul
 - Every result shows "Screening support only. A clinician decides." Colour plus icon plus text (TRD 7.3).
 
 ## Target metrics and floors (TRD 3.4)
+
+The two DR rows are reported as not measured and not delivered (ADR-32).
 
 | Metric | Target | Floor |
 |--------|--------|-------|

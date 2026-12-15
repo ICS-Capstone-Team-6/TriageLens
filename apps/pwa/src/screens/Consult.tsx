@@ -8,6 +8,7 @@
 // (for example to scan the person's X-ray) keeps it in memory for 2 hours (draft.ts), so it
 // comes back on return; clearing the consult drops it.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { holdActive } from '../lib/idle';
 import { extract, GROUPS, plausible, type Finding, type Group } from '../lib/dictation/extract';
 import { DICTATION_RULES, flagsFor, nextStep, RULES_STATE, type Level, type NextStep } from '../lib/dictation/rules';
 import { asr, ASR_DOWNLOAD_MB, MoonshineEngine, WebSpeechEngine, webSpeechAvailable, type Engine, type EngineEvents, type EngineId, type SpeechError } from '../lib/dictation/speech';
@@ -137,7 +138,8 @@ export function Consult({ deps, directory, onLeave, onScan, makeEngine = realEng
   useEffect(() => () => { void engine.current?.stop(); }, []);
   useEffect(() => {
     if (phase !== 'live' || paused || typed) return;
-    const tick = setInterval(() => setSecs((s) => s + 1), 1000);
+    // Recording is watched, not touched, so it holds off the idle sign-out (ADR-34).
+    const tick = setInterval(() => { setSecs((s) => s + 1); holdActive(); }, 1000);
     return () => clearInterval(tick);
   }, [phase, paused, typed]);
   // Follow the words as they come, unless the worker scrolled up to read.

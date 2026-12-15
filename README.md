@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/ICS-Capstone-Team-6/TriageLens/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ICS-Capstone-Team-6/TriageLens/actions/workflows/ci.yml)
 
-AI-assisted triage for district clinics in Ghana and Africa. A trained health worker photographs a chest X-ray or captures a retinal image. The app checks image quality, runs AI models on the phone with no internet, and shows one of three results: **Refer now**, **Unsure: retake or refer**, or **Low risk**. The models screen for tuberculosis (TB) and pneumonia on chest X-rays, and for referable diabetic retinopathy (DR) on retinal images. It is built to run on a low-end Android phone and to sync to the cloud when a connection is available.
+AI-assisted triage for district clinics in Ghana and Africa. A trained health worker photographs a chest X-ray. The app checks image quality, runs AI models on the phone with no internet, and shows one of three results: **Refer now**, **Unsure: retake or refer**, or **Low risk**. The models screen for tuberculosis (TB) and pneumonia on chest X-rays. Screening for diabetic retinopathy (DR) on retinal images was planned and is not part of v1.0 ([ADR-32](docs/adr/0032-drop-dr-from-v1.md)). It is built to run on a low-end Android phone and to sync to the cloud when a connection is available.
 
 This is a capstone project for the Building Intelligent Systems course.
 
-> **Intended use.** TriageLens is a research prototype for **trained health workers** at primary-care and district facilities. It analyses a chest X-ray (people aged 15 and over) or a retinal image (adults with diabetes) and **suggests** a screening result and referral advice. It **does not diagnose**, does not replace laboratory or clinician confirmation, and must not be used for emergencies or as the only basis for a decision. It is not a certified medical device.
+> **Intended use.** TriageLens is a research prototype for **trained health workers** at primary-care and district facilities. It analyses a chest X-ray (people aged 15 and over) and **suggests** a screening result and referral advice. It **does not diagnose**, does not replace laboratory or clinician confirmation, and must not be used for emergencies or as the only basis for a decision. It is not a certified medical device.
 >
 > Source: [TRD 3.3](docs/planning/01_TRD.md), frozen in [docs/safety/intended-use.md](docs/safety/intended-use.md).
 

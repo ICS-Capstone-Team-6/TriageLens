@@ -1,11 +1,15 @@
 // Development only (import.meta.env.DEV): renders one screen with sample props so the UI
 // checkers (taste-skill inspector, impeccable detect) can see every state. Not in builds.
-import { Blocked, Checking, Retake, Result } from './Flow';
+import { Blocked, Checking, Retake, Result, Symptoms } from './Flow';
 import { Home } from './Home';
 import { SignIn } from './SignIn';
 import { Start } from './Start';
 import { Consult } from './Consult';
 import { demoConsult } from '../demo/consultDemo';
+import { Review } from './Review';
+import { About } from './About';
+import { Monitor } from './Monitor';
+import type { InferenceRow } from '../lib/records';
 import { demoReferral } from '../demo/referralDemo';
 import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
@@ -41,20 +45,38 @@ function scripted(id: EngineId, ev: EngineEvents): Engine {
   };
   return { id, start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
 }
+const previewCase = { id: 'x', code: 'TL-7K3MPQ', createdAt: '', updatedAt: '', ageBand: '35-44' as const, status: 'result' as const, result: null, notes: '', version: 1, synced: false };
+const previewRows: InferenceRow[] = [
+  ['unsure', 'low_risk', { cough: true, fever: false, night_sweats: true, weight_loss: false }],
+  ['refer_now', 'unsure', { cough: true, fever: true, night_sweats: false, weight_loss: false }],
+  ['low_risk', 'low_risk', { cough: false, fever: false, night_sweats: false, weight_loss: false }],
+  ['unsure', 'unsure', {}],
+].map(([tb, pn, symptoms], i) => ({
+  id: `p${i}`, created_at: `2026-12-15T${String(8 + i).padStart(2, "0")}:00:00Z`, model_version: 'm', thresholds_version: 'v2-multitask',
+  zone: tb === 'refer_now' || pn === 'refer_now' ? 'refer_now' : tb === 'unsure' || pn === 'unsure' ? 'unsure' : 'low_risk',
+  latency_ms: 900, outputs: { tb_probability: 0.3 + i * 0.1, condition_zones: { tb, pneumonia: pn }, input_stats: { aspect_ratio: 1, edge_energy: 0.05, mean_brightness: 120, width: 1024 } },
+  quality_scores: { passed: true }, device_info: { preprocess: 'cxr-pre-2', app_build: 'dev', timings: { model_ms: 300 } }, symptoms,
+} as InferenceRow));
 const previewConsult = params.get('role') === 'worker' ? { ...demoConsult, isClinician: async () => false } : demoConsult;
 
 export function Preview({ name }: { name: string }) {
   switch (name) {
+    case 'monitor': return <Monitor onBack={noop} rows={previewRows} />;
+    case 'about': return <About onBack={noop} versions={t('versions', versions)} />;
     case 'signin': return <SignIn onSignIn={async () => {}} error={null} />;
     case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady onMonitor={noop} onSignOut={noop} backendNote={false} tabs={[{ id: 'screen', href: '#/' }, { id: 'referrals', href: '#/referrals' }]} />;
-    case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} />;
+    case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} onSignOut={noop} />;
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;
+    case 'symptoms': return <Symptoms ticked={['cough']} carried about="Age 35-44 · TL-7K3MPQ" onChange={noop} onDone={noop} />;
+    case 'result-raised': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'unsure' }} symptoms={['cough', 'night_sweats']} raised ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
     case 'retake': return <Retake reason="too_dark" onRetake={noop} onCancel={noop} />;
     case 'result-refer': return <Result zone="refer_now" zones={{ tb: 'refer_now', pneumonia: 'refer_now' }} ageBand="35-44" versions={versions} saved onDone={noop} onRetake={noop} onRefer={noop} />;
     case 'result-unsure': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop}
       devScore={{ tb: { probability: 0.471, screenOut: 0.06057, refer: 0.624419 }, pneumonia: { probability: 0.03, screenOut: 0.056074, refer: 0.477053 } }} />;
     case 'result-low': return <Result zone="low_risk" zones={{ tb: 'low_risk', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop} />;
+    case 'review': return <main className="screen"><div className="body pane" style={{ gap: 20 }}><Review db={null as unknown as IDBDatabase} c={previewCase} appZone="low_risk" allowed onSaved={noop} /></div></main>;
+    case 'reviewed': return <main className="screen"><div className="body pane" style={{ gap: 20 }}><Review db={null as unknown as IDBDatabase} c={{ ...previewCase, reviews: [{ id: 'r', zone: 'refer_now' as const, note: 'Opacity, upper left.', at: '', state: 'sent' as const }] }} appZone="low_risk" allowed onSaved={noop} /></div></main>;
     case 'under15': return <Blocked title={t('under15_title')} body={t('under15_body')} action={t('under15_back')} onAction={noop} />;
     default: return <Blocked title={t('not_ready_title')} body={t('not_ready_pending')} />;
   }

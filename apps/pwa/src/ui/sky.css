@@ -629,3 +629,4 @@ svg.map:active { cursor: grabbing; }
 .rv-warn { grid-column: 1 / -1; color: var(--zone-refer-ink); }
 
 .about-list { margin: 0; padding-left: 22px; display: grid; gap: 12px; list-style: disc; }
+.btn-danger { background: #fff; color: var(--zone-refer-ink); box-shadow: inset 0 0 0 1px var(--zone-refer-ink); }

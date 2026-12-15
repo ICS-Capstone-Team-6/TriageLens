@@ -627,3 +627,6 @@ svg.map:active { cursor: grabbing; }
 .flag-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.01em; vertical-align: 0.1em; white-space: nowrap; }
 .flag-tag svg { flex: none; }
 .rv-warn { grid-column: 1 / -1; color: var(--zone-refer-ink); }
+
+.about-list { margin: 0; padding-left: 22px; display: grid; gap: 12px; list-style: disc; }
+.btn-danger { background: #fff; color: var(--zone-refer-ink); box-shadow: inset 0 0 0 1px var(--zone-refer-ink); }

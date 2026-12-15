@@ -12,6 +12,7 @@ import { MODEL_RUN, saveScreening, type AgeBand, type InferenceRow } from './lib
 import { backendConfigured, supabase, backendReachable } from './lib/supabase';
 import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches, type EndAction } from './lib/session';
 import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Symptom, type Zone } from './lib/triage';
+import { About } from './screens/About';
 import { Monitor } from './screens/Monitor';
 import { Home, useOnline } from './screens/Home';
 import { Start } from './screens/Start';
@@ -52,7 +53,7 @@ export interface DemoHooks {
   client: { init(): Promise<Ready>; screen(file: Blob, onProgress: (step: 1 | 2) => void): Promise<Screened> };
   thresholds: ConditionThresholds;
   sha: string;
-  record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) => void;
+  record: (s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number, extra?: { conditionZones: Record<Condition, Zone>; symptoms: Symptom[] | null }) => void;
   rows: InferenceRow[];
   banner: React.ReactNode;
   referral: ReferralDeps;
@@ -65,8 +66,8 @@ export interface DemoHooks {
   consult: ConsultDeps;
 }
 
-type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start';
-const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan' };
+type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start' | 'about';
+const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan', '#/about': 'about' };
 function routeOf(hash: string): Route {
   return ROUTES[hash] ?? 'start';
 }
@@ -296,7 +297,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
     const cam = demo ? demo.cam(r) : camFor(r, camHead.current);
     const record = { ageBand: age, screened: r, zone, probability, pneumoniaProbability, conditionZones: zones.conditions, imageZones: fromImage.conditions, symptoms, thresholdsVersion: thresholds.thresholds.tb.version, modelSha256: model.modelSha256, totalMs };
     if (demo) {
-      demo.record(r, zone, probability, pneumoniaProbability, totalMs);
+      demo.record(r, zone, probability, pneumoniaProbability, totalMs, { conditionZones: zones.conditions, symptoms });
       return setView(zone === 'retake' ? { name: 'retake', reason: r.quality.reason ?? 'blank' } : { name: 'result', zone, zones: resultZones, saved: null, probability, pneumoniaProbability, caseId, caseCode, image: file, cam, timings: r.timings, totalMs, threads: r.threads, symptoms, raised });
     }
     if (zone === 'retake') {
@@ -327,6 +328,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
   if (!demo && backendConfigured && signedIn === null) return null;
   if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
+  if (route === 'about') return <About onBack={() => go('#/')} versions={t('versions', versionsNow())} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
   if (route === 'cases') return <Cases db={db} reviewer={reviewer} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;

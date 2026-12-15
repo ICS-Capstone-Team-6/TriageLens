@@ -20,6 +20,15 @@ describe('Start', () => {
     expect(r.text()).not.toContain(t('start_ai'));
   });
 
+  it('links to About and limits', async () => {
+    const pick = vi.fn();
+    r = await render(<Start onSignOut={null} tabs={[]} online clinician={false} onPick={pick} />);
+    const link = [...r.el.querySelectorAll('a')].find((a) => a.getAttribute('href') === '#/about') as HTMLAnchorElement;
+    expect(link.textContent).toBe(t('about_link'));
+    await r.click(link);
+    expect(pick).toHaveBeenCalledWith('#/about');
+  });
+
   it('says dictation works offline when there is no connection', async () => {
     r = await render(<Start onSignOut={null} tabs={[]} online={false} clinician onPick={() => {}} />);
     expect(r.text()).toContain(t('start_dictate_off'));

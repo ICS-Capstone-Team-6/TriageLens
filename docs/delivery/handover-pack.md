@@ -16,10 +16,10 @@ Owner: Micheal (project manager). Support: Kweku. Status: skeleton, fill at the 
 | Two-task model artifact | Hosted: https://triagelens-model-host.vercel.app/efficientnet_lite0_multitask_seed2_20261208T012008Z_fp32.onnx | Live. SHA-256 `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1`, 12.83 MB |
 | Thresholds file | [thresholds-multitask.json](../../apps/pwa/public/config/thresholds-multitask.json) | v2-multitask, `status` set, model SHA matches the hosted model |
 | Backend | Supabase project; see [TEAM_HANDOFF.md](../../supabase/TEAM_HANDOFF.md) | Live |
-| Report: ML methods and results (E14-01) | PR #173 / TODO: final link | TODO |
-| Report: system design, HCI and safety (E14-03) | TODO | TODO |
-| Model card (E11-03) | PR #174 / TODO: final link | TODO |
-| Safety case and hazard log (E12-04) | [safety-case.md](../safety/safety-case.md) (draft, unsigned), [hazard-log.md](../safety/hazard-log.md) | TODO: owner signs section 5; close or accept each hazard |
+| Report: ML methods and results (E14-01) | [ml-methods-results.md](../report/ml-methods-results.md) | Merged (PR #173) |
+| Report: system design, HCI and safety (E14-03) | [system-design-hci-safety.md](../report/system-design-hci-safety.md) | Draft merged (PR #182). Owner to read and edit; usability numbers not available (no IRB approval) |
+| Model card (E11-03) | [cxr-tb-pneu-multitask-seed2.md](../model-cards/cxr-tb-pneu-multitask-seed2.md) | Merged (PR #174) |
+| Safety case and hazard log (E12-04) | [safety-case.md](../safety/safety-case.md) (draft, unsigned), [hazard-log.md](../safety/hazard-log.md) | Dispositions chosen 15 Dec 2026: 2 mitigated, 16 accepted for demonstration only, 12 open (safety case section 4). TODO: owner signs section 5 |
 | Demo video and script (E14-04) | [demo-script.md](demo-script.md); video TODO (link) | Script drafted. Video, two rehearsals and backup recording TODO |
 | User guide and developer docs (E14-05) | [health-worker-quick-guide.md](health-worker-quick-guide.md), [apps/pwa/README.md](../../apps/pwa/README.md) | Guide drafted. TODO: newcomer test |
 | Operations runbook (E14-02) | [runbook/README.md](../runbook/README.md) | TODO: fill deploy, rollback, keys, backup |
@@ -79,7 +79,7 @@ py -3 scripts/check_links.py
 | Phone photos | Photo test set (E1-05) and photo robustness (E7-01, E7-02) not done | model card | Report as not measured |
 | Shape shortcut | The two-task TB score still follows image shape (aspect ratio alone AUROC 0.697 on validation) | model card (PR #174), ADR-16 | Report as a limit |
 | Symptoms | The symptom list (WHO four: cough, fever, night sweats, weight loss) is not confirmed by a clinician | ADR-33 | Get clinician confirmation |
-| Monitoring | Per-condition zone counts (TB and pneumonia) and the symptom question are shown; the score chart and CSV stay TB-only, so pneumonia probability drift is not charted. The H4 hazard evidence and the monitoring runbook limit line still describe the page as TB-only | `apps/pwa/src/lib/monitor.ts`, [monitoring.md](../runbook/monitoring.md) | TODO: update the two stale lines or add a pneumonia chart |
+| Monitoring | Per-condition zone counts (TB and pneumonia) and the symptom question are shown; the score chart and CSV stay TB-only, so pneumonia probability drift is not charted. The H4 hazard evidence and the monitoring runbook now say so | `apps/pwa/src/lib/monitor.ts`, [monitoring.md](../runbook/monitoring.md) | Optional: add a pneumonia score chart |
 | Thresholds signature | `signature` is null; signing deferred to E2-05 | ADR-27, ADR-31, hazard H7 | TODO |
 | Offline | Checked in Chrome on the HTTPS web app (reload and airplane mode, 14 Dec; re-check after the 15 Dec changes). Not verified in the APK; a screening done offline is not sent to the server later; sync outbox (E9-02) and offline PIN (E9-03) are not delivered | [android-apk.md](../runbook/android-apk.md) | Demo on the web app; state the gap |
 | Scope | Eye screening (DR) not delivered | ADR-32 | State in report and demo |

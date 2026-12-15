@@ -98,5 +98,6 @@ Rehearse the whole live demo twice, offline, on the same phone and laptop that w
 - [ ] Backup recording ready on laptop and USB.
 - [ ] Monitoring screenshot/slide ready (or venue internet checked and Monitoring opened once).
 - [ ] Demo phone charged and airplane-mode test repeated on the morning of the presentation.
+- [ ] Signed in just before the demo. An online phone signs out after 15 idle minutes (ADR-34), so sign in again, wait for "Fill the frame with the film", then go offline. Sign in again before recording the video.
 - [ ] Current build re-checked on the phone after the 15 Dec changes (symptom question, About and limits screen, monitoring).
 - [ ] Data statement slide and demonstration-only line checked.

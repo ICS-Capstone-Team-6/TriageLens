@@ -150,13 +150,17 @@ export function Sheet({ label, onClose, children }: { label: string; onClose: ()
   const ref = useRef<HTMLElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const { panel, grip } = useSwipeDown<HTMLElement>(onClose, true, scrim);
+  // Callers pass a new onClose on every render. Focus moves only when the sheet opens and closes,
+  // never on a re-render, or each keystroke in the sheet would take focus off the field.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     addEventListener('keydown', onKey);
     return () => { removeEventListener('keydown', onKey); opener?.focus?.(); };
-  }, [onClose]);
+  }, []);
   return (
     <>
       <div className="scrim" ref={scrim} onClick={onClose} aria-hidden="true" />

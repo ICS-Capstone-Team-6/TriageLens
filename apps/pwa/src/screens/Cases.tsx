@@ -9,6 +9,7 @@ import { raisedZone, Review } from './Review';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Camera, Folder, Search, ZoneIcon } from '../ui/icons';
 import { Empty, Facts, TopBar, useWide, ZoneRow } from '../ui/kit';
+import { useStorageWarning } from '../lib/storage';
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const whenLong = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -99,6 +100,7 @@ export function Cases({ db, onScreen, dock, reviewer = false }: { db: IDBDatabas
   const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const storage = useStorageWarning();
 
   useEffect(() => {
     if (!db || db === 'unavailable') return;
@@ -134,6 +136,7 @@ export function Cases({ db, onScreen, dock, reviewer = false }: { db: IDBDatabas
     <Empty tone="problem" role="alert" icon={<AlertCircle size={26} />} title={t('cases_unavailable_title')} body={t('cases_unavailable')} />
   ) : (
     <>
+      {storage && <p className="notice notice-warn" role="status">{t(storage === 'low' ? 'storage_low' : 'storage_not_kept')}</p>}
       {(total > 0 || q) && (
         <label className="search">
           <span className="sr">{t('cases_search_label')}</span>
@@ -156,6 +159,7 @@ export function Cases({ db, onScreen, dock, reviewer = false }: { db: IDBDatabas
       ) : (
         <>
           {!q && <p className="t-cap" role="status">{total === 1 ? t('cases_count_one') : t('cases_count', { n: total })}</p>}
+          {!q && <p className="t-cap">{t('storage_only_phone')}</p>}
           <ul className="list" aria-label={t('cases_title')}>
             {cases.map((c) => (
               <li key={c.id}>

@@ -7,6 +7,7 @@ import { alerts } from '../lib/alerts';
 import { loadReviewStats, type ReviewStats } from '../lib/review';
 import { t, type StringKey } from '../strings';
 import { Mark } from '../ui/icons';
+import { SYMPTOMS } from '../lib/triage';
 
 const fmt = (v: number | null, d = 2) => (v == null ? '–' : v.toFixed(d));
 
@@ -148,6 +149,31 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
                   <div><dt>{t('v_preprocess')}</dt><dd>{s.versions.preprocess.join(', ') || '–'}</dd></div>
                   <div><dt>{t('v_build')}</dt><dd>{s.versions.build.join(', ') || '–'}</dd></div>
                 </dl>
+              </section>
+            </div>
+
+            <div className="grid2">
+              <section className="card">
+                <h2>{t('cond_title')}</h2>
+                <dl className="facts num">
+                  {(['tb', 'pneumonia'] as const).map((c) => (
+                    <div key={c}>
+                      <dt>{t(`cond_${c}` as StringKey)}</dt>
+                      <dd>{t('zone_refer_now')} {s.conditions[c].refer_now} · {t('zone_unsure')} {s.conditions[c].unsure} · {t('zone_low_risk')} {s.conditions[c].low_risk}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <span className="t-small">{t('cond_note')}</span>
+              </section>
+              <section className="card">
+                <h2>{t('sym_title')}</h2>
+                <dl className="facts num">
+                  <div><dt>{t('sym_answered')}</dt><dd>{s.symptoms.answered}</dd></div>
+                  <div><dt>{t('sym_not_asked')}</dt><dd>{s.symptoms.notAsked}</dd></div>
+                  <div><dt>{t('sym_any')}</dt><dd>{s.symptoms.anyTicked}</dd></div>
+                  {SYMPTOMS.map((k) => <div key={k}><dt>{t(`symptom_${k}` as StringKey)}</dt><dd>{s.symptoms.ticked[k]}</dd></div>)}
+                </dl>
+                <span className="t-small">{t('sym_note')}</span>
               </section>
             </div>
 

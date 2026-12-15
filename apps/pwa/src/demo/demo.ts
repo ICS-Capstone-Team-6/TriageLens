@@ -5,7 +5,7 @@
 import type { Ready } from '../inference/client';
 import type { Screened } from '../inference/messages';
 import type { InferenceRow } from '../lib/records';
-import type { ConditionThresholds, Zone } from '../lib/triage';
+import { SYMPTOMS, type Condition, type ConditionThresholds, type Symptom, type Zone } from '../lib/triage';
 
 export type DemoOutcome = 'refer_now' | 'unsure' | 'low_risk' | 'retake';
 
@@ -62,7 +62,7 @@ export class DemoClient {
 }
 
 /** Keeps demo screenings in memory so the monitoring page has something to show. */
-export function recordDemo(s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number) {
+export function recordDemo(s: Screened, zone: Zone, probability: number | null, pneumoniaProbability: number | null, totalMs: number, extra?: { conditionZones: Record<Condition, Zone>; symptoms: Symptom[] | null }) {
   demoRows.unshift({
     id: crypto.randomUUID(),
     created_at: new Date().toISOString(),
@@ -76,7 +76,10 @@ export function recordDemo(s: Screened, zone: Zone, probability: number | null, 
       pneumonia_logit: s.pneumoniaLogit,
       pneumonia_probability: pneumoniaProbability,
       input_stats: s.stats as unknown as Record<string, number> | null,
+      ...(extra ? { condition_zones: extra.conditionZones } : {}),
     },
+    // Not asked stays an empty object, as the real record does.
+    symptoms: extra?.symptoms ? Object.fromEntries(SYMPTOMS.map((k) => [k, extra.symptoms!.includes(k)])) : {},
     quality_scores: { passed: s.quality.passed, reason: s.quality.reason },
     device_info: { preprocess: s.preprocess, app_build: 'demo' },
   });

@@ -90,3 +90,38 @@ describe('toCsv', () => {
     expect(lines[1]).toContain('refer_now');
   });
 });
+
+describe('summarize: by condition and symptoms', () => {
+  const withZones = (tb: string, pn: string, symptoms?: Record<string, boolean> | null, zone: InferenceRow['zone'] = 'unsure') => {
+    const r = row({ zone });
+    r.outputs.condition_zones = { tb, pneumonia: pn };
+    r.symptoms = symptoms;
+    return r;
+  };
+
+  it('counts each condition on its own', () => {
+    const s = summarize([withZones('refer_now', 'low_risk'), withZones('unsure', 'unsure'), withZones('low_risk', 'low_risk', undefined, 'low_risk')], null);
+    expect(s.conditions.tb).toEqual({ refer_now: 1, unsure: 1, low_risk: 1 });
+    expect(s.conditions.pneumonia).toEqual({ refer_now: 0, unsure: 1, low_risk: 2 });
+  });
+
+  it('leaves out records that carry no condition zones and quality failures', () => {
+    const old = row({});
+    const failed = withZones('refer_now', 'refer_now', undefined, 'retake');
+    const s = summarize([old, failed], null);
+    expect(s.conditions.tb).toEqual({ refer_now: 0, unsure: 0, low_risk: 0 });
+  });
+
+  it('keeps "not asked" apart from "none ticked"', () => {
+    const s = summarize([
+      withZones('unsure', 'unsure', {}),
+      withZones('unsure', 'unsure', null),
+      withZones('unsure', 'unsure', { cough: false, fever: false, night_sweats: false, weight_loss: false }),
+      withZones('unsure', 'unsure', { cough: true, fever: false, night_sweats: true, weight_loss: false }),
+    ], null);
+    expect(s.symptoms.notAsked).toBe(2);
+    expect(s.symptoms.answered).toBe(2);
+    expect(s.symptoms.anyTicked).toBe(1);
+    expect(s.symptoms.ticked).toEqual({ cough: 1, fever: 0, night_sweats: 1, weight_loss: 0 });
+  });
+});

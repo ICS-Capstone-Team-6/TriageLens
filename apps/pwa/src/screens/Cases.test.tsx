@@ -124,3 +124,47 @@ it('a Low risk still waiting on the symptom question shows no zone, in the list 
   expect(r.text()).not.toContain(t('symptoms_not_asked'));
 });
 
+
+describe('Cases: storage note (H9)', () => {
+  const setStorage = (storage: unknown) => Object.defineProperty(navigator, 'storage', { value: storage, configurable: true });
+  afterEach(() => { Reflect.deleteProperty(navigator, 'storage'); });
+
+  it('tells the worker that saved cases are only on this phone', async () => {
+    const { db } = await dbWith(['result', 'unsure']);
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    expect(r.text()).toContain(t('storage_only_phone'));
+    expect(r.text()).not.toContain(t('storage_low'));
+  });
+
+  it('warns when the phone is nearly out of space', async () => {
+    setStorage({ persisted: async () => true, estimate: async () => ({ usage: 990, quota: 1000 }) });
+    const { db } = await dbWith(['result', 'unsure']);
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    expect(r.text()).toContain(t('storage_low'));
+  });
+
+  it('warns when the browser may clear the data', async () => {
+    setStorage({ persisted: async () => false, estimate: async () => ({ usage: 1, quota: 10 ** 12 }) });
+    const { db } = await dbWith(['result', 'unsure']);
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    expect(r.text()).toContain(t('storage_not_kept'));
+  });
+
+  it('warns about space even before the first case is saved', async () => {
+    setStorage({ persisted: async () => true, estimate: async () => ({ usage: 995, quota: 1000 }) });
+    const { db } = await dbWith();
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    expect(r.text()).toContain(t('storage_low'));
+  });
+
+  it('shows no note when there are no cases', async () => {
+    const { db } = await dbWith();
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    expect(r.text()).not.toContain(t('storage_only_phone'));
+  });
+});

@@ -1,8 +1,19 @@
 {
   "status": "set",
   "run_id": "efficientnet_lite0_multitask_seed2_20261208T012008Z",
-  "note": "Partial. Aspect ratio from 20501 training images (431 Shenzhen v2, 20070 RSNA v1), taken from the dataset manifests. Width is left out: 98% of training images are 1024 wide, so it could not show drift. Edge energy, brightness and the TB validation score histogram are not set yet; they need the images and the run. Numbers only.",
-  "score_hist_validation": null,
+  "note": "Training input statistics from 20501 images (431 Shenzhen v2, 20070 RSNA v1) for the two-task run: aspect ratio, edge energy and mean brightness. Width is left out: 98% of training images are 1024 wide, so it could not show drift. TB validation score histogram from 94 validation images. Numbers only; the test split is never read.",
+  "score_hist_validation": [
+    36,
+    7,
+    8,
+    2,
+    3,
+    3,
+    4,
+    5,
+    7,
+    19
+  ],
   "inputs": {
     "aspect_ratio": {
       "edges": [
@@ -13,6 +24,60 @@
       "counts": [
         232,
         20269
+      ]
+    },
+    "edge_energy": {
+      "edges": [
+        0.003427,
+        0.012917,
+        0.01454,
+        0.015689,
+        0.016616,
+        0.017462,
+        0.018259,
+        0.019183,
+        0.020598,
+        0.023356,
+        0.103119
+      ],
+      "counts": [
+        2050,
+        2049,
+        2051,
+        2050,
+        2049,
+        2051,
+        2050,
+        2050,
+        2050,
+        2051
+      ]
+    },
+    "mean_brightness": {
+      "edges": [
+        20.854619,
+        103.867266,
+        109.249814,
+        112.956875,
+        116.840801,
+        121.519277,
+        127.405156,
+        134.532119,
+        146.80792,
+        159.558223,
+        343.828228
+      ],
+      "counts": [
+        2050,
+        2050,
+        2050,
+        2050,
+        2050,
+        2051,
+        2049,
+        2050,
+        2050,
+        2051
       ]
     }
   }

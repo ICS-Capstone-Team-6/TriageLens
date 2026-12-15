@@ -436,12 +436,14 @@ def reference_multitask(run_dir: str):
 
     got = reference_multitask_remote.remote(run_dir)
     n, val = len(got["stats"]["width"]), got["tb_probability"]
+    # Width is left out on purpose: 98% of training images are 1024 wide, so a width PSI
+    # could not show drift (the manifests script and E10-05 make the same choice).
     ref = {
         "status": "set",
         "run_id": Path(run_dir).name,
-        "note": f"Training input statistics from {n} images; TB validation scores from {len(val)} images. Numbers only.",
+        "note": f"Training input statistics from {n} images; TB validation scores from {len(val)} images. Width left out (98% of training images are 1024 wide). Numbers only.",
         "score_hist_validation": [int(c) for c in np.histogram(np.clip(val, 0, 1), bins=10, range=(0, 1))[0]],
-        "inputs": {k: decile_bins(got["stats"][k]) for k in STATS},
+        "inputs": {k: decile_bins(got["stats"][k]) for k in STATS if k != "width"},
     }
     out = REPO / "apps" / "pwa" / "public" / "config" / "reference.json"
     out.write_text(json.dumps(ref, indent=2) + "\n")

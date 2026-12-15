@@ -101,7 +101,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [sprints/sprint-04.md](sprints/sprint-04.md) | Sprint 4 plan, gate, review, retro, workload, velocity | Micheal | Living |
 | [sprints/board-snapshot-2026-10-16.csv](sprints/board-snapshot-2026-10-16.csv) | First board snapshot, taken after setup | Micheal | Record |
 | [Supabase teammate handoff](../supabase/TEAM_HANDOFF.md) | Live Prosit 2 backend, app accounts, connection and RPC contract | Nana Yaw | Living |
-| [runbook/README.md](runbook/README.md) | Deploy, rollback, keys, model publishing, incidents (placeholders until E14-02) | Nana Yaw | Living |
+| [runbook/README.md](runbook/README.md) | Deploy, rollback and incidents (draft for Nana Yaw to check); keys, model publishing and backups still to write | Nana Yaw | Living |
 | [process/README.md](process/README.md) | How the team works with its tools | Micheal | Living |
 | [process/claude-code-setup.md](process/claude-code-setup.md) | What Claude Code loads, when, and who updates it | Kweku | Living |
 | [process/skills-and-agents.md](process/skills-and-agents.md) | Every Claude Code skill and agent, and how to use /sprint-ops and /board-sync | Kweku | Living |
@@ -126,5 +126,6 @@ Each folder has a `README.md` with its purpose, owner, and what must not go in i
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [adr/0021-android-test-apks.md](adr/0021-android-test-apks.md) | Proposed Android test packaging decision | Nana Yaw | Living |
+| [runbook/monitoring.md](runbook/monitoring.md) | Monitoring signals, alert lines, actions and the drift reference | Nana Yaw | Living |
 | [runbook/android-apk.md](runbook/android-apk.md) | Build, download, signing and device checks | Nana Yaw | Living |
 | [runbook/frozen-tb-checkpoint.md](runbook/frozen-tb-checkpoint.md) | Frozen TB checkpoint: run ID, hash, settings, preprocessing, how to load and build on it (E2-03) | Chelsea | Living |

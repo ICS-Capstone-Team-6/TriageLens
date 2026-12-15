@@ -1,7 +1,19 @@
 {
-  "status": "pending",
-  "note": "Chelsea fills this with scripts/make_reference.py: the validation score histogram for the frozen run and training input-statistic histograms (same definitions as src/lib/stats.ts). Until then the monitoring page shows live numbers only.",
-  "run_id": "efficientnet_lite0_seed1_20261021T114608Z",
+  "status": "set",
+  "run_id": "efficientnet_lite0_multitask_seed2_20261208T012008Z",
+  "note": "Partial. Aspect ratio from 20501 training images (431 Shenzhen v2, 20070 RSNA v1), taken from the dataset manifests. Width is left out: 98% of training images are 1024 wide, so it could not show drift. Edge energy, brightness and the TB validation score histogram are not set yet; they need the images and the run. Numbers only.",
   "score_hist_validation": null,
-  "inputs": null
+  "inputs": {
+    "aspect_ratio": {
+      "edges": [
+        0.393498,
+        1.0,
+        1.940302
+      ],
+      "counts": [
+        232,
+        20269
+      ]
+    }
+  }
 }

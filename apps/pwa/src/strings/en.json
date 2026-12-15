@@ -92,7 +92,7 @@
   "dev_score_pneumonia": "Development build only: pneumonia score {p}. Low risk below {so}, Refer now at {ref} or above. Not shown in the real app.",
   "dev_timings": "Development build only: {total} ms from image to result. Decode {decode} ms, quality {quality} ms, prepare {preprocess} ms, model {model} ms on {threads} thread(s). Budgets: image to result 5000 ms, quality 300 ms, model 2500 ms.",
   "monitor_link": "Monitoring",
-  "monitor_title": "Is the TB model still seeing what it was trained on?",
+  "monitor_title": "Is the model still seeing what it was trained on?",
   "monitor_loading": "Loading records…",
   "monitor_none": "No records yet. The first screening after deploy appears here. Each record holds numbers only: no image, no name, no patient ID.",
   "monitor_failed": "Could not load records. Check that you are signed in.",
@@ -783,5 +783,6 @@
   "case_delete_failed": "The case could not be deleted. Try again.",
   "case_deleted": "Case {code} was deleted from this phone.",
   "case_delete_unanswered": "The symptom question on this case was not answered. Make sure the person has been referred or followed up before you delete it.",
-  "case_delete_reviewed": "A reviewer said {zone} on this case. Make sure the person has been referred or followed up before you delete it."
+  "case_delete_reviewed": "A reviewer said {zone} on this case. Make sure the person has been referred or followed up before you delete it.",
+  "drift_partial": "Only image shape has a training reference so far. The other rows show the live median."
 }

@@ -26,7 +26,7 @@ function Scanner() {
   );
 }
 
-export function SignIn({ onSignIn, error }: { onSignIn: (email: string, password: string) => Promise<void>; error: string | null }) {
+export function SignIn({ onSignIn, error, note = null }: { onSignIn: (email: string, password: string) => Promise<void>; error: string | null; note?: string | null }) {
   const [sheet, setSheet] = useState<'none' | 'signin' | 'help'>('none');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,6 +47,7 @@ export function SignIn({ onSignIn, error }: { onSignIn: (email: string, password
         <p className="t-lead" style={{ color: 'var(--ink)' }}>{t('welcome_to')}</p>
         <h1 style={{ fontSize: 48, lineHeight: .95, letterSpacing: '-.045em', fontWeight: 600 }}>{t('app_name')}</h1>
         <p className="t-lead">{t('welcome_body')}</p>
+        {note && <p className="t-strong" role="status">{note}</p>}
       </div>
       <Scanner />
       <div className="foot" style={{ position: 'static', background: 'none' }}>

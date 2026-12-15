@@ -47,7 +47,7 @@ export function Preview({ name }: { name: string }) {
   switch (name) {
     case 'signin': return <SignIn onSignIn={async () => {}} error={null} />;
     case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady onMonitor={noop} onSignOut={noop} backendNote={false} tabs={[{ id: 'screen', href: '#/' }, { id: 'referrals', href: '#/referrals' }]} />;
-    case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} />;
+    case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} onSignOut={noop} />;
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;
     case 'symptoms': return <Symptoms ticked={['cough']} carried about="Age 35-44 · TL-7K3MPQ" onChange={noop} onDone={noop} />;

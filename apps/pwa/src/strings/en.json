@@ -353,7 +353,7 @@
   "online": "Online",
   "offline": "Offline",
   "hint_loading": "Getting the model ready",
-  "hint_age": "Slide to the age band, then take the photo",
+  "hint_age": "Slide to an age (15 and over), then take the photo",
   "hint_ready": "Fill the frame with the film",
   "cam_denied": "The camera is off for this app. Allow it in the phone's settings, or tap the shutter to use the phone's camera.",
   "cam_unavailable": "The live camera could not start. Tap the shutter to use the phone's camera.",
@@ -695,5 +695,8 @@
   "symptoms_new_person": "New person, clear ticks",
   "status_unanswered": "Question not answered",
   "case_no_result_unanswered": "The symptom question was not answered, so there is no result. Screen this person again, or refer.",
-  "symptoms_unanswered": "Question not answered"
+  "symptoms_unanswered": "Question not answered",
+  "upload_short": "Upload",
+  "sign_out_offline": "You are offline. If you sign out, you cannot screen again until this phone has internet. Sign out now?",
+  "signed_out_idle": "Signed out after 15 minutes without use. Sign in again."
 }

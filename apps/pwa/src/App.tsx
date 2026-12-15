@@ -9,7 +9,7 @@ import { loadMultiThresholds, type MultiThresholdsState } from './lib/config';
 import { PREPROCESS_VERSION } from './lib/preprocess';
 import type { RetakeReason } from './lib/quality';
 import { MODEL_RUN, saveScreening, type AgeBand, type InferenceRow } from './lib/records';
-import { backendConfigured, supabase } from './lib/supabase';
+import { backendConfigured, supabase, backendReachable } from './lib/supabase';
 import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches, type EndAction } from './lib/session';
 import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Symptom, type Zone } from './lib/triage';
 import { Monitor } from './screens/Monitor';
@@ -32,6 +32,7 @@ import { Facility } from './screens/Facility';
 import { canReceiveImages, loadDirectory, loadOwnFacilityId, sendReferral, shareImage, type CamForShare } from './lib/referral/api';
 import { computeCam, loadCamHead, normalizeCam, type CamHead } from './lib/heatmap';
 import { forgetKeys } from './lib/referral/keys';
+import { clearActive, markActive, useIdleSignOut } from './lib/idle';
 import type { Screened as ScreenedMsg } from './inference/messages';
 import { t } from './strings';
 import { Dock, type Tab } from './ui/kit';
@@ -169,7 +170,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
       // so the next worker never sees them (H29).
       const { data } = supabase.auth.onAuthStateChange((_e, next) => {
         const id = next?.user?.id ?? null;
-        if (!next) clearDraft();
+        if (!next) { clearDraft(); clearActive(); }
         if (user.current && user.current !== id) {
           session.current += 1;
           carried.current = null;
@@ -192,15 +193,27 @@ export function App({ demo }: { demo?: DemoHooks }) {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) return;
+    markActive();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return setSignInError(t('signin_failed'));
     const { data: profile } = await supabase.from('profiles').select('facility_id').single();
     if (!profile?.facility_id) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: 'local' });
       return setSignInError(t('no_clinic'));
     }
     setSignInError(null);
+    setIdleOut(false);
   }, []);
+
+  // Sign out clears this phone without needing the network.
+  const endSession = useCallback(() => {
+    clearDraft();
+    void forgetKeys();
+    void supabase?.auth.signOut({ scope: 'local' });
+  }, []);
+  const [idleOut, setIdleOut] = useState(false);
+  const idleSignOut = useCallback(() => { setIdleOut(true); endSession(); }, [endSession]);
+  useIdleSignOut(Boolean(supabase && signedIn && !demo), idleSignOut, backendReachable);
 
   const go = (hash: string) => { location.hash = hash; };
   const online = useOnline();
@@ -307,11 +320,17 @@ export function App({ demo }: { demo?: DemoHooks }) {
   function renderScreen() {
   if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
   if (!demo && backendConfigured && signedIn === null) return null;
-  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} />;
+  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
   if (route === 'cases') return <Cases db={db} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
-  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} />;
+  // Signing out clears this phone without the network. Signing in again needs it, so ask first
+  // when offline: an accidental tap would stop screening until there is a connection.
+  const signOut = supabase && !demo ? () => {
+    if (!navigator.onLine && !window.confirm(t('sign_out_offline'))) return;
+    endSession();
+  } : null;
+  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} onSignOut={signOut} />;
   if (route === 'consult') {
     const dir = demo ? demo.referral : realReferral;
     return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} onScan={() => go('#/scan')} />;
@@ -414,7 +433,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
           modelReady={typeof model === 'object'}
           onMonitor={() => go('#/monitor')}
           tabs={tabs}
-          onSignOut={supabase && !demo ? () => { clearDraft(); void forgetKeys(); void supabase!.auth.signOut(); } : null}
+          onSignOut={signOut}
           backendNote={!backendConfigured && !demo}
           demo={Boolean(demo)}
         />

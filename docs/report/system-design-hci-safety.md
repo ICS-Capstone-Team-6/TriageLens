@@ -228,7 +228,7 @@ Every result says "Screening support only. A clinician decides." The worker deci
 
 ### 4.5 Monitoring and response
 
-The monitoring page shows screenings, quality failures, model time on phones, image preparation mismatches, the score distribution, the zone mix, versions in use, drift against the training images, and reviewer agreement. A warning shows at set lines, and the [signal table](../runbook/monitoring.md) says what the team does about each. Only model time (TRD) and drift (PSI 0.2) come from our documents; the others are team choices made on 15 Dec, not clinical standards. **Nothing is automatic:** the warning reaches whoever opens the page. **Not yet working:** the drift check covers image shape only, from the dataset manifests (edge energy, brightness and the score histogram need the images and the training run, which were not found on the Modal volumes on 15 Dec); the review counts need a database change applied to the live project ([issue #181](https://github.com/ICS-Capstone-Team-6/TriageLens/issues/181)); and there is no real-use data, so the lines are untuned. Phone photos of film are expected to cross the drift line because the training images are digital files.
+The monitoring page shows screenings, quality failures, model time on phones, image preparation mismatches, the score distribution, the zone mix, versions in use, drift against the training images, and reviewer agreement. A warning shows at set lines, and the [signal table](../runbook/monitoring.md) says what the team does about each. Only model time (TRD) and drift (PSI 0.2) come from our documents; the others are team choices made on 15 Dec, not clinical standards. **Nothing is automatic:** the warning reaches whoever opens the page. **Drift reference:** set on 15 Dec 2026 from the two-task run and the training split for aspect ratio, edge energy and mean brightness, with the TB validation score histogram; width is left out on purpose because 98% of training images are 1024 wide. **Not yet working:** the review counts need a database change applied to the live project ([issue #181](https://github.com/ICS-Capstone-Team-6/TriageLens/issues/181)); and there is no real-use data, so the lines are untuned. Phone photos of film are expected to cross the drift line because the training images are digital files.
 
 ### 4.6 Limitations
 
@@ -261,7 +261,7 @@ These are the limits the report must state, with their sources in [safety-case.m
 | Record team agreement on the Proposed ADRs | Team | Next sync |
 | Apply the review migration and mark a reviewer | Nana Yaw | [#181](https://github.com/ICS-Capstone-Team-6/TriageLens/issues/181) |
 | Confirm access rules and which features are off in production (H6, H14 to H21, H23 to H28) | Nana Yaw | Before G4 |
-| Make `reference.json` for the two-task model | Chelsea | Needs Modal access |
+| Make `reference.json` for the two-task model | Micheal | Done 15 Dec 2026 (two-task Modal run) |
 | Rerun the camera, sign-in and offline checks on the latest build, on a phone | Kweku | Before G4 |
 | Fix the demo script and guide for the symptom question and the limits | Micheal | [#176](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/176) |
 | Say plainly that no usability sessions took place, and tell the supervisor | Kweku | Before G4 |

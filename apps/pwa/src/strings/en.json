@@ -784,5 +784,5 @@
   "case_deleted": "Case {code} was deleted from this phone.",
   "case_delete_unanswered": "The symptom question on this case was not answered. Make sure the person has been referred or followed up before you delete it.",
   "case_delete_reviewed": "A reviewer said {zone} on this case. Make sure the person has been referred or followed up before you delete it.",
-  "drift_partial": "Only image shape has a training reference so far. The other rows show the live median."
+  "drift_partial": "Some drift rows have no training reference; they show the live median instead of PSI."
 }

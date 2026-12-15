@@ -148,25 +148,26 @@ describe('summarize: by condition and symptoms', () => {
   });
 });
 
-describe('the shipped partial reference (aspect ratio only)', () => {
+describe('the shipped drift reference (two-task run)', () => {
   const ref = JSON.parse(readFileSync(new URL('../../public/config/reference.json', import.meta.url), 'utf8')) as Reference & { run_id: string };
   const live = (ar: number, n = 40) => Array.from({ length: n }, () => row({ ar }));
 
-  it('is set, for the two-task run, with aspect ratio and nothing it cannot back', () => {
+  it('is set, for the two-task run, with shape, texture, brightness and the validation score histogram', () => {
     expect(ref.status).toBe('set');
     expect(ref.run_id).toBe('efficientnet_lite0_multitask_seed2_20261208T012008Z');
-    expect(Object.keys(ref.inputs ?? {})).toEqual(['aspect_ratio']);
-    expect(ref.score_hist_validation).toBeNull();
+    expect(Object.keys(ref.inputs ?? {}).sort()).toEqual(['aspect_ratio', 'edge_energy', 'mean_brightness']);
+    expect(ref.score_hist_validation).toHaveLength(10);
+    expect(ref.score_hist_validation!.reduce((a, b) => a + b, 0)).toBe(94);
   });
 
-  it('compares shape only, and leaves the other statistics as live medians', () => {
+  it('compares shape, texture and brightness; width stays a live median on purpose', () => {
     const s = summarize(live(1), ref);
     const by = Object.fromEntries(s.drift.map((d) => [d.stat, d.psi]));
     expect(by.aspect_ratio).not.toBeNull();
-    expect(by.edge_energy).toBeNull();
-    expect(by.mean_brightness).toBeNull();
+    expect(by.edge_energy).not.toBeNull();
+    expect(by.mean_brightness).not.toBeNull();
     expect(by.width).toBeNull();
-    expect(s.refHist).toBeNull();
+    expect(s.refHist).toHaveLength(10);
   });
 
   it('stays quiet for square images like the training films', () => {

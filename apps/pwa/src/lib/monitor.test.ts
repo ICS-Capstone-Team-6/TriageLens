@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { binByEdges, summarize, toCsv, type Reference } from './monitor';
+import { binByEdges, summarize, symptomCell, toCsv, type Reference } from './monitor';
 import type { InferenceRow } from './records';
 
 function row(p: Partial<InferenceRow> & { prob?: number | null; ar?: number }): InferenceRow {
@@ -91,6 +92,27 @@ describe('toCsv', () => {
   });
 });
 
+describe('toCsv: conditions and symptoms', () => {
+  it('writes each condition zone and keeps not asked apart from none', () => {
+    const r = row({ zone: 'unsure' });
+    r.outputs.condition_zones = { tb: 'unsure', pneumonia: 'low_risk' };
+    r.symptoms = { cough: true, fever: false, night_sweats: true, weight_loss: false };
+    const lines = toCsv([r]).trim().split('\n');
+    const v = Object.fromEntries(lines[0].split(',').map((k, i) => [k, lines[1].split(',')[i]]));
+    expect(v.tb_zone).toBe('unsure');
+    expect(v.pneumonia_zone).toBe('low_risk');
+    expect(v.symptoms).toBe('cough|night_sweats');
+  });
+
+  it('symptomCell: not_asked, none, or the ticked list', () => {
+    expect(symptomCell(undefined)).toBe('not_asked');
+    expect(symptomCell(null)).toBe('not_asked');
+    expect(symptomCell({})).toBe('not_asked');
+    expect(symptomCell({ cough: false, fever: false, night_sweats: false, weight_loss: false })).toBe('none');
+    expect(symptomCell({ cough: false, fever: true, night_sweats: false, weight_loss: false })).toBe('fever');
+  });
+});
+
 describe('summarize: by condition and symptoms', () => {
   const withZones = (tb: string, pn: string, symptoms?: Record<string, boolean> | null, zone: InferenceRow['zone'] = 'unsure') => {
     const r = row({ zone });
@@ -123,5 +145,38 @@ describe('summarize: by condition and symptoms', () => {
     expect(s.symptoms.answered).toBe(2);
     expect(s.symptoms.anyTicked).toBe(1);
     expect(s.symptoms.ticked).toEqual({ cough: 1, fever: 0, night_sweats: 1, weight_loss: 0 });
+  });
+});
+
+describe('the shipped drift reference (two-task run)', () => {
+  const ref = JSON.parse(readFileSync(new URL('../../public/config/reference.json', import.meta.url), 'utf8')) as Reference & { run_id: string };
+  const live = (ar: number, n = 40) => Array.from({ length: n }, () => row({ ar }));
+
+  it('is set, for the two-task run, with shape, texture, brightness and the validation score histogram', () => {
+    expect(ref.status).toBe('set');
+    expect(ref.run_id).toBe('efficientnet_lite0_multitask_seed2_20261208T012008Z');
+    expect(Object.keys(ref.inputs ?? {}).sort()).toEqual(['aspect_ratio', 'edge_energy', 'mean_brightness']);
+    expect(ref.score_hist_validation).toHaveLength(10);
+    expect(ref.score_hist_validation!.reduce((a, b) => a + b, 0)).toBe(94);
+  });
+
+  it('compares shape, texture and brightness; width stays a live median on purpose', () => {
+    const s = summarize(live(1), ref);
+    const by = Object.fromEntries(s.drift.map((d) => [d.stat, d.psi]));
+    expect(by.aspect_ratio).not.toBeNull();
+    expect(by.edge_energy).not.toBeNull();
+    expect(by.mean_brightness).not.toBeNull();
+    expect(by.width).toBeNull();
+    expect(s.refHist).toHaveLength(10);
+  });
+
+  it('stays quiet for square images like the training films', () => {
+    const psi = summarize(live(1), ref).drift.find((d) => d.stat === 'aspect_ratio')!.psi!;
+    expect(psi).toBeLessThan(0.2);
+  });
+
+  it('crosses the drift line for the shape of a typical phone photo', () => {
+    const psi = summarize(live(0.75), ref).drift.find((d) => d.stat === 'aspect_ratio')!.psi!;
+    expect(psi).toBeGreaterThanOrEqual(0.2);
   });
 });

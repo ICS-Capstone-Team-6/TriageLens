@@ -32,6 +32,7 @@ import { Facility } from './screens/Facility';
 import { canReceiveImages, loadDirectory, loadOwnFacilityId, sendReferral, shareImage, type CamForShare } from './lib/referral/api';
 import { computeCam, loadCamHead, normalizeCam, type CamHead } from './lib/heatmap';
 import { forgetKeys } from './lib/referral/keys';
+import { canReview, forgetReviewer } from './lib/review';
 import { clearActive, markActive, useIdleSignOut } from './lib/idle';
 import type { Screened as ScreenedMsg } from './inference/messages';
 import { t } from './strings';
@@ -170,7 +171,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
       // so the next worker never sees them (H29).
       const { data } = supabase.auth.onAuthStateChange((_e, next) => {
         const id = next?.user?.id ?? null;
-        if (!next) { clearDraft(); clearActive(); }
+        if (!next) { clearDraft(); clearActive(); forgetReviewer(); }
         if (user.current && user.current !== id) {
           session.current += 1;
           carried.current = null;
@@ -218,6 +219,11 @@ export function App({ demo }: { demo?: DemoHooks }) {
   const go = (hash: string) => { location.hash = hash; };
   const online = useOnline();
   const consultDeps = demo ? demo.consult : realConsult;
+  const [reviewer, setReviewer] = useState(false);
+  useEffect(() => {
+    if (!signedIn || demo) return setReviewer(false);
+    void canReview().then(setReviewer, () => setReviewer(false));
+  }, [signedIn, demo, online]);
   const [clinician, setClinician] = useState(false);
   useEffect(() => {
     if (!signedIn && !demo) return setClinician(false);
@@ -323,7 +329,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
-  if (route === 'cases') return <Cases db={db} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
+  if (route === 'cases') return <Cases db={db} reviewer={reviewer} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
   // Signing out clears this phone without the network. Signing in again needs it, so ask first
   // when offline: an accidental tap would stop screening until there is a connection.
   const signOut = supabase && !demo ? () => {

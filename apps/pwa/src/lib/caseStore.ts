@@ -34,6 +34,17 @@ export interface CaseResult {
   quality: QualityResult;
 }
 
+/** A clinician's review (E10-01). It never changes `result`. */
+export interface CaseReview {
+  id: string;
+  zone: 'refer_now' | 'unsure' | 'low_risk';
+  note: string;
+  at: string;
+  state: 'sent' | 'not_on_server' | 'unsent';
+  /** User id of the reviewer: only they may send it, or the server would record it as someone else's. */
+  by?: string;
+}
+
 export interface LocalCase {
   id: string;
   code: string;
@@ -43,6 +54,9 @@ export interface LocalCase {
   status: CaseStatus;
   result: CaseResult | null;
   notes: string;
+  /** Every review, oldest first. None is ever removed, so a later lower one cannot hide an
+   * earlier more urgent one. */
+  reviews?: CaseReview[];
   version: number;
   synced: boolean;
 }
@@ -150,6 +164,14 @@ export function addSymptoms(db: IDBDatabase, id: string, result: CaseResult) {
 
 export function setNotes(db: IDBDatabase, id: string, notes: string) {
   return update(db, id, () => ({ notes: notes.slice(0, NOTES_MAX) }));
+}
+
+/** Adds a review, or updates the send state of the one with the same id. */
+export function addReview(db: IDBDatabase, id: string, review: CaseReview) {
+  return update(db, id, (c) => {
+    const all = c.reviews ?? [];
+    return { reviews: all.some((r) => r.id === review.id) ? all.map((r) => (r.id === review.id ? review : r)) : [...all, review] };
+  });
 }
 
 /** Newest first, one page at a time; pass the last case's createdAt to get the next page. */

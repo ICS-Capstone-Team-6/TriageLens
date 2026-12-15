@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { countCases, findByCode, getCase, listCases, NOTES_MAX, PAGE_SIZE, setNotes, type LocalCase } from '../lib/caseStore';
 import { symptomText } from './Flow';
+import { raisedZone, Review } from './Review';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Camera, Folder, Search, ZoneIcon } from '../ui/icons';
 import { Empty, Facts, TopBar, useWide, ZoneRow } from '../ui/kit';
@@ -21,11 +22,17 @@ const statusKey = (c: LocalCase) => (unanswered(c) ? 'unanswered' : c.status ===
 /** One row's state: the zone's icon and words in its ink (colour plus icon plus text), no pill. */
 function RowState({ c }: { c: LocalCase }) {
   const z = zoneOf(c);
+  // A reviewer who is more worried than the app must be seen from the list; a lower review
+  // never replaces the app's result here.
+  const up = raisedZone(z, c.reviews);
+  if (up) {
+    return <span className={`case-state case-${up}`}><ZoneIcon zone={up} size={16} />{t('review_row', { zone: t(`zone_${up}` as StringKey) })}</span>;
+  }
   if (z) return <span className={`case-state case-${z}`}><ZoneIcon zone={z} size={16} />{t(`zone_${z}` as StringKey)}</span>;
   return <span className="case-state">{t(`status_${statusKey(c)}` as StringKey)}</span>;
 }
 
-function CaseView({ db, id, onSaved }: { db: IDBDatabase; id: string; onSaved: (c: LocalCase) => void }) {
+function CaseView({ db, id, allowed, onSaved }: { db: IDBDatabase; id: string; allowed: boolean; onSaved: (c: LocalCase) => void }) {
   const [c, setC] = useState<LocalCase | null | undefined>(undefined);
   const [notes, setNotesText] = useState('');
   const [saved, setSaved] = useState<'idle' | 'ok' | 'failed'>('idle');
@@ -44,12 +51,16 @@ function CaseView({ db, id, onSaved }: { db: IDBDatabase; id: string; onSaved: (
     try { const next = await setNotes(db, c.id, notes); setC(next); onSaved(next); setSaved('ok'); } catch { setSaved('failed'); }
   };
 
+  const review = z && <Review db={db} c={c} appZone={z} allowed={allowed} onSaved={(next) => { setC(next); onSaved(next); }} />;
+  const raised = raisedZone(z, c.reviews);
+
   return (
     <>
       <div className="stack-tight">
         <p className="code-xl">{c.code}</p>
         <p className="t-small num">{whenLong.format(new Date(c.createdAt))}</p>
       </div>
+      {raised && <p className="notice notice-danger" role="alert">{t('review_banner', { zone: t(`zone_${raised}` as StringKey) })}</p>}
       {z ? (
         <section className="stack-tight" aria-label={t(`zone_${z}` as StringKey)}>
           <ZoneRow zone={z} word={t(`zone_${z}` as StringKey)} />
@@ -67,6 +78,7 @@ function CaseView({ db, id, onSaved }: { db: IDBDatabase; id: string; onSaved: (
         ...(c.status === 'result' && c.result?.symptoms !== undefined ? [[t('symptoms_row'), c.result.awaitingSymptoms ? t('symptoms_unanswered') : symptomText(c.result.symptoms)] as [string, string]] : []),
         ...(c.result ? [[t('case_quality'), t(c.result.quality.passed ? 'passed' : 'failed')] as [string, string]] : []),
       ]} />
+      {review}
       <label className="field">{t('notes_label')}
         <textarea className="input" rows={4} maxLength={NOTES_MAX} value={notes} style={{ padding: 14, minHeight: 112, resize: 'vertical' }}
           onChange={(e) => { setNotesText(e.target.value); setSaved('idle'); }} aria-describedby="case-notes-hint" />
@@ -80,7 +92,7 @@ function CaseView({ db, id, onSaved }: { db: IDBDatabase; id: string; onSaved: (
   );
 }
 
-export function Cases({ db, onScreen, dock }: { db: IDBDatabase | null | 'unavailable'; onScreen: () => void; dock?: React.ReactNode }) {
+export function Cases({ db, onScreen, dock, reviewer = false }: { db: IDBDatabase | null | 'unavailable'; onScreen: () => void; dock?: React.ReactNode; reviewer?: boolean }) {
   const wide = useWide();
   const [query, setQuery] = useState('');
   const [cases, setCases] = useState<LocalCase[] | null>(null);
@@ -112,7 +124,7 @@ export function Cases({ db, onScreen, dock }: { db: IDBDatabase | null | 'unavai
     return (
       <main className="screen">
         <TopBar title={t('case_title', { code })} onBack={() => setOpen(null)} />
-        <div className="body pane" style={{ gap: 20, paddingBottom: 48 }}><CaseView db={db} id={open} onSaved={onSaved} /></div>
+        <div className="body pane" style={{ gap: 20, paddingBottom: 48 }}><CaseView db={db} id={open} allowed={reviewer} onSaved={onSaved} /></div>
       </main>
     );
   }
@@ -168,7 +180,7 @@ export function Cases({ db, onScreen, dock }: { db: IDBDatabase | null | 'unavai
           <div className="split-list">{list}</div>
           {wide && db && db !== 'unavailable' && (cases?.length ?? 0) > 0 && (
             <section className="split-detail" aria-live="polite">
-              {open ? <CaseView key={open} db={db} id={open} onSaved={onSaved} />
+              {open ? <CaseView key={open} db={db} id={open} allowed={reviewer} onSaved={onSaved} />
                 : <Empty icon={<Folder size={26} />} title={t('cases_pick_title')} body={t('cases_pick_body')} />}
             </section>
           )}

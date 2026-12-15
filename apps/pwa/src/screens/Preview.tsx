@@ -6,6 +6,7 @@ import { SignIn } from './SignIn';
 import { Start } from './Start';
 import { Consult } from './Consult';
 import { demoConsult } from '../demo/consultDemo';
+import { Review } from './Review';
 import { demoReferral } from '../demo/referralDemo';
 import type { Engine, EngineEvents, EngineId } from '../lib/dictation/speech';
 import { t } from '../strings';
@@ -41,6 +42,7 @@ function scripted(id: EngineId, ev: EngineEvents): Engine {
   };
   return { id, start: async () => { tick(); timer = setInterval(tick, 1400); }, pause: () => clearInterval(timer), resume: () => { timer = setInterval(tick, 1400); }, stop: async () => clearInterval(timer) };
 }
+const previewCase = { id: 'x', code: 'TL-7K3MPQ', createdAt: '', updatedAt: '', ageBand: '35-44' as const, status: 'result' as const, result: null, notes: '', version: 1, synced: false };
 const previewConsult = params.get('role') === 'worker' ? { ...demoConsult, isClinician: async () => false } : demoConsult;
 
 export function Preview({ name }: { name: string }) {
@@ -57,6 +59,8 @@ export function Preview({ name }: { name: string }) {
     case 'result-unsure': return <Result zone="unsure" zones={{ tb: 'unsure', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop}
       devScore={{ tb: { probability: 0.471, screenOut: 0.06057, refer: 0.624419 }, pneumonia: { probability: 0.03, screenOut: 0.056074, refer: 0.477053 } }} />;
     case 'result-low': return <Result zone="low_risk" zones={{ tb: 'low_risk', pneumonia: 'low_risk' }} versions={versions} saved onDone={noop} onRetake={noop} />;
+    case 'review': return <main className="screen"><div className="body pane" style={{ gap: 20 }}><Review db={null as unknown as IDBDatabase} c={previewCase} appZone="low_risk" allowed onSaved={noop} /></div></main>;
+    case 'reviewed': return <main className="screen"><div className="body pane" style={{ gap: 20 }}><Review db={null as unknown as IDBDatabase} c={{ ...previewCase, reviews: [{ id: 'r', zone: 'refer_now' as const, note: 'Opacity, upper left.', at: '', state: 'sent' as const }] }} appZone="low_risk" allowed onSaved={noop} /></div></main>;
     case 'under15': return <Blocked title={t('under15_title')} body={t('under15_body')} action={t('under15_back')} onAction={noop} />;
     default: return <Blocked title={t('not_ready_title')} body={t('not_ready_pending')} />;
   }

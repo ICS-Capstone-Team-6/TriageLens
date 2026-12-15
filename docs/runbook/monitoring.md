@@ -22,13 +22,13 @@ Model time comes from the TRD (2.5 s budget, 4 s floor, TRD 3.4 and 8) and drift
 - The reviewer-miss warning stays on once raised; there is no way to mark it handled. A new miss shows as a higher count.
 - Record signals use the latest 100 records, which only a health worker can read. Review counts use all reviews, across model versions, one per case and reviewer; a miss stays counted.
 - Review signals cover one facility (the signed-in reviewer's or admin's) and only cases that reached the server. Offline screenings are never sent (no upload queue, `E9-02`).
-- The page summarises TB scores only; pneumonia scores are stored but not charted.
+- The score chart is TB only. Pneumonia shows as zone counts and a Not sure share, so pneumonia probability drift is not watched; only its zones and the shared input drift are. The Not sure warning uses the share of case zones, not each condition's own share. The CSV carries each condition's zone and the symptom answers (`not_asked`, `none` or the ticked list); the latest-records table does not. A Not sure that a symptom raised is not told apart from one the image gave (ADR-33).
 - The training films are digital files (RSNA films are square). Phone photos of film are expected to cross the drift line: treat that as a known difference to investigate, not as a new fault. The warning may then stay on, and health workers do not see it.
-- Drift numbers need `public/config/reference.json`, made as below.
+- `public/config/reference.json` is partial: only image shape (aspect ratio) has a training reference, taken from the dataset manifests with `apps/pwa/scripts/make_reference_from_manifests.py`. Width is left out on purpose (98% of training images are 1024 wide). Edge energy, brightness and the TB score histogram stay as live medians until the Modal job below has run.
 
-## Making the drift reference
+## Making the rest of the drift reference
 
-Numbers only come back from Modal: bin counts and edges, no images or IDs. It reads the training and validation splits, never the test split.
+This fills in edge energy, brightness and the validation score histogram. It needs the two-task run folder and the RSNA data on the Modal volumes; on 15 Dec they were not in the `triagelens-runs` and `triagelens-data` volumes the project workspace shows, so ask the ML lead where they are. Numbers only come back from Modal: bin counts and edges, no images or IDs. It reads the training and validation splits, never the test split.
 
 ```sh
 uvx --with numpy --with pillow modal setup   # once, opens a browser

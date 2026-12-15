@@ -109,6 +109,7 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
               <section className="card">
                 <h2>{t('drift_title')}</h2>
                 {s.drift.every((d) => d.psi === null) && <p className="t-small">{t('drift_pending')}</p>}
+                {s.drift.some((d) => d.psi === null) && s.drift.some((d) => d.psi !== null) && <p className="t-small">{t('drift_partial')}</p>}
                 {s.drift.map((d) => (
                   <div key={d.stat} className="stack" style={{ gap: 6 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15 }}>
@@ -156,12 +157,16 @@ export function Monitor({ onBack, rows: given }: { onBack: () => void; rows?: In
               <section className="card">
                 <h2>{t('cond_title')}</h2>
                 <dl className="facts num">
-                  {(['tb', 'pneumonia'] as const).map((c) => (
-                    <div key={c}>
-                      <dt>{t(`cond_${c}` as StringKey)}</dt>
-                      <dd>{t('zone_refer_now')} {s.conditions[c].refer_now} · {t('zone_unsure')} {s.conditions[c].unsure} · {t('zone_low_risk')} {s.conditions[c].low_risk}</dd>
-                    </div>
-                  ))}
+                  {(['tb', 'pneumonia'] as const).map((c) => {
+                    const z = s.conditions[c];
+                    const n = z.refer_now + z.unsure + z.low_risk;
+                    return (
+                      <div key={c}>
+                        <dt>{t(`cond_${c}` as StringKey)}</dt>
+                        <dd>{t('zone_refer_now')} {z.refer_now} · {t('zone_unsure')} {z.unsure}{n ? ` (${Math.round((100 * z.unsure) / n)}%)` : ''} · {t('zone_low_risk')} {z.low_risk}</dd>
+                      </div>
+                    );
+                  })}
                 </dl>
                 <span className="t-small">{t('cond_note')}</span>
               </section>

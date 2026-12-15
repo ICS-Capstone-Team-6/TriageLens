@@ -3,7 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import {
   countCases, createCase, findByCode, addSymptoms, finishCase, getCase, getImage, listCases, makeCode, normaliseQuery,
-  NOTES_MAX, openCaseDb, putImage, setNotes, type CaseResult,
+  deleteCase, NOTES_MAX, openCaseDb, putImage, setNotes, type CaseResult,
 } from './caseStore';
 
 const fresh = () => openCaseDb(new IDBFactory());
@@ -119,5 +119,27 @@ describe('local case log (E8-06, FR-07)', () => {
     const iv = new Uint8Array(12).fill(7);
     await putImage(db, { caseId: c.id, iv, data: new Uint8Array([1, 2, 3]).buffer, type: 'image/webp' });
     expect((await getImage(db, c.id))?.type).toBe('image/webp');
+  });
+});
+
+describe('deleting a case', () => {
+  it('removes the case and its image, and leaves other cases alone', async () => {
+    const db = await fresh();
+    const a = await createCase(db, '25-34');
+    const b = await createCase(db, '35-44');
+    await putImage(db, { caseId: a.id, iv: new Uint8Array(12), data: new Uint8Array([1]).buffer, type: 'image/webp' });
+    await putImage(db, { caseId: b.id, iv: new Uint8Array(12), data: new Uint8Array([2]).buffer, type: 'image/webp' });
+    await deleteCase(db, a.id);
+    expect(await getCase(db, a.id)).toBeUndefined();
+    expect(await getImage(db, a.id)).toBeUndefined();
+    expect(await getCase(db, b.id)).toBeDefined();
+    expect(await getImage(db, b.id)).toBeDefined();
+    expect(await countCases(db)).toBe(1);
+    expect(await findByCode(db, a.code)).toEqual([]);
+  });
+
+  it('is quiet when the case is already gone', async () => {
+    const db = await fresh();
+    await expect(deleteCase(db, 'missing')).resolves.toBeUndefined();
   });
 });

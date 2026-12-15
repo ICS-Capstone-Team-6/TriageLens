@@ -174,6 +174,15 @@ export function addReview(db: IDBDatabase, id: string, review: CaseReview) {
   });
 }
 
+/** Removes the case and its stored image from this phone, in one transaction. Only this phone's
+ *  copy goes: results already saved to the server are append-only there and stay. */
+export async function deleteCase(db: IDBDatabase, id: string): Promise<void> {
+  const tx = db.transaction([CASES, IMAGES], 'readwrite');
+  tx.objectStore(CASES).delete(id);
+  tx.objectStore(IMAGES).delete(id);
+  await done(tx);
+}
+
 /** Newest first, one page at a time; pass the last case's createdAt to get the next page. */
 export async function listCases(db: IDBDatabase, before?: string, limit = PAGE_SIZE): Promise<LocalCase[]> {
   const index = db.transaction(CASES).objectStore(CASES).index('createdAt');

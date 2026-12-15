@@ -5,7 +5,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createCase, finishCase, openCaseDb, type CaseResult } from '../lib/caseStore';
+import { addReview, countCases, createCase, finishCase, openCaseDb, type CaseResult } from '../lib/caseStore';
 import { t, type StringKey } from '../strings';
 import { FORBIDDEN, render, type Rendered } from '../test/render';
 import { Cases } from './Cases';
@@ -166,5 +166,116 @@ describe('Cases: storage note (H9)', () => {
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
     expect(r.text()).not.toContain(t('storage_only_phone'));
+  });
+});
+
+describe('Cases: delete a case', () => {
+  const sheet = (el: HTMLElement) => el.querySelector('[role="dialog"]') as HTMLElement | null;
+  const button = (el: ParentNode, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+
+  async function open(db: IDBDatabase, code: string) {
+    r = await render(<Cases db={db} onScreen={() => {}} />);
+    await r.flush();
+    await r.click(rowOf(r.el, code));
+  }
+
+  it('asks first, says only this phone is cleared, and keeping the case changes nothing', async () => {
+    const { db, made } = await dbWith(['result', 'low_risk']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_body'));
+    expect(sheet(r!.el)?.textContent).toContain(made[0].code);
+    await r!.click(button(sheet(r!.el)!, t('case_delete_keep')));
+    expect(sheet(r!.el)).toBeNull();
+    expect(await countCases(db)).toBe(1);
+  });
+
+  it('deletes only after the second tap, then the list no longer shows it', async () => {
+    const { db, made } = await dbWith(['result', 'low_risk'], ['result', 'unsure']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    await r!.click(button(sheet(r!.el)!, t('case_delete_confirm')));
+    expect(await countCases(db)).toBe(1);
+    expect(r!.text()).toContain(t('case_deleted', { code: made[0].code }));
+    expect(rowOf(r!.el, made[0].code)).toBeUndefined();
+    expect(rowOf(r!.el, made[1].code)).toBeDefined();
+  });
+
+  it.each(['refer_now', 'unsure'] as const)('warns when the case was %s', async (zone) => {
+    const { db, made } = await dbWith(['result', zone]);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_open', { zone: t(`zone_${zone}` as StringKey) }));
+  });
+
+  it('never calls a case with an unanswered symptom question Low risk', async () => {
+    const { db, made } = await dbWith(['result', 'low_risk']);
+    const c = made[0];
+    const tx = db.transaction('cases', 'readwrite');
+    const store = tx.objectStore('cases');
+    const row = await new Promise<{ result: CaseResult }>((ok) => { const g = store.get(c.id); g.onsuccess = () => ok(g.result); });
+    store.put({ ...row, result: { ...row.result, awaitingSymptoms: true } });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+    await open(db, c.code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_unanswered'));
+    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
+  });
+
+  it('warns about the reviewer when a sent review raised the zone', async () => {
+    const { db, made } = await dbWith(['result', 'low_risk']);
+    await addReview(db, made[0].id, { id: 'rv2', zone: 'refer_now', note: '', at: new Date().toISOString(), state: 'sent' });
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_reviewed', { zone: t('zone_refer_now') }));
+    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_review'));
+  });
+
+  it('warns about a review that is not on the server', async () => {
+    const { db, made } = await dbWith(['result', 'unsure']);
+    await addReview(db, made[0].id, { id: 'rv3', zone: 'low_risk', note: '', at: new Date().toISOString(), state: 'not_on_server' });
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_review'));
+  });
+
+  it('says a case that was never sent cannot be recovered', async () => {
+    const { db, made } = await dbWith(['result', 'unsure']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain('cannot be recovered');
+  });
+
+  it('Escape keeps the case', async () => {
+    const { db, made } = await dbWith(['result', 'unsure']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await r!.flush();
+    expect(sheet(r!.el)).toBeNull();
+    expect(await countCases(db)).toBe(1);
+  });
+
+  it('does not warn about a follow-up for a low risk case with the question answered', async () => {
+    const { db, made } = await dbWith(['result', 'low_risk']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
+  });
+
+  it('warns about a review that has not been sent', async () => {
+    const { db, made } = await dbWith(['result', 'unsure']);
+    await addReview(db, made[0].id, { id: 'rv1', zone: 'refer_now', note: '', at: new Date().toISOString(), state: 'unsent' });
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_review'));
+  });
+
+  it('keeps the confirm sheet free of forbidden wording', async () => {
+    const { db, made } = await dbWith(['result', 'refer_now']);
+    await open(db, made[0].code);
+    await r!.click(button(r!.el, t('case_delete')));
+    expect(sheet(r!.el)?.textContent).not.toMatch(FORBIDDEN);
   });
 });

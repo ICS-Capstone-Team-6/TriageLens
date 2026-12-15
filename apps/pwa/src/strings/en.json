@@ -772,5 +772,16 @@
   "sym_answered": "Answered",
   "sym_not_asked": "Not asked",
   "sym_any": "At least one ticked",
-  "sym_note": "How many screenings had the four-symptom question answered, and how many ticked each. Not asked is kept apart from none ticked."
+  "sym_note": "How many screenings had the four-symptom question answered, and how many ticked each. Not asked is kept apart from none ticked.",
+  "case_delete": "Delete this case",
+  "case_delete_title": "Delete case {code}?",
+  "case_delete_body": "This removes the case from this phone only. A result already sent to the server stays there. If it was never sent, it cannot be recovered.",
+  "case_delete_open": "This case was {zone}. Make sure the person has been referred or followed up before you delete it.",
+  "case_delete_review": "A review on this case was not sent to the server. Deleting the case loses it.",
+  "case_delete_keep": "Keep the case",
+  "case_delete_confirm": "Delete from this phone",
+  "case_delete_failed": "The case could not be deleted. Try again.",
+  "case_deleted": "Case {code} was deleted from this phone.",
+  "case_delete_unanswered": "The symptom question on this case was not answered. Make sure the person has been referred or followed up before you delete it.",
+  "case_delete_reviewed": "A reviewer said {zone} on this case. Make sure the person has been referred or followed up before you delete it."
 }

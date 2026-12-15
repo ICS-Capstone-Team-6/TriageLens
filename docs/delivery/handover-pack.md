@@ -6,11 +6,11 @@ Owner: Micheal (project manager). Support: Kweku. Status: skeleton, fill at the 
 
 ## 1. What is delivered
 
-**TriageLens v1.0** is a research prototype for trained health workers. It screens a chest X-ray photo for TB and pneumonia on a low-end Android phone with no internet. It gives a screening zone only. It is not a medical device and it does not replace a clinician or a lab test ([intended-use.md](../safety/intended-use.md)).
+**TriageLens v1.0** is a research prototype for trained health workers. Screening runs on an Android phone with no internet (sign-in, records and referrals need internet). It screens a chest X-ray photo for TB and pneumonia and gives a screening zone only. It is not a medical device and it does not replace a clinician or a lab test. Version 1.0 is for demonstration with public or fake data only: TriageLens is not fit to screen patients ([intended-use.md](../safety/intended-use.md), [safety-case.md](../safety/safety-case.md)).
 
 | Item | Where it is | Status |
 |------|-------------|--------|
-| Live web app (HTTPS) | https://triagelens-korantengnator.vercel.app/ | Live, verified 14 Dec 2026 on Samsung Galaxy A16, Android 16, Chrome |
+| Live web app (HTTPS) | https://triagelens-korantengnator.vercel.app/ | Live, checked 14 Dec 2026 on Samsung Galaxy A16, Android 16, Chrome (not the reference phone). Re-check on the current build after the 15 Dec app changes |
 | Android test APK | GitHub Actions `Android APK` artifact from main ([android-apk.md](../runbook/android-apk.md)) | Builds on each main push. Offline use in the APK is NOT verified; use the HTTPS web app for offline demos |
 | Source code | This repository, tag `v1.0` | TODO: tag and release notes |
 | Two-task model artifact | Hosted: https://triagelens-model-host.vercel.app/efficientnet_lite0_multitask_seed2_20261208T012008Z_fp32.onnx | Live. SHA-256 `6fd94291e26d98189b9d83568889dc4ffd505fc0411db9b622a51a07ba3fe8c1`, 12.83 MB |
@@ -19,7 +19,7 @@ Owner: Micheal (project manager). Support: Kweku. Status: skeleton, fill at the 
 | Report: ML methods and results (E14-01) | PR #173 / TODO: final link | TODO |
 | Report: system design, HCI and safety (E14-03) | TODO | TODO |
 | Model card (E11-03) | PR #174 / TODO: final link | TODO |
-| Safety case and hazard log (E12-04) | [hazard-log.md](../safety/hazard-log.md) | TODO: close or accept each hazard |
+| Safety case and hazard log (E12-04) | [safety-case.md](../safety/safety-case.md) (draft, unsigned), [hazard-log.md](../safety/hazard-log.md) | TODO: owner signs section 5; close or accept each hazard |
 | Demo video and script (E14-04) | [demo-script.md](demo-script.md); video TODO (link) | Script drafted. Video, two rehearsals and backup recording TODO |
 | User guide and developer docs (E14-05) | [health-worker-quick-guide.md](health-worker-quick-guide.md), [apps/pwa/README.md](../../apps/pwa/README.md) | Guide drafted. TODO: newcomer test |
 | Operations runbook (E14-02) | [runbook/README.md](../runbook/README.md) | TODO: fill deploy, rollback, keys, backup |
@@ -31,7 +31,7 @@ Owner: Micheal (project manager). Support: Kweku. Status: skeleton, fill at the 
 
 - **App:** React, TypeScript and Vite PWA in `apps/pwa/`. React runs the screens; a Web Worker runs decoding, the quality check, preprocessing, the ONNX model and SHA-256 checks; the case log is IndexedDB on the phone; Supabase auth and RPCs handle sign-in and records.
 - **Model:** EfficientNet-Lite0, two heads (TB and pneumonia), fp32 ONNX, input `image` `[1, 3, 320, 320]`, outputs `tb_logit`, `pneumonia_logit`, `features` (ADR-4, ADR-18; run `efficientnet_lite0_multitask_seed2_20261208T012008Z`, checkpoint `cb581468c65b58cc76608a824b0386cb917db36f371f6db9abedc0b3a89c699d`).
-- **Triage rule:** per-condition zones; the case zone is the worse condition; a missing condition is treated as not sure; symptoms can only raise a zone; a failed quality check gives no zone ([triage.ts](../../apps/pwa/src/lib/triage.ts), [ADR-31](../adr/0031-multitask-thresholds-v1.md)).
+- **Triage rule:** per-condition zones; the case zone is the worse condition; a missing condition is treated as not sure; the four-symptom question is asked after the model and before any zone, and symptoms can only raise a zone; a failed quality check gives no zone ([triage.ts](../../apps/pwa/src/lib/triage.ts), [ADR-31](../adr/0031-multitask-thresholds-v1.md), [ADR-33](../adr/0033-four-symptom-checklist.md)).
 - **Scope of v1.0:** chest X-ray for TB and pneumonia, ages 15 and over. Eye screening (DR) was planned and is not delivered ([ADR-32](../adr/0032-drop-dr-from-v1.md)).
 - **Where the code lives:** `apps/pwa/` (app), `packages/triage/` and `packages/quality/` (rules), `ml/` (data, training, export, evaluation), `supabase/` (schema, RLS, tests), `docs/` (this documentation).
 
@@ -47,14 +47,14 @@ Owner: Micheal (project manager). Support: Kweku. Status: skeleton, fill at the 
 | Calibration result | Pneumonia ECE 0.032 (meets target); TB ECE 0.139 (misses the 0.05 target) |
 | Provenance | Run folder on the `triagelens-runs` Modal volume: `/multitask/efficientnet_lite0_multitask_seed2_20261208T012008Z/onnx_multitask`. Datasets and binaries are not in git |
 
-No external validation of this two-task candidate has been done, and there is no external pneumonia validation set. Report that limit plainly in the report and the demo.
+Neither TB nor pneumonia has an external result for this two-task candidate. No Ghanaian images were used. Report that limit plainly in the report and the demo.
 
 ## 4. Run, test and deploy
 
 Commands (from the repo root unless shown):
 
 ```bash
-cd apps/pwa && npm ci          # Node 22 or newer
+cd apps/pwa && npm ci          # Node 24 or newer
 npm run dev                    # http://localhost:5173 (use adb reverse on a phone)
 npm test                       # unit tests
 npm run typecheck
@@ -74,13 +74,14 @@ py -3 scripts/check_links.py
 | Area | Limit or gap | Where to read | Next step |
 |------|--------------|---------------|-----------|
 | Calibration | TB ECE 0.139 misses the 0.05 target | ADR-31, model card | Report honestly; revisit with more TB validation films |
-| External validation | No external validation of the two-task candidate; no external pneumonia set | hazard log H4, H11 | TODO: name owner |
+| External validation | No external result for TB or pneumonia for this two-task candidate; no external pneumonia set; no Ghanaian images used | hazard log H4, H11 | TODO: name owner |
 | Image gate | No learned modality gate. Quality heuristics can pass a grey non-X-ray image (observed 14 Dec in live testing: a non-X-ray grey image passed quality and gave Not sure for both) | hazard log H3; E4-03 | Report as a limit; keep access limited |
 | Phone photos | Photo test set (E1-05) and photo robustness (E7-01, E7-02) not done | model card | Report as not measured |
-| Symptoms | 4-symptom checklist not wired. The four symptoms need clinician sign-off and an ADR | ADR-19, E8-05 | TODO: decide to drop for v1.0 or schedule |
-| Monitoring | Monitoring page summarises TB only; pneumonia fields are stored in new records but not shown | `apps/pwa/src/lib/monitor.ts` | TODO: follow-up story |
+| Shape shortcut | The two-task TB score still follows image shape (aspect ratio alone AUROC 0.697 on validation) | model card (PR #174), ADR-16 | Report as a limit |
+| Symptoms | The symptom list (WHO four: cough, fever, night sweats, weight loss) is not confirmed by a clinician | ADR-33 | Get clinician confirmation |
+| Monitoring | Per-condition zone counts (TB and pneumonia) and the symptom question are shown; the score chart and CSV stay TB-only, so pneumonia probability drift is not charted. The H4 hazard evidence and the monitoring runbook limit line still describe the page as TB-only | `apps/pwa/src/lib/monitor.ts`, [monitoring.md](../runbook/monitoring.md) | TODO: update the two stale lines or add a pneumonia chart |
 | Thresholds signature | `signature` is null; signing deferred to E2-05 | ADR-27, ADR-31, hazard H7 | TODO |
-| Offline | Verified in Chrome on the HTTPS web app (reload and airplane mode, 14 Dec). Not verified in the APK; sync outbox (E9-02) and offline PIN (E9-03) are not delivered | [android-apk.md](../runbook/android-apk.md) | Demo on the web app; state the gap |
+| Offline | Checked in Chrome on the HTTPS web app (reload and airplane mode, 14 Dec; re-check after the 15 Dec changes). Not verified in the APK; a screening done offline is not sent to the server later; sync outbox (E9-02) and offline PIN (E9-03) are not delivered | [android-apk.md](../runbook/android-apk.md) | Demo on the web app; state the gap |
 | Scope | Eye screening (DR) not delivered | ADR-32 | State in report and demo |
 | Device | Benchmarks are on a Samsung Galaxy A16, not the target reference phone | benchmarks | TODO: report on reference phone |
 

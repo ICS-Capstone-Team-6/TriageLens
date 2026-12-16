@@ -12,7 +12,7 @@ let r: Rendered | undefined;
 afterEach(() => { r?.unmount(); r = undefined; vi.useRealTimers(); });
 
 const home = (age: AgeBand | 'under15' | null, ready: boolean, onAge = vi.fn()) => (
-  <Home age={age} onAge={onAge} onFile={() => {}} ready={ready} modelReady onMonitor={() => {}} backendNote={false} />
+  <Home age={age} onAge={onAge} onFile={() => {}} ready={ready} modelReady backendNote={false} />
 );
 const shutter = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent === t('take_photo')) as HTMLButtonElement;
 const upload = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t('upload'))) as HTMLButtonElement;
@@ -52,11 +52,11 @@ describe('Home: under-15 gate (H5)', () => {
     expect(r.text()).not.toContain(t('under15_title'));
   });
 
-  // The sliding dial is gone: the age is chosen by tapping a band, so there is no half-way state to guard.
+  // The age strip is back (camera design): a tap commits at once, a swipe only once it rests (AgeDial.test).
   it('blocks capture and upload the moment Under 15 is tapped, and frees them again for an adult band', async () => {
     function CameraWithAge() {
       const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
-      return <Home age={age} onAge={setAge} onFile={() => {}} ready modelReady onMonitor={() => {}} backendNote={false} />;
+      return <Home age={age} onAge={setAge} onFile={() => {}} ready modelReady backendNote={false} />;
     }
     r = await render(<CameraWithAge />);
     expect(shutter(r.el).disabled).toBe(false);
@@ -103,7 +103,7 @@ describe('Home: live camera', () => {
   it('the shutter takes a frame from the live camera and hands it on', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age="25-34" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
+    r = await render(<Home age="25-34" onAge={() => {}} onFile={onFile} ready modelReady backendNote={false} />);
     await r.flush();
     const video = r.el.querySelector('video') as HTMLVideoElement;
     Object.defineProperty(video, 'videoWidth', { value: 1080 });
@@ -118,7 +118,7 @@ describe('Home: live camera', () => {
   it('under 15 stays blocked even with the camera live (H5)', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age="under15" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
+    r = await render(<Home age="under15" onAge={() => {}} onFile={onFile} ready modelReady backendNote={false} />);
     await r.flush();
     expect(shutter(r.el).disabled).toBe(true);
     await r.click(shutter(r.el));
@@ -128,7 +128,7 @@ describe('Home: live camera', () => {
   it('no age band stays blocked even with the camera live (H5)', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age={null} onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
+    r = await render(<Home age={null} onAge={() => {}} onFile={onFile} ready modelReady backendNote={false} />);
     await r.flush();
     await r.click(shutter(r.el));
     expect(onFile).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe('Home: live camera', () => {
     const onFile = vi.fn();
     function CameraWithAge() {
       const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
-      return <Home age={age} onAge={setAge} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />;
+      return <Home age={age} onAge={setAge} onFile={onFile} ready modelReady backendNote={false} />;
     }
     r = await render(<CameraWithAge />);
     await r.flush();

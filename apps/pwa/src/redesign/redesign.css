@@ -211,3 +211,13 @@
 @media (prefers-reduced-motion: no-preference) {
   .rise { animation: rise 420ms cubic-bezier(0.23, 1, 0.32, 1) both; }
 }
+
+/* Sizes and colours for the uiarc segmented control and badge. */
+:root {
+  --surface: #fff; --surface-muted: #e9e8ef; --text-muted: #55545f; --text-secondary: #55545f;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --control-height-sm: 64px; --radius-control: 20px; --radius-pill: 80px;
+  --text-xs: 14px; --text-sm: 18px;
+  --duration-instant: 100ms; --duration-fast: 150ms; --duration-standard: 200ms; --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow-resting: 0 1px 3px rgba(28, 28, 32, .12); --success: #1c6b45; --danger: #b42f18; --warning: #8a6200; --info: #2446b8;
+}

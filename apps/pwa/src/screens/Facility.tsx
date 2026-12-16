@@ -7,8 +7,8 @@ import { SERVICE_TAGS } from '../lib/referral/rules';
 import { share, type Count, type FacilityDeps, type FacilityStats, type MyFacility } from '../lib/referral/stats';
 import { t, type StringKey } from '../strings';
 import { Empty, Notice, Stepper } from '../ui/kit';
-import { Stack } from '../redesign/Page';
-import { Chart, WifiOff } from '../ui/icons';
+import { Work } from '../redesign/Page';
+import { Chart, Check, Minus, WifiOff } from '../ui/icons';
 import { hoursSince, LOW_BEDS } from '../lib/referral/beds';
 
 const WEEKS = 8;
@@ -73,15 +73,17 @@ function BedManager({ fac, deps }: { fac: MyFacility; deps: FacilityDeps }) {
   }
   const low = total > 0 && free <= LOW_BEDS;
   return (
-    <section className="cloud stack" aria-labelledby="beds-h" style={{ gap: 14 }}>
+    <section className="panel" aria-labelledby="beds-h">
       <span className="row"><h2 className="t-title" id="beds-h">{t('beds_title')}</h2><span className="t-small">{h === null ? t('beds_not_updated') : t('beds_updated_ago', { h })}</span></span>
       {total > 0 && <Stepper value={free} max={total} label={t('beds_free_n', { n: free })} onChange={(n) => { setFree(n); setState('idle'); }} />}
       {low && <Notice tone="danger">{t('beds_low_note', { max: LOW_BEDS })}</Notice>}
+      <details className="more" open={total === 0}><summary className="more-sum">{t('beds_total_label')}</summary>
       <label className="field">{t('beds_total_label')}
         <input className="input num" type="number" inputMode="numeric" min={0} max={5000} value={total}
           onChange={(e) => { const n = Math.max(0, Math.min(5000, Math.floor(Number(e.target.value) || 0))); setTotal(n); setFree((f) => Math.min(f, n)); setState('idle'); }} />
         {total === 0 && <span className="hint">{t('beds_none_note')}</span>}
       </label>
+      </details>
       <button className="btn btn-primary btn-full" type="button" disabled={state === 'busy'} onClick={() => void save()}>{t('beds_save')}</button>
       {state === 'saved' && <p className="t-small" role="status" style={{ color: 'var(--ink)' }}>{t('beds_saved')}</p>}
       {state === 'failed' && <Notice tone="danger" role="alert">{t('beds_save_failed')}</Notice>}
@@ -119,13 +121,13 @@ export function Facility({ deps }: { deps: FacilityDeps; onBack?: () => void }) 
 
   const title = fac?.name ?? t('facility_header');
   const beds = fac ? <BedManager key={fac.id} fac={fac} deps={deps} /> : null;
-  if (role === 'loading') return <Stack id="fac-title" current="facility" title={t('facility_header')}><p className="t-small" role="status">{t('inbox_loading')}</p></Stack>;
+  if (role === 'loading') return <Work id="fac-title" current="facility" title={t('facility_header')}><p className="t-small" role="status">{t('inbox_loading')}</p></Work>;
   if (role !== 'admin' && role !== 'maintainer') {
-    return <Stack id="fac-title" current="facility" title={t('facility_header')}><Notice tone="danger" role="alert">{t('facility_admins_only')}</Notice></Stack>;
+    return <Work id="fac-title" current="facility" title={t('facility_header')}><Notice tone="danger" role="alert">{t('facility_admins_only')}</Notice></Work>;
   }
   const confirmed = daysAgo(fac?.servicesConfirmedAt ?? null);
   return (
-    <Stack id="fac-title" current="facility" title={title}>
+    <Work id="fac-title" current="facility" title={title}>
         <div className="wide">
           {fac && (
             <form className="stack sticky" style={{ gap: 20 }} onSubmit={(e) => void onSave(e)}>
@@ -134,14 +136,20 @@ export function Facility({ deps }: { deps: FacilityDeps; onBack?: () => void }) 
                 : <p className="t-small">{t('facility_last_checked', { days: confirmed })}</p>}
               {beds}
               <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-                <legend className="t-title" style={{ marginBottom: 6 }}>{t('facility_services_today')}</legend>
-                {SERVICE_TAGS.map((x) => (
-                  <label className="toggle" key={x}>
-                    {t(`service_${x}` as StringKey).replace(/^./, (m) => m.toUpperCase())}
-                    <input type="checkbox" role="switch" checked={services.includes(x)}
-                      onChange={(e) => { setSave('idle'); setServices((v) => (e.target.checked ? [...v, x] : v.filter((y) => y !== x))); }} />
-                  </label>
-                ))}
+                <legend className="t-title" style={{ marginBottom: 12 }}>{t('facility_services_today')}</legend>
+                <div className="svc">
+                  {SERVICE_TAGS.map((x) => {
+                    const has = services.includes(x);
+                    return (
+                      <label key={x}>
+                        {t(`service_${x}` as StringKey).replace(/^./, (m) => m.toUpperCase())}
+                        <input type="checkbox" role="switch" checked={has}
+                          onChange={(e) => { setSave('idle'); setServices((v) => (e.target.checked ? [...v, x] : v.filter((y) => y !== x))); }} />
+                        <span className="state" aria-hidden="true">{has ? <Check size={22} /> : <Minus size={22} />}{t(has ? 'svc_on' : 'svc_off')}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </fieldset>
               <label className="field">{t('facility_phone')}
                 <input className="input num" value={phone} onChange={(e) => { setSave('idle'); setPhone(e.target.value); }} inputMode="tel" maxLength={32} />
@@ -151,15 +159,17 @@ export function Facility({ deps }: { deps: FacilityDeps; onBack?: () => void }) 
               {save === 'failed' && <Notice tone="danger" role="alert">{t('facility_save_failed')}</Notice>}
             </form>
           )}
+          <details className="more">
+            <summary className="more-sum" id="nums">{t('stats_title', { weeks: WEEKS })}</summary>
           <section className="stack" aria-labelledby="nums">
-            <h2 className="t-title" id="nums">{t('stats_title', { weeks: WEEKS })}</h2>
-            <p className="t-small">{t('stats_note')}</p>
+                        <p className="t-small">{t('stats_note')}</p>
             {rows === 'loading' && <p className="t-small" role="status">{t('inbox_loading')}</p>}
             {rows === null && <Empty tone="problem" role="alert" icon={<WifiOff size={26} />} title={t('stats_offline_title')} body={t('stats_offline')} />}
             {Array.isArray(rows) && rows.length === 0 && <Empty icon={<Chart size={26} />} title={t('stats_empty_title')} body={t('stats_empty')} />}
             {Array.isArray(rows) && rows.map((f) => <Numbers key={f.facilityId} f={f} />)}
           </section>
+          </details>
         </div>
-    </Stack>
+    </Work>
   );
 }

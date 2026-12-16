@@ -53,7 +53,7 @@ function Detail({ c, onDelete }: { c: CaseRow; onDelete: () => void }) {
       )}
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="outline" className="h-12 w-full self-start text-base text-zone-refer-ink md:w-auto"><Trash2 data-icon="inline-start" />{t('case_delete')}</Button>
+          <Button variant="outline" className="h-16 w-full self-start text-base text-zone-refer-ink md:w-auto"><Trash2 data-icon="inline-start" />{t('case_delete')}</Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -64,7 +64,7 @@ function Detail({ c, onDelete }: { c: CaseRow; onDelete: () => void }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel variant="default" size="lg" className="h-12">{t('case_delete_keep')}</AlertDialogCancel>
+            <AlertDialogCancel variant="default" size="lg" className="h-16">{t('case_delete_keep')}</AlertDialogCancel>
             <AlertDialogAction variant="outline" size="lg" className="h-12 text-zone-refer-ink" onClick={onDelete}>{t('case_delete_confirm')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -139,7 +139,7 @@ export function CasesScreen({ cases, week }: { cases: CaseRow[]; week: Day[] }) 
             </div>
             <ToggleGroup type="single" value={filter} onValueChange={(v) => setFilter((v || 'all') as Filter)} aria-label={t('cases_filter_label')} variant="outline" className="flex-wrap justify-start">
               {([['all', t('cases_filter_all')], ['refer_now', zoneWord('refer_now')], ['unsure', zoneWord('unsure')], ['low_risk', zoneWord('low_risk')], ['none', t('cases_filter_none')]] as [Filter, string][]).map(([v, label]) => (
-                <ToggleGroupItem key={v} value={v} className="h-12 px-4 text-sm">{label}</ToggleGroupItem>
+                <ToggleGroupItem key={v} value={v} className="h-16 px-4 text-sm">{label}</ToggleGroupItem>
               ))}
             </ToggleGroup>
           </CardHeader>
@@ -160,7 +160,7 @@ export function CasesScreen({ cases, week }: { cases: CaseRow[]; week: Day[] }) 
                   {shown.map((r) => (
                     <TableRow key={r.code} data-state={active?.code === r.code ? 'selected' : undefined} className="h-14">
                       <TableCell>
-                        <button type="button" onClick={() => setPick(r.code)} className={cn('min-h-12 rounded-lg px-1 text-base font-semibold tabular-nums', active?.code === r.code && 'underline underline-offset-4')} aria-label={t('case_title', { code: r.code })} aria-current={active?.code === r.code ? 'true' : undefined}>{r.code}</button>
+                        <button type="button" onClick={() => setPick(r.code)} className={cn('min-h-16 rounded-lg px-1 text-base font-semibold tabular-nums', active?.code === r.code && 'underline underline-offset-4')} aria-label={t('case_title', { code: r.code })} aria-current={active?.code === r.code ? 'true' : undefined}>{r.code}</button>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground sm:table-cell">{r.at}</TableCell>
                       <TableCell className="hidden text-muted-foreground sm:table-cell">{r.ageBand}</TableCell>

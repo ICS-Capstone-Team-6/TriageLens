@@ -5,7 +5,7 @@
 // - Common region: each idea is one muted tile. Zone colours are used only for the results bar.
 // Plain wording: no statistic names or model timings (kept in the CSV). The versions panel stays: the
 // team needs it to tell a model or threshold change from a change in the images (drift hazards).
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { t, type StringKey } from '@/strings';
 import type { Summary } from '@/lib/monitor';
 import type { ReviewStats } from '@/lib/review';
@@ -39,28 +39,22 @@ export function MonitorScreen({ s, review, crossed, rows, onDownload, onBack, st
     [t('mon_kpi_time'), s.latencyP95 == null ? '–' : `${(s.latencyP95 / 1000).toFixed(1)} s`],
   ];
   return (
-    <Shell current={null}>
-      <div className="grid lg:grid-cols-12 lg:items-stretch">
-        <section aria-labelledby="mon-title" className="relative overflow-hidden rounded-(--radius-card) bg-brand px-6 pb-14 pt-8 text-brand-ink lg:col-span-4 lg:flex lg:flex-col lg:justify-between lg:p-10">
-          <div>
-            {onBack && <button type="button" onClick={onBack} className="mb-4 -ml-2 flex min-h-12 items-center gap-2 rounded-full px-3 text-base font-medium text-white/90 transition-colors hover:bg-white/10"><ArrowLeft className="size-5" aria-hidden="true" />{t('back')}</button>}
-            <h1 id="mon-title" className="rise text-balance text-4xl font-semibold leading-none tracking-tighter lg:text-5xl">{t('mon_title')}</h1>
-            <p className="rise mt-3 max-w-sm text-base text-white/85 md:text-lg" style={{ animationDelay: '60ms' }}>{t('mon_lead')}</p>
-          </div>
-          <dl className="mt-8 grid grid-cols-3 gap-3 lg:grid-cols-1 lg:gap-5">
-            {big.map(([k, v]) => (
-              <div key={k} className="flex flex-col-reverse gap-1">
-                <dt className="text-sm text-white/80">{k}</dt>
-                <dd className="text-3xl font-semibold tabular-nums tracking-tight lg:text-5xl">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className="relative -mt-8 flex flex-col gap-6 rounded-(--radius-card) bg-card p-6 lg:col-span-8 lg:-ml-6 lg:mt-0 lg:p-10">
+    <Shell current={null} onBack={onBack}>
+      <section aria-labelledby="mon-title" className="flex flex-col gap-4">
+        <h1 id="mon-title" className="rise text-balance text-[28px] font-bold leading-tight tracking-tighter md:text-5xl">{t('mon_title')}</h1>
+        <dl className="grid grid-cols-3 gap-3">
+          {big.map(([k, v]) => (
+            <div key={k} className="flex flex-col-reverse justify-end gap-1 rounded-(--radius-tile) bg-card p-4">
+              <dt className="text-sm text-muted-foreground">{k}</dt>
+              <dd className="text-3xl font-semibold tabular-nums tracking-tight lg:text-5xl">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+        <section className="mt-5 flex flex-col gap-6 rounded-(--radius-card) bg-card p-5 lg:p-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-base text-muted-foreground">{t('mon_kpi_last')}: <span className="font-semibold text-foreground">{s.last ? new Date(s.last).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–'}</span></p>
-            <Button type="button" onClick={onDownload} disabled={!s.total} className="h-12 px-6"><Download data-icon="inline-start" />{t('mon_download')}</Button>
+            <Button type="button" onClick={onDownload} disabled={!s.total} className="h-16 px-6"><Download data-icon="inline-start" />{t('mon_download')}</Button>
           </div>
 
           {status === 'loading' && <p className="text-base text-muted-foreground" role="status">{t('monitor_loading')}</p>}
@@ -179,7 +173,6 @@ export function MonitorScreen({ s, review, crossed, rows, onDownload, onBack, st
             )}
           </section>
         </section>
-      </div>
     </Shell>
   );
 }

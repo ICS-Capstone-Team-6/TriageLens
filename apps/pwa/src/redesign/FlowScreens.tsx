@@ -14,36 +14,35 @@ import { SYMPTOMS, type Symptom } from '@/lib/triage';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { Split } from './Page';
-import { XrayScan } from './Viz';
 
 /* ---------- Checking ---------- */
 
 const STEPS: StringKey[] = ['step_quality', 'step_prepare', 'step_model'];
-const PCT = [22, 58, 88];
 
 export function CheckingScreen({ step }: { step: 0 | 1 | 2 }) {
   return (
-    <Split id="chk-title" current="screen" focus title={t('checking_title')} lead={t('checking_body')} aside={<XrayScan className="mx-auto h-52 w-full max-w-xs" />}>
-      <ol className="flex flex-col gap-3">
+    <main aria-labelledby="chk-title" className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-[#111114] px-6 text-white">
+      <Loader2 className="size-16 motion-safe:animate-spin" aria-hidden="true" />
+      <h1 id="chk-title" className="text-2xl font-bold tracking-tight">{t('checking_title')}</h1>
+      <ol className="flex w-full max-w-sm flex-col gap-2">
         {STEPS.map((key, i) => {
           const state = i < step ? 'done' : i === step ? 'working' : 'waiting';
           return (
-            <li key={key} aria-current={state === 'working' ? 'step' : undefined} className={cn('flex min-h-16 items-center gap-4 rounded-(--radius-tile) px-5 text-lg transition-colors duration-200', state === 'working' ? 'bg-accent font-semibold' : 'bg-muted', state === 'waiting' && 'text-muted-foreground')}>
+            <li key={key} aria-current={state === 'working' ? 'step' : undefined} className={cn('flex min-h-16 items-center gap-4 rounded-[20px] px-5 text-lg', state === 'working' ? 'bg-white font-semibold text-[#1c1c20]' : 'bg-white/10', state === 'waiting' && 'text-white/65')}>
               {state === 'done' && <CircleCheck className="size-6 shrink-0" aria-hidden="true" />}
               {state === 'working' && <Loader2 className="size-6 shrink-0 motion-safe:animate-spin" aria-hidden="true" />}
               {state === 'waiting' && <Circle className="size-6 shrink-0" aria-hidden="true" />}
               <span className="flex-1">{t(key)}</span>
-              <span className="text-sm font-medium text-muted-foreground">{t(state === 'done' ? 'step_done' : state === 'working' ? 'step_working' : 'step_waiting')}</span>
+              <span className="text-sm font-medium">{t(state === 'done' ? 'step_done' : state === 'working' ? 'step_working' : 'step_waiting')}</span>
             </li>
           );
         })}
       </ol>
-      <Progress value={PCT[step]} aria-label={t('checking_title')} className="h-3" />
+      <p className="text-center text-base text-white/80">{t('checking_body')}</p>
       <p role="status" aria-live="polite" className="sr-only">{t(STEPS[step])}</p>
-    </Split>
+    </main>
   );
 }
 
@@ -55,8 +54,8 @@ export function RetakeScreen({ reason, onRetake, onCancel }: { reason: RetakeRea
       <p className="max-w-prose text-xl leading-snug">{t(`retake_body_${reason}` as StringKey)}</p>
       <p className="text-base text-muted-foreground">{t('retake_no_result')}</p>
       <div className="flex flex-col gap-3 lg:flex-row-reverse">
-        <Button type="button" onClick={onRetake} className="h-14 w-full text-base lg:flex-1"><RotateCcw data-icon="inline-start" />{t('retake_button')}</Button>
-        <Button type="button" variant="outline" onClick={onCancel} className="h-14 w-full text-base lg:w-40">{t('cancel')}</Button>
+        <Button type="button" onClick={onRetake} className="h-18 w-full text-base lg:flex-1"><RotateCcw data-icon="inline-start" />{t('retake_button')}</Button>
+        <Button type="button" variant="outline" onClick={onCancel} className="h-18 w-full text-base lg:w-40">{t('cancel')}</Button>
       </div>
     </Split>
   );
@@ -86,7 +85,7 @@ export function SymptomsScreen({ ticked, carried, about, onChange, onDone }: {
           <TriangleAlert />
           <AlertDescription>
             {t('symptoms_carried')}
-            <button type="button" onClick={() => onChange([], false)} className="mt-2 flex min-h-12 items-center font-medium underline underline-offset-4">{t('symptoms_new_person')}</button>
+            <button type="button" onClick={() => onChange([], false)} className="mt-2 flex min-h-16 items-center font-medium underline underline-offset-4">{t('symptoms_new_person')}</button>
           </AlertDescription>
         </Alert>
       )}
@@ -95,7 +94,7 @@ export function SymptomsScreen({ ticked, carried, about, onChange, onDone }: {
           const Icon = ICONS[s];
           const on = ticked.includes(s);
           return (
-            <label key={s} className={cn('flex min-h-16 cursor-pointer items-center gap-4 rounded-(--radius-tile) border px-5 text-lg font-medium transition-colors duration-150 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50', on ? 'border-primary bg-accent' : 'border-input bg-muted')}>
+            <label key={s} className={cn('flex min-h-20 cursor-pointer items-center gap-4 rounded-(--radius-tile) border px-5 text-lg font-medium transition-colors duration-150 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50', on ? 'border-primary bg-accent' : 'border-input bg-muted')}>
               <Icon className="size-6 shrink-0" aria-hidden="true" />
               <span className="flex-1">{t(`symptom_${s}` as StringKey)}</span>
               <Checkbox checked={on} onCheckedChange={(v) => toggle(s, v === true)} className="size-6 rounded-md" />
@@ -104,8 +103,8 @@ export function SymptomsScreen({ ticked, carried, about, onChange, onDone }: {
         })}
       </div>
       <div className="flex flex-col gap-2">
-        <Button type="button" onClick={() => onDone(ticked)} className="h-14 w-full text-base">{ticked.length ? t('symptoms_show') : t('symptoms_none')}</Button>
-        {!carried && ticked.length === 0 && <Button type="button" variant="ghost" onClick={() => onDone(null)} className="h-12 w-full text-base">{t('symptoms_not_asked')}</Button>}
+        <Button type="button" onClick={() => onDone(ticked)} className="h-18 w-full text-base">{ticked.length ? t('symptoms_show') : t('symptoms_none')}</Button>
+        {!carried && ticked.length === 0 && <Button type="button" variant="ghost" onClick={() => onDone(null)} className="h-16 w-full text-base">{t('symptoms_not_asked')}</Button>}
       </div>
     </Split>
   );
@@ -116,7 +115,7 @@ export function SymptomsScreen({ ticked, carried, about, onChange, onDone }: {
 export function ErrorScreen({ onBack }: { onBack: () => void }) {
   return (
     <Split id="err-title" current="screen" focus alert icon={CircleAlert} title={t('error_title')} lead={t('error_body')}>
-      <Button type="button" onClick={onBack} className="h-14 w-full text-base">{t('done_new')}</Button>
+      <Button type="button" onClick={onBack} className="h-18 w-full text-base">{t('done_new')}</Button>
     </Split>
   );
 }
@@ -125,8 +124,8 @@ export function Blocked({ title, body, detail, action, onAction }: { title: stri
   return (
     <Split id="blk-title" current="screen" focus alert icon={CircleAlert} title={title} lead={body}>
       <p className="max-w-prose text-base text-muted-foreground">{t('prototype_note')}</p>
-      {detail && <details className="text-sm text-muted-foreground"><summary className="flex min-h-12 cursor-pointer items-center">{t('more_info')}</summary><p className="break-words">{detail}</p></details>}
-      {action && onAction && <Button type="button" onClick={onAction} className="h-14 w-full text-base lg:w-fit lg:px-10">{action}</Button>}
+      {detail && <details className="text-sm text-muted-foreground"><summary className="flex min-h-16 cursor-pointer items-center">{t('more_info')}</summary><p className="break-words">{detail}</p></details>}
+      {action && onAction && <Button type="button" onClick={onAction} className="h-18 w-full text-base lg:w-fit lg:px-10">{action}</Button>}
     </Split>
   );
 }

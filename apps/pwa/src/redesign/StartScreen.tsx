@@ -1,19 +1,18 @@
-// Start: two ways to begin with a patient, then what has happened on this phone. On a phone the cards
-// stack (scan first, the thumb's job); from tablet width they sit in a bento grid so the screen
-// uses its width. Lavender and lime hold neutral facts only; zones appear in the Recent list in
-// their own colours with icon and words.
-import { ArrowUpRight, CircleCheck, FolderOpen, Info, Mic, ScanLine } from 'lucide-react';
+// Start: the one main job first (New screening, one large button), then dictation, shortcuts, the
+// latest results and the week. White cards on a soft grey page; colour marks the shortcuts, and
+// zones keep their own colours with icon and words. Every number comes from this phone.
+import { Building2, ChevronRight, FolderOpen, Map as MapIcon, Mic, ScanLine, Send, type LucideIcon } from 'lucide-react';
 import { t } from '@/strings';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Shell } from './Shell';
+import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { Shell, type NavId } from './Shell';
+import { useShellContext } from './ShellContext';
 import { XrayScan, WeekBars, type Day } from './Viz';
 import { ZoneMark, ZONE, type Zone } from './zones';
-import { cn } from '@/lib/utils';
-import healthFair from './assets/health-fair.webp';
 
 // Heights of the drawn voice, fixed so it never shifts between renders.
-const WAVE = [28, 50, 78, 46, 92, 62, 36, 70, 100, 58, 30, 66, 42, 84, 50, 24, 60, 38, 74, 44];
+const WAVE = [35, 60, 90, 55, 75, 100, 65, 40, 80, 55, 30, 70, 45, 25];
 
 export interface RecentCase { code: string; at: string; zone: Zone | null }
 export interface StartProps {
@@ -27,106 +26,103 @@ export interface StartProps {
   draft?: boolean;
 }
 
-const lift = 'relative transition-transform duration-150 ease-out hover:-translate-y-0.5 active:scale-[0.99]';
-const stretch = "after:absolute after:inset-0 after:content-['']";
+const card = 'gap-0 rounded-[24px] p-0 text-base ring-0';
+const press = 'transition-transform duration-150 ease-out active:scale-[0.98]';
+const today = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+const Head = ({ children, more }: { children: React.ReactNode; more?: string }) => (
+  <div className="flex items-end justify-between gap-3 px-1">
+    <h2 className="text-2xl font-bold tracking-tight">{children}</h2>
+    {more && <a href="#/cases" className="flex min-h-16 items-end pb-0.5 text-base font-semibold text-[#2446b8]">{more}</a>}
+  </div>
+);
 
 export function StartScreen({ online, clinician, savedCases, week, recent, modelReady, draft = false }: StartProps) {
+  const { tabs } = useShellContext();
+  const has = (id: NavId) => !tabs || tabs.some((x) => x.id === id);
+  const tiles = ([
+    { id: 'referrals', href: '#/referrals', icon: Send, name: t('nav_referrals'), sub: '', tint: 'bg-[#dde6ff] text-[#1b2f7a]' },
+    { id: 'cases', href: '#/cases', icon: FolderOpen, name: t('nav_cases'), sub: t('start_cases_saved', { n: savedCases }), tint: 'bg-[#ebddf7] text-[#4a2268]' },
+    { id: 'map', href: '#/map', icon: MapIcon, name: t('nav_map'), sub: '', tint: 'bg-[#d5eeee] text-[#0f4a4c]' },
+    { id: 'facility', href: '#/facility', icon: Building2, name: t('nav_facility'), sub: '', tint: 'bg-[#f4e8c8] text-[#553f05]' },
+  ] as { id: NavId; href: string; icon: LucideIcon; name: string; sub: string; tint: string }[]).filter((x) => has(x.id));
+  const todayCount = week[week.length - 1]?.n ?? 0;
   return (
     <Shell current="screen" online={online}>
-      <div className="grid gap-5 md:grid-cols-12">
-        <div className="md:col-span-12">
-          <h1 className="text-4xl font-semibold tracking-tight md:text-5xl">{t('start_title')}</h1>
-          <p className="mt-2 text-lg text-muted-foreground">{t('start_sub')}</p>
+      <div className="mb-4">
+        <h1 className="text-[28px] font-bold leading-tight tracking-tighter md:text-5xl">{t('start_title')}</h1>
+        <p className="mt-1 text-base font-medium text-muted-foreground">{today.format(new Date())}</p>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
+          <Card className={cn(card, 'p-3')}>
+            <div className="rounded-[16px] bg-primary px-4 py-3"><XrayScan className="mx-auto h-36 w-full max-w-xs md:h-48" /></div>
+            <div className="px-3 pb-2 pt-4">
+              <h2 className="text-2xl font-bold tracking-tight">{t('start_new')}</h2>
+              <p className="mt-1 text-base text-muted-foreground">{t('start_new_sub')}</p>
+              {!modelReady && <p role="status" className="mt-1 text-base font-semibold">{t('start_not_ready')}</p>}
+              <Button asChild className="mt-4 h-18 w-full rounded-[20px] text-lg font-semibold">
+                <a href="#/scan"><ScanLine data-icon="inline-start" />{t('start_scan')}</a>
+              </Button>
+            </div>
+          </Card>
+
+          <a href="#/consult" className={cn(press, 'flex min-h-28 items-center gap-4 rounded-[24px] bg-card p-4')}>
+            <span className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground" aria-hidden="true"><Mic className="size-8" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xl font-bold tracking-tight">{t('start_dictate')}</span>
+              <span className="my-1 flex h-6 items-center gap-1" aria-hidden="true">
+                {WAVE.map((h, i) => <span key={i} className="wave-bar w-1.5 rounded-full bg-[#2446b8]" style={{ height: `${h}%`, animationDelay: `${(i % 7) * 110}ms` }} />)}
+              </span>
+              <span className="block text-[15px] text-muted-foreground">{draft ? t('start_dictate_draft') : t(online ? 'start_dictate_on' : 'start_dictate_off')}</span>
+              {clinician && <span className="block text-[15px] text-muted-foreground">{t('start_ai')}</span>}
+            </span>
+            <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </a>
+
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {tiles.map(({ id, href, icon: Icon, name, sub, tint }) => (
+              <a key={id} href={href} className={cn(press, 'flex min-h-36 flex-col justify-between rounded-[24px] p-4', tint)}>
+                <span className="grid size-12 place-items-center rounded-full bg-white/70" aria-hidden="true"><Icon className="size-6" /></span>
+                <span><span className="block text-xl font-bold tracking-tight">{name}</span>{sub && <span className="block text-[15px] font-medium">{sub}</span>}</span>
+              </a>
+            ))}
+          </div>
         </div>
 
-        <Card className={cn(lift, 'min-h-96 bg-primary text-primary-foreground ring-0 md:col-span-7 [--card-spacing:--spacing(7)]')}>
-          <XrayScan className="absolute inset-x-0 top-3 h-[58%] w-full md:h-[70%]" />
-          <CardHeader className="relative">
-            <span className="grid size-12 place-items-center rounded-full bg-brand text-brand-ink" aria-hidden="true"><ScanLine className="size-6" /></span>
-          </CardHeader>
-          <CardContent className="relative mt-auto flex items-end justify-between gap-4">
-            <div>
-              <CardTitle className="text-3xl font-semibold tracking-tight md:text-4xl">{t('start_scan')}</CardTitle>
-              <CardDescription className="mt-2 max-w-xs text-base text-primary-foreground/75">{t('start_scan_sub')}</CardDescription>
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-5">
+          <Head more={t('start_see_all')}>{t('start_recent')}</Head>
+          <Card className={cn(card, 'divide-y divide-border overflow-hidden')}>
+            {recent.length === 0 && <p className="p-6 text-center text-base text-muted-foreground">{t('cases_empty')}</p>}
+            {recent.map((r) => {
+              const Icon = r.zone ? ZONE[r.zone].icon : ScanLine;
+              return (
+                <a key={r.code} href="#/cases" className="flex min-h-22 items-center gap-3 px-4 py-3 active:bg-muted">
+                  <span className={cn('grid size-12 shrink-0 place-items-center rounded-full', r.zone ? ZONE[r.zone].field : 'bg-muted text-muted-foreground')} aria-hidden="true"><Icon className="size-6" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center justify-between gap-x-3">
+                      <span className="text-lg font-semibold tabular-nums">{r.code}</span>
+                      {r.zone ? <ZoneMark zone={r.zone} className="text-[15px]" /> : <span className="text-[15px] text-muted-foreground">{t('cases_filter_none')}</span>}
+                    </span>
+                    <span className="block text-[15px] text-muted-foreground">{r.at}</span>
+                  </span>
+                  <ChevronRight className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </a>
+              );
+            })}
+          </Card>
+
+          <Head>{t('start_week_title')}</Head>
+          <Card className={cn(card, 'p-5')}>
+            <h3 className="text-lg font-semibold">{t('start_screenings')}</h3>
+            <p className="text-[15px] text-muted-foreground">{t('start_last7')}</p>
+            <div className="mt-2 grid grid-cols-[auto_1fr] items-end gap-6 text-[#2446b8]">
+              <p className="pb-6"><span className="text-5xl font-bold tracking-tighter tabular-nums">{todayCount}</span><span className="block text-[15px] font-semibold">{t('start_today')}</span></p>
+              <WeekBars days={week} caption={t('start_week')} />
             </div>
-            <Button asChild size="icon-lg" className="size-14 shrink-0 bg-white text-[#1c1c20] hover:bg-white/90">
-              <a href="#/scan" aria-label={t('start_scan')} className={cn('size-14', stretch)}><ArrowUpRight className="size-6" /></a>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className={cn(lift, 'bg-brand text-brand-ink ring-0 md:col-span-5 [--card-spacing:--spacing(7)]')}>
-          <CardHeader>
-            <CardDescription className="text-base text-brand-ink/80">{t('cases_title')}</CardDescription>
-            <CardTitle className="text-7xl font-semibold leading-none tracking-tighter tabular-nums">{savedCases}</CardTitle>
-          </CardHeader>
-          <CardContent className="mt-auto"><WeekBars days={week} caption={t('start_week')} /></CardContent>
-          <CardFooter className="justify-between">
-            <span className="flex items-center gap-2 text-base font-medium"><FolderOpen className="size-5" aria-hidden="true" />{t('cases_link')}</span>
-            <Button asChild size="icon-lg" className="size-12 bg-white text-[#1c1c20] hover:bg-white/90">
-              <a href="#/cases" aria-label={t('cases_link')} className={cn('size-12', stretch)}><ArrowUpRight className="size-5" /></a>
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <Card className="ring-1 ring-border md:col-span-7 md:row-span-2 [--card-spacing:--spacing(7)]">
-          <CardHeader className="flex items-center justify-between gap-3">
-            <CardTitle className="text-2xl font-semibold tracking-tight">{t('start_recent')}</CardTitle>
-            <Button asChild variant="secondary" className="h-12 px-5 text-base"><a href="#/cases">{t('start_see_all')}</a></Button>
-          </CardHeader>
-          <CardContent>
-            {recent.length === 0 ? <p className="py-8 text-center text-base text-muted-foreground">{t('cases_empty')}</p> : <ol className="relative flex flex-col">
-              <span className="absolute bottom-7 left-6 top-7 w-px bg-border" aria-hidden="true" />
-              {recent.map((r) => {
-                const Icon = r.zone ? ZONE[r.zone].icon : ScanLine;
-                return (
-                  <li key={r.code}>
-                    <a href="#/cases" className="relative flex min-h-16 items-center gap-4 rounded-xl px-0 py-2 transition-colors duration-150 hover:bg-muted">
-                      <span className={cn('relative z-10 grid size-12 shrink-0 place-items-center rounded-full ring-4 ring-card', r.zone ? ZONE[r.zone].field : 'bg-muted text-muted-foreground')} aria-hidden="true">
-                        <Icon className={cn('size-5', r.zone && ZONE[r.zone].iconColor)} />
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-base font-semibold tabular-nums">{r.code}</span>
-                        <span className="text-sm text-muted-foreground">{r.at}</span>
-                      </span>
-                      {r.zone ? <ZoneMark zone={r.zone} className="text-base" /> : <span className="text-base text-muted-foreground">{t('cases_filter_none')}</span>}
-                    </a>
-                  </li>
-                );
-              })}
-            </ol>}
-          </CardContent>
-        </Card>
-
-        <Card className={cn(lift, 'ring-1 ring-border md:col-span-5 [--card-spacing:--spacing(7)]')}>
-          <CardHeader>
-            <div className="flex h-14 items-center gap-1" aria-hidden="true">
-              {WAVE.map((h, i) => <span key={i} className="wave-bar w-1.5 rounded-full bg-brand" style={{ height: `${h}%`, animationDelay: `${(i % 7) * 110}ms` }} />)}
-            </div>
-          </CardHeader>
-          <CardContent className="flex items-end justify-between gap-4">
-            <div>
-              <CardTitle className="text-2xl font-semibold tracking-tight">{t('start_dictate')}</CardTitle>
-              <CardDescription className="mt-2 max-w-sm text-base">{draft ? t('start_dictate_draft') : t(online ? 'start_dictate_on' : 'start_dictate_off')}</CardDescription>
-              {clinician && <p className="mt-2 text-sm text-muted-foreground">{t('start_ai')}</p>}
-            </div>
-            <Button asChild size="icon-lg" variant="secondary" className="size-14 shrink-0">
-              <a href="#/consult" aria-label={t('start_dictate')} className={cn('size-14', stretch)}><Mic className="size-6" /></a>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="relative min-h-80 overflow-hidden bg-muted ring-0 md:col-span-5">
-          <img src={healthFair} width={900} height={599} alt={t('photo_alt_health_fair')} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" />
-          <div className="relative mt-auto p-4">
-            <div className="rounded-xl bg-lime p-4 text-lime-ink">
-              <p className="flex items-center gap-2 text-lg font-semibold tracking-tight"><CircleCheck className="size-6 shrink-0" aria-hidden="true" />{t(modelReady ? 'start_ready' : 'start_not_ready')}</p>
-              <p className="mt-1 text-sm text-lime-ink/85">{t('prototype_note')}</p>
-            </div>
-          </div>
-        </Card>
-
-        <a href="#/about" className="flex min-h-12 w-fit items-center gap-2 rounded-full px-2 text-base font-medium underline underline-offset-4 md:col-span-12"><Info className="size-5" aria-hidden="true" />{t('about_link')}</a>
+          </Card>
+          <p className="px-1 text-[15px] text-muted-foreground">{t('prototype_note')} {t('reminder')}</p>
+        </div>
       </div>
     </Shell>
   );

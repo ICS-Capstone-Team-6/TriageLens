@@ -411,4 +411,99 @@ textarea.input { border-radius: var(--r-input); padding-top: 14px; }
   .split-detail { min-height: 60dvh; border-radius: var(--r-card); background: color-mix(in srgb, var(--cloud) 60%, transparent); padding: 32px; display: flex; flex-direction: column; gap: 24px; }
   .item[aria-current="true"] { background: var(--cloud); }
 }
+
+/* ---- glove sizes: 64 px and up, 72 px for the main action, 12 px between targets ---- */
+.btn { min-height: 64px; font-size: 18px; font-weight: 600; }
+.btn-lg { min-height: 72px; font-size: 20px; }
+.btn svg { width: 24px; height: 24px; }
+.link { min-height: 56px; font-size: 17px; font-weight: 600; }
+.input { min-height: 64px; font-size: 19px; }
+.round, .stepper .round { width: 72px; height: 72px; }
+.stepper b { font-size: 64px; }
+.seg { gap: 6px; padding: 6px; border-radius: 22px; }
+.seg button { min-height: 64px; font-size: 18px; font-weight: 600; border-radius: 16px; }
+.seg button[aria-pressed="true"] { background: var(--obsidian); color: #fff; }
+.choice { min-height: 72px; font-size: 19px; font-weight: 500; border-radius: 18px; }
+.choice input { width: 28px; height: 28px; }
+.check input { width: 32px; height: 32px; }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.list > li + li .item, .list > .item + .item { box-shadow: none; }
+.item { min-height: 104px; padding: 16px 20px; border-radius: 20px; background: #fff; gap: 4px; }
+.item .code { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
+.item-state { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.amb-card { gap: 12px; padding: 20px; border-radius: 22px; }
+.amb-why { font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; }
+.eta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.eta label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 64px; border-radius: 18px; background: #fff; color: var(--ink); font-size: 19px; font-weight: 600; cursor: pointer; }
+.eta input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.eta label:has(input:checked) { background: var(--obsidian); color: #fff; }
+.eta label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.panel { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 22px; background: #fff; }
+.svc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.svc label { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 104px; padding: 16px; border-radius: 20px; background: var(--cloud); font-size: 18px; line-height: 1.2; font-weight: 600; cursor: pointer; transition: background-color 160ms ease, transform 160ms var(--ease-out); }
+.svc label:active { transform: scale(.97); }
+.svc input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.svc .state { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500; color: var(--charcoal); }
+.svc label:has(input:checked) { background: var(--obsidian); color: #fff; }
+.svc label:has(input:checked) .state { color: #fff; }
+.svc label:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.more-sum { display: flex; align-items: center; min-height: 64px; cursor: pointer; font-size: 18px; font-weight: 600; }
+.opt { padding: 20px; gap: 8px; min-height: 112px; background: #fff; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--cloud-2); }
+.opt:has(input:checked) { box-shadow: inset 0 0 0 4px var(--obsidian); }
+.opt-name { font-size: 21px; }
+.tools button { width: 64px; height: 64px; }
+.res button { min-height: 80px; padding: 12px 16px; background: #fff; border-radius: 18px; }
+.res { gap: 12px; }
+.res .nm { font-size: 18px; white-space: normal; }
+.res .bedn { font-size: 20px; font-weight: 700; }
+.must summary { min-height: 64px; font-size: 18px; }
+.mini-check { min-height: 64px; font-size: 18px; }
+.mini-check input { width: 28px; height: 28px; }
+.pbtn { display: none; }
+.map-key { position: static; box-shadow: none; background: transparent; padding: 0; max-width: none; margin-top: -4px; }
+.route-chip { top: 12px; }
+@media (max-width: 1023px) { .mapwrap { height: 42dvh; min-height: 280px; } .map-sel { order: 2; } .map-find { order: 4; } .map-list { order: 5; } .mapwrap { order: 1; } .map-key { order: 1; } .tools button { width: 56px; height: 56px; } }
+/* Age strip on the camera screen: 64 px stops for gloves. */
+.dial { position: relative; width: 100%; max-width: 480px; }
+.dial-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 0 calc(50% - 48px) 10px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); overscroll-behavior-x: contain; touch-action: pan-x; }
+.dial-strip::-webkit-scrollbar { display: none; }
+.dial-stop { flex: none; scroll-snap-align: center; min-width: 96px; min-height: 64px; padding: 0 12px; border: 0; background: transparent; color: rgba(255,255,255,.65); font-size: 20px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer; transition: color 160ms ease, transform 200ms cubic-bezier(.22,1,.36,1); }
+.dial-stop.near { color: #fff; transform: scale(1.18); }
+.dial-mark { position: absolute; left: 50%; bottom: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; }
+  /* Where the floating nav shows, the action bar stands on it and the page scrolls past both. */
+  @media (max-width: 767px) {
+    body:has(.dock) .foot { bottom: 88px; padding-bottom: 8px; }
+    body:has(.dock):has(.foot) main { padding-bottom: 300px; }
+  }
+  .item .row { flex-wrap: wrap; }
+  /* Focus lands on a new screen's heading so it is read out; no ring round a heading. */
+  h1[tabindex="-1"]:focus { outline: none; }
+}
+
+/* Accessibility settings (lib/prefs). Size scales the whole interface, buttons with the text. */
+html[data-text='large'] { --zoom: 1.15; }
+html[data-text='larger'] { --zoom: 1.3; }
+html:is([data-text='large'], [data-text='larger']) body { zoom: var(--zoom); }
+html:is([data-text='large'], [data-text='larger']) .min-h-dvh { min-height: calc(100dvh / var(--zoom)); }
+/* The map places its own pins in screen pixels, so it is not scaled. */
+html:is([data-text='large'], [data-text='larger']) .mapwrap { zoom: calc(1 / var(--zoom)); }
+
+html[data-contrast='high'] { --muted-foreground: #1c1c20; --text-muted: #1c1c20; --text-secondary: #1c1c20; --border: #1c1c20; --input: #1c1c20; --ink-2: #1c1c20; --ink-3: #1c1c20; }
+html[data-contrast='high'] :is(main .bg-card, main .bg-muted, main [data-slot='card'], main .item, main [data-zone-field]) { box-shadow: 0 0 0 2px #1c1c20; }
+
+html[data-motion='less'] *, html[data-motion='less'] *::before, html[data-motion='less'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+/* Larger sizes on a narrow phone: the bars give up spare space, not targets (48 px before scaling is
+   55 px or more on screen), and the nav shows icons only; each keeps its name for screen readers. */
+@media (max-width: 430px) {
+  html:is([data-text='large'], [data-text='larger']) .topbar { grid-template-columns: 3rem minmax(0, 1fr) 3rem; gap: 6px; padding-inline: 10px; }
+  html:is([data-text='large'], [data-text='larger']) .topbar :is(button, summary, a.grid, span.size-16) { width: 3rem; height: 3rem; min-height: 3rem; }
+  html:is([data-text='large'], [data-text='larger']) .dock .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html:is([data-text='large'], [data-text='larger']) .dock a { min-width: 48px; min-height: 48px; justify-content: center; padding-inline: 12px; }
+  html:is([data-text='large'], [data-text='larger']) .dock ul { gap: 0; }
+  html:is([data-text='large'], [data-text='larger']) [role='switch'] > span:first-child { display: none; }
+}
+@media (max-width: 430px) {
+  html:is([data-text='large'], [data-text='larger']) .eta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:is([data-text='large'], [data-text='larger']) .bar { flex-wrap: wrap; }
 }

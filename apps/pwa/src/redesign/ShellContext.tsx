@@ -7,6 +7,8 @@ export interface ShellContextValue {
   tabs?: NavTab[];
   onSignOut?: (() => void) | null;
   banner?: React.ReactNode;
+  /** Initials of the signed-in person, shown top right. */
+  user?: string;
 }
 
 const Ctx = createContext<ShellContextValue>({});

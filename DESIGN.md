@@ -81,8 +81,6 @@ components:
     height: "60px"
 ---
 
-# Design System: TriageLens clinic bento
-
 ## Overview
 
 A calm, soft, rounded interface for a high-stakes job. The page is a cool paper grey. Content sits in white cards with a modest 18 px radius. One dark pill carries navigation: a floating dock at the bottom of a phone, a bar at the top from tablet width up. Two soft accent cards, royal blue and lime, hold neutral facts (counts, readiness) so a screen has rhythm without noise. The one place colour is loud is a clinical result, and there it is red, amber or green with an icon and words.
@@ -134,6 +132,7 @@ Always take the shadcn component first: Button, Card, Table, ToggleGroup, Input,
 ## Do's and Don'ts
 
 Do:
+
 - Keep every control 48 px or taller (a test enforces it).
 - Put the zone in icon plus words in its ink, on its own field.
 - Let uncertainty point to refer or retake.
@@ -141,6 +140,7 @@ Do:
 - Reshape layouts at 768 px; verify at 390, 820 and 1440.
 
 Don't:
+
 - Put royal blue or lime next to a zone state.
 - Use tinted pill badges, dot chips or stamp chips for status.
 - Use the words diagnosis, positive, negative, healthy.

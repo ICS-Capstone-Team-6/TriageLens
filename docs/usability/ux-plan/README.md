@@ -23,6 +23,7 @@
 | [interview-guide.md](interview-guide.md) | Semi-structured guide, about 30 minutes | Ready to use after the IRB answer |
 | [interview-notes-template.md](interview-notes-template.md) | One per participant, anonymised | Template |
 | [synthesis.md](synthesis.md) | Findings, design implications, open questions | Empty until interviews |
+| [personas.md](personas.md) | P1 health worker, P2 district-hospital doctor, P3 person screened; v1.0 scope, de-identified | Draft from TRD 6, one interview and a 3-doctor survey |
 | [user-journeys.md](user-journeys.md) | J1 screening, J2 poor image, J3 unsure result | Draft from TRD 6.3 |
 | [low-fi-flows.md](low-fi-flows.md) | Screen list, wireframes, tap count | Draft |
 

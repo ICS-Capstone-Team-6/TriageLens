@@ -35,7 +35,9 @@ Chest X-ray photographs, for TB and pneumonia, ages 15 and over, in English, for
 
 ### 2.2 Architecture
 
-The diagrams are in [docs/figures](../figures/README.md) ([architecture.png](../figures/architecture.png), [architecture-boundary.png](../figures/architecture-boundary.png)). **To confirm:** check both against this section before the report uses them; they were drawn earlier in the project.
+![TriageLens v1.0 as built](../figures/architecture-v1.png)
+
+The diagram is v1.0 as built, checked against the code on 16 Dec 2026 ([source](../figures/make_architecture_v1.py)). Red dashed boxes are the four learned components. Only numbers cross the boundary of the screening model: a float32 image tensor goes in, and a TB logit, a pneumonia logit and a feature map come out. The zone is set outside it, by plain code. The feature map becomes the heatmap, which leaves the phone only with a referral, with consent and encrypted for the receiving facility. The other three serve only clinician dictation and are not in the screening path: Moonshine tiny turns speech into text on the phone, browser speech recognition does it online (the audio goes to Google), and MedGemma suggests key points from the text when switched on. The earlier diagrams show the planned design and are kept as a record: [architecture.png](../figures/architecture.png) (TRD 10.1) and [architecture-boundary.png](../figures/architecture-boundary.png) (Prosit 1). They include a gate model, an eye model and int8 models that v1.0 does not have.
 
 | Part | What it does | Where |
 |------|--------------|-------|
@@ -71,6 +73,27 @@ Decisions are recorded as [ADRs](../adr/README.md). The ones that shape the syst
 | Scope ([ADR-32](../adr/0032-drop-dr-from-v1.md)) | Eye screening left out | Model not trained; no approval for data use |
 
 **Governance gap (To confirm).** Of the ADRs, the baseline ones (ADR-1 to 12) are Accepted. Many later ones are still **Proposed** because the team agreement was never recorded: ADR-13 to 21 and 23 to 30. ADR-32 to 35 were accepted by the team lead alone. The report should say this, and the team should record agreement at the next sync.
+
+### 2.3.1 Three trade-offs and what each cost
+
+Each choice helped one of ML, engineering or security and cost another. The numbers come from the export report, the benchmark and ADR-31.
+
+**1. The model runs on the phone, not on a server (engineering and privacy over oversight).** [ADR-2](../adr/0002-onnx-runtime-web.md), [ADR-10](../adr/0010-opt-in-image-upload.md).
+
+- **Gained:** screening works with no internet, and the X-ray image never leaves the phone in the screening flow. Model time p95 is 295.6 ms on a Samsung Galaxy A16, single thread, against a 2.5 s budget ([benchmark](../benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md)). That phone is not the reference phone.
+- **Gave up:** the model must fit a phone (15 MB a model, TRD 8), so a larger, possibly more accurate backbone was never an option. The team cannot see the images, so an error can only be studied from numbers. There is no upload queue (`E9-02`), so a screening done offline never reaches the server and the monitoring page cannot see it. A new model only reaches a phone when that phone downloads it again.
+
+**2. Ship fp32, not int8 (ML accuracy over size).** [ADR-5](../adr/0005-static-int8.md), [ADR-18](../adr/0018-efficientnet-lite0-full-precision.md), [export report](../../ml/export/README.md).
+
+- **Gained:** TB accuracy kept. On the validation split, int8 lowered TB AUROC by 0.0347 (95% CI 0.0004 to 0.0718), above the 0.03 floor. Pneumonia passed (drop 0.0081, 95% CI 0.0040 to 0.0120), but one model ships at one precision.
+- **Gave up:** the file is 12.83 MB instead of 3.42 to 3.63 MB, about 3.5 times more data to download on an expensive connection, and more memory on a 2 GB phone. Model time still has about 8.5 times headroom, so speed was not the cost.
+
+**3. Check the model by hash, not by signature (time over security).** [ADR-11](../adr/0011-ecdsa-p256-signing.md) not built; hazard [H7](../safety/hazard-log.md).
+
+- **Gained:** the app refuses any model file whose SHA-256 differs from the one named in the thresholds file, so a wrong or damaged file gives no result ([config.test.ts](../../apps/pwa/src/lib/config.test.ts)). It took days, not the signing and key work ECDSA needs.
+- **Gave up:** the expected hash and the thresholds come from the same web deploy. Anyone who can change that deploy can swap the model, the hash and the cuts together, and the phone cannot tell. Nothing proves who published a model. The safety case accepts this for a demonstration with public or fake data only.
+
+**Backup: 95/95 thresholds (safety over workload).** [ADR-31](../adr/0031-multitask-thresholds-v1.md). On validation, 47 of 49 TB films stay out of Low risk (95.9%, 95% CI 86.3 to 98.9), and 967 of 1,017 pneumonia films (95.1%). The cost is many Not sure results: 35.1% for TB and 42.9% for pneumonia on validation. That means more referrals and retakes for busy staff, and TB calibration missed its target (ECE 0.139, 95% CI 0.103 to 0.215, target 0.05).
 
 ### 2.4 What leaves the phone
 

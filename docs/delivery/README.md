@@ -6,6 +6,8 @@ Files that the team presents and hands over at the end of the project. Owner: Mi
 |----------|-------|------------|
 | [demo-script.md](demo-script.md) | E14-04 | Three-minute video script, live offline demo steps, fallback plan and rehearsal checklist |
 | [health-worker-quick-guide.md](health-worker-quick-guide.md) | E14-05 | One-page guide for health workers who use the app |
+| [presentation-outline.md](presentation-outline.md) | E14-04 | Final presentation outline: running order mapped to the rubric, speakers, evidence, likely questions, backup slides |
+| [engagement-changes-for-review.md](engagement-changes-for-review.md) | E14-03 | Changes for Kweku to review: documents that still say no engagement took place |
 | [handover-pack.md](handover-pack.md) | E0-06 | Handover skeleton: what is delivered, how to run it, known limits, open items and sign-off |
 
 Rules for these files:

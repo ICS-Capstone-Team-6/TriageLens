@@ -29,6 +29,7 @@ Every document in `docs/`, who owns it and how it changes.
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [figures/architecture.png](figures/architecture.png) | System architecture (TRD 10.1) | Kweku | Baseline |
+| [figures/architecture-v1.png](figures/architecture-v1.png) | v1.0 as built: learned-component boundaries, inputs and outputs, ML pipeline (E14-03). Source [make_architecture_v1.py](figures/make_architecture_v1.py) | Chelsea | Living |
 | [figures/roadmap.png](figures/roadmap.png) | Nine-week roadmap (TRD 5.2) | Micheal | Baseline |
 
 ## Architecture decisions
@@ -89,7 +90,7 @@ Every document in `docs/`, who owns it and how it changes.
 | [benchmarks/README.md](benchmarks/README.md) | Where device benchmark reports go | Nana Yaw | Living |
 | [benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md](benchmarks/2026-12-11-samsung-galaxy-a16-fp32.md) | On-device fp32 multi-task model on a Samsung Galaxy A16, Android 16: p95 295.6 ms, single thread (E5-01) | Nana Yaw | Living |
 | [report/ml-methods-results.md](report/ml-methods-results.md) | E14-01 report: ML methods and results (draft) | Chelsea | Living until G4 |
-| [usability/ux-plan/README.md](usability/ux-plan/README.md) | E8-01 UX plan: interview guide, notes and synthesis templates, user journeys, low-fi flows | Kweku | Living |
+| [usability/ux-plan/README.md](usability/ux-plan/README.md) | E8-01 UX plan: interview guide, notes and synthesis templates, personas, user journeys, low-fi flows | Kweku | Living |
 | [usability/test-plan.md](usability/test-plan.md) | Usability test plan (TRD 13.4) | Kweku | Living |
 
 ## Sprints, operations and process
@@ -124,6 +125,8 @@ Every document in `docs/`, who owns it and how it changes.
 | Document | Description | Owner | Update rule |
 |----------|-------------|-------|-------------|
 | [delivery/README.md](delivery/README.md) | Delivery documents index and rules | Micheal | Living |
+| [delivery/presentation-outline.md](delivery/presentation-outline.md) | Final ICS 591 presentation outline: 12-minute running order mapped to the rubric, speakers, evidence, likely questions, backup slides | Chelsea | Living |
+| [delivery/engagement-changes-for-review.md](delivery/engagement-changes-for-review.md) | Changes for Kweku to review so the report, safety case and ethics records match the interview and survey | Chelsea (Kweku reviews) | Living; remove once applied |
 | [delivery/demo-script.md](delivery/demo-script.md) | E14-04 three-minute video script, live offline demo, fallback plan and rehearsal checklist | Micheal | Living |
 | [delivery/health-worker-quick-guide.md](delivery/health-worker-quick-guide.md) | E14-05 one-page guide for health workers | Micheal | Living |
 | [delivery/handover-pack.md](delivery/handover-pack.md) | E0-06 handover skeleton: deliverables, provenance, limits, checklist and sign-off | Micheal | Living |

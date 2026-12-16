@@ -14,7 +14,8 @@ import { ageAfter, backendRequired, canScreen, hasPneumoniaOutput, modelMatches,
 import { sigmoid, zonesForCase, type Condition, type ConditionThresholds, type Symptom, type Zone } from './lib/triage';
 import { About } from './screens/About';
 import { Monitor } from './screens/Monitor';
-import { Home, useOnline } from './screens/Home';
+import { Home } from './screens/Home';
+import { useOnline } from './lib/useOnline';
 import { Start } from './screens/Start';
 import { Consult } from './screens/Consult';
 import { realConsult, type ConsultDeps } from './lib/dictation/consult';
@@ -37,7 +38,8 @@ import { canReview, forgetReviewer } from './lib/review';
 import { clearActive, markActive, useIdleSignOut } from './lib/idle';
 import type { Screened as ScreenedMsg } from './inference/messages';
 import { t } from './strings';
-import { Dock, type Tab } from './ui/kit';
+import { ShellProvider } from './redesign/ShellContext';
+import type { NavId } from './redesign/Shell';
 
 type View =
   | { name: 'home' }
@@ -312,39 +314,40 @@ export function App({ demo }: { demo?: DemoHooks }) {
 
   // Dock tabs: everyone screens; referrals and the map need the backend (or the demo);
   // the facility page is for admins and maintainers.
-  const tabs: { id: Tab; href: string }[] = [
+  const tabs: { id: NavId; href: string }[] = [
     { id: 'screen', href: '#/' },
     { id: 'cases', href: '#/cases' },
-    ...(demo || backendConfigured ? [{ id: 'referrals' as Tab, href: '#/referrals' }, { id: 'map' as Tab, href: '#/map' }] : []),
-    ...(isAdmin ? [{ id: 'facility' as Tab, href: '#/facility' }] : []),
+    ...(demo || backendConfigured ? [{ id: 'referrals' as NavId, href: '#/referrals' }, { id: 'map' as NavId, href: '#/map' }] : []),
+    ...(isAdmin ? [{ id: 'facility' as NavId, href: '#/facility' }] : []),
   ];
-  const amb: AmbulanceDeps | null = ambulanceEnabled(Boolean(demo)) ? (demo ? demo.ambulance : realAmbulance) : null;
-  const screenEl = renderScreen();
-  const alert = amb && (demo || signedIn) ? <AmbulanceAlert deps={amb} /> : null;
-  if (demo) return <>{demo.banner}{alert}{screenEl}</>;
-  return <>{alert}{screenEl}</>;
-
-  function renderScreen() {
-  if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
-  if (!demo && backendConfigured && signedIn === null) return null;
-  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
-  if (route === 'about') return <About onBack={() => go('#/')} versions={t('versions', versionsNow())} />;
-  if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
-  if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} dock={<Dock current="facility" tabs={tabs} />} />;
-  if (route === 'cases') return <Cases db={db} reviewer={reviewer} onScreen={() => go('#/scan')} dock={<Dock current="cases" tabs={tabs} />} />;
   // Signing out clears this phone without the network. Signing in again needs it, so ask first
   // when offline: an accidental tap would stop screening until there is a connection.
   const signOut = supabase && !demo ? () => {
     if (!navigator.onLine && !window.confirm(t('sign_out_offline'))) return;
     endSession();
   } : null;
-  if (route === 'start') return <Start tabs={tabs} online={online} clinician={clinician} onPick={go} onSignOut={signOut} />;
+  const amb: AmbulanceDeps | null = ambulanceEnabled(Boolean(demo)) ? (demo ? demo.ambulance : realAmbulance) : null;
+  const screenEl = renderScreen();
+  const alert = amb && (demo || signedIn) ? <AmbulanceAlert deps={amb} /> : null;
+  const framed = <ShellProvider value={{ tabs, onSignOut: signOut }}>{screenEl}</ShellProvider>;
+  if (demo) return <>{demo.banner}{alert}{framed}</>;
+  return <>{alert}{framed}</>;
+
+  function renderScreen() {
+  if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
+  if (!demo && backendConfigured && signedIn === null) return null;
+  if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
+  if (route === 'about') return <About onBack={() => go('#/')} />;
+  if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
+  if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} />;
+  if (route === 'cases') return <Cases db={db} reviewer={reviewer} onScreen={() => go('#/scan')} />;
+  if (route === 'start') return <Start online={online} clinician={clinician} modelReady={typeof model === 'object'} db={db} />;
   if (route === 'consult') {
     const dir = demo ? demo.referral : realReferral;
     return <Consult deps={consultDeps} directory={{ load: dir.loadDirectory, ownFacilityId: dir.ownFacilityId }} onLeave={() => go('#/')} onScan={() => go('#/scan')} />;
   }
-  if (route === 'map' && (demo || backendConfigured)) return <MapScreen deps={demo ? demo.referral : realReferral} dock={<Dock current="map" tabs={tabs} />} />;
-  if (route === 'referrals' && (demo || backendConfigured)) return <Inbox deps={demo ? demo.inbox : realInbox} ambulance={amb} onBack={() => go('#/')} dock={<Dock current="referrals" tabs={tabs} />} />;
+  if (route === 'map' && (demo || backendConfigured)) return <MapScreen deps={demo ? demo.referral : realReferral} />;
+  if (route === 'referrals' && (demo || backendConfigured)) return <Inbox deps={demo ? demo.inbox : realInbox} ambulance={amb} onBack={() => go('#/')} />;
 
   if (thresholds && !thresholds.ok) {
     const body = thresholds.reason === 'pending' ? t('not_ready_pending') : t('not_ready_invalid');
@@ -440,8 +443,6 @@ export function App({ demo }: { demo?: DemoHooks }) {
           ready={canScreen(typeof model === 'object', Boolean(thresholds?.ok), age)}
           modelReady={typeof model === 'object'}
           onMonitor={() => go('#/monitor')}
-          tabs={tabs}
-          onSignOut={signOut}
           backendNote={!backendConfigured && !demo}
           demo={Boolean(demo)}
         />

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-// Typing in a sheet must not lose focus when the screen re-renders (sign-in sheet on phones).
+// Sheet: closes with Escape, and typing in it must not lose focus when the screen re-renders.
 import { act, useState } from 'react';
-import { expect, it } from 'vitest';
-import { render } from '../test/render';
+import { afterEach, expect, it, vi } from 'vitest';
+import { render, type Rendered } from '../test/render';
 import { Sheet } from './kit';
 
+let r: Rendered | undefined;
+afterEach(() => { r?.unmount(); r = undefined; });
 let rerender = () => {};
 
 function Host() {
@@ -15,11 +17,19 @@ function Host() {
 }
 
 it('keeps focus on the field across re-renders', async () => {
-  const r = await render(<Host />);
-  const input = r.el.querySelector('input')!;
+  r = await render(<Host />);
+  const input = document.querySelector('input')!;
   input.focus();
   await act(async () => { rerender(); });
   expect(input.getAttribute('data-n')).toBe('1');
   expect(document.activeElement).toBe(input);
-  r.unmount();
+});
+
+it('is a named dialog that Escape closes', async () => {
+  const close = vi.fn();
+  r = await render(<Sheet label="Sign in" onClose={close}><p>body</p></Sheet>);
+  const dialog = document.querySelector('[role="dialog"]')!;
+  expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect(close).toHaveBeenCalled();
 });

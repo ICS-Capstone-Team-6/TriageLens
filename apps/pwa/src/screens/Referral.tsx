@@ -8,8 +8,9 @@ import { distanceBand, distanceKm, isOpenAt, matchFacilities, validPoint, type F
 import { bedState, hoursSince, LOW_BEDS } from '../lib/referral/beds';
 import { RULES_V1, type ServiceTag, type Urgency } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
-import { AlertCircle, Bed, Clock, Close, MapIcon, Phone, Pin, WifiOff } from '../ui/icons';
-import { Empty, Facts, Foot, Notice, TopBar, ZoneRow } from '../ui/kit';
+import { AlertCircle, Bed, Clock, MapIcon, Phone, Pin, WifiOff } from '../ui/icons';
+import { Empty, Facts, Foot, Notice, ZoneRow } from '../ui/kit';
+import { Stack } from '../redesign/Page';
 import { AmbulancePanel } from './Ambulance';
 import type { AmbulanceDeps } from '../lib/referral/ambulance';
 
@@ -28,7 +29,8 @@ interface Props {
   cam: CamForShare | null; // heatmap for the receiving clinician, when the model gives one
   deps: ReferralDeps;
   ambulance: AmbulanceDeps | null; // null while the feature is off
-  versions: string;
+  /** Stored with the referral; not shown on screen. */
+  versions?: string;
   onBack: () => void;
   onDone: () => void;
 }
@@ -65,7 +67,7 @@ function FacilityCard({ o, selected, onSelect }: { o: Option; selected: boolean;
   );
 }
 
-export function Referral({ zone, caseId, image, cam, deps, ambulance, versions, onBack, onDone }: Props) {
+export function Referral({ zone, caseId, image, cam, deps, ambulance, onBack, onDone }: Props) {
   const [consent, setConsent] = useState(false);
   const [receives, setReceives] = useState<Record<string, boolean>>({});
   const [directory, setDirectory] = useState<DirectoryCache | null | 'loading'>('loading');
@@ -166,16 +168,10 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, versions, 
   if (step.name === 'sent') {
     const f = step.to.facility;
     return (
-      <main className="screen">
-        <section className="hero pane" aria-labelledby="slip-h">
-          <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <button className="round" type="button" aria-label={t('close')} onClick={onDone} style={{ background: 'rgba(255,255,255,.5)' }}><Close /></button>
-            <h1 className="bar-title" id="slip-h">{t('slip_title')}</h1>
-          </span>
-          <p className="bigcode" aria-label={t('slip_code_label', { code: step.sent.code.split('').join(' ') })}>{formatCode(step.sent.code, step.sent.initials)}</p>
-          <p style={{ fontSize: 15, fontWeight: 500 }}>{t('slip_give_code')}</p>
-        </section>
-        <div className="body has-foot pane">
+      <>
+        <Stack id="slip-h" current="screen" title={t('slip_title')} lead={t('slip_give_code')} onBack={onDone} backLabel={t('close')} sheetClass="pb-48"
+          panelExtra={<p className="text-5xl font-semibold tabular-nums tracking-tight md:text-6xl" aria-label={t('slip_code_label', { code: step.sent.code.split('').join(' ') })}>{formatCode(step.sent.code, step.sent.initials)}</p>}>
+        <div className="flex flex-col gap-6">
           <Facts rows={[
             [t('slip_to'), <>{f.name}<span className="t-small" style={{ display: 'block' }}>{km(step.to)}</span></>],
             ...(urgency ? [[t('slip_when'), <>{t(`urgency_${urgency}` as StringKey)}{RULES_V1?.status === 'demo_draft' && <span className="t-cap" style={{ display: 'block' }}>{t('urgency_draft')}</span>}</>] as [string, React.ReactNode]] : []),
@@ -184,17 +180,17 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, versions, 
           {step.image === 'failed' && <button className="btn btn-ghost btn-full" type="button" onClick={() => void share(step.sent, step.to)}>{t('image_retry')}</button>}
           {ambulance ? <AmbulancePanel referralId={step.sent.id} toName={f.name} toPhone={f.phone} deps={ambulance} />
             : f.phone && <a className="btn btn-primary btn-full" href={`tel:${f.phone}`}><Phone />{t('call_facility', { phone: f.phone })}</a>}
-          <p className="t-cap">{versions}</p>
         </div>
+        </Stack>
         <Foot><button className="btn btn-ghost btn-lg btn-full" type="button" onClick={onDone} style={{ background: '#fff' }}>{t('done_new')}</button></Foot>
-      </main>
+      </>
     );
   }
 
   return (
-    <main className="screen">
-      <TopBar title={t('refer_header')} onBack={onBack} />
-      <div className="body has-foot pane">
+    <>
+      <Stack id="refer-title" current="screen" title={t('refer_header')} onBack={onBack} sheetClass="pb-48">
+      <div className="flex flex-col gap-6">
         <ZoneRow zone={zone} word={`${t(`zone_${zone}` as StringKey)}, ${t('condition_tb')}`} />
         <div className="stack-tight">
           <h2 className="t-display">{t('refer_title')}</h2>
@@ -247,11 +243,12 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, versions, 
         {step.name === 'failed' && <Notice tone="danger" role="alert">{t('refer_failed')}</Notice>}
         {step.name === 'no_beds' && <Notice tone="danger" role="alert">{t('refer_no_beds', { name: pick?.facility.name ?? t('the_facility') })}</Notice>}
       </div>
+      </Stack>
       <Foot>
         <button className="btn btn-primary btn-lg btn-full" type="button" disabled={!pick || pick.beds === 'low' || !caseId || step.name === 'sending'} onClick={() => void send()}>
           {step.name === 'sending' ? t('refer_sending') : pick ? t('refer_send', { name: pick.facility.name }) : t('refer_pick_first')}
         </button>
       </Foot>
-    </main>
+    </>
   );
 }

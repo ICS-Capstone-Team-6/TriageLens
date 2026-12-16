@@ -35,7 +35,7 @@ async function dbWith(...cases: [status: 'result' | 'retake' | 'error' | null, z
 }
 
 const rowOf = (el: HTMLElement, code: string) =>
-  [...el.querySelectorAll('.list .item')].find((b) => b.textContent?.includes(code)) as HTMLButtonElement;
+  [...el.querySelectorAll('ul[aria-label] button')].find((b) => b.textContent?.includes(code)) as HTMLButtonElement;
 
 describe('Cases: no zone without a result', () => {
   it.each([
@@ -47,31 +47,31 @@ describe('Cases: no zone without a result', () => {
     const { db, made } = await dbWith([status, 'unsure']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    const row = rowOf(r.el, made[0].code);
+    const row = rowOf(document.body, made[0].code);
     expect(row.textContent).toContain(t(key));
     for (const w of zoneWords) expect(row.textContent).not.toContain(w);
-    expect(row.querySelector('[class*="case-refer"], [class*="case-unsure"], [class*="case-low"]')).toBeNull();
+    expect(row.querySelector('[data-zone-mark]')).toBeNull();
   });
 
   it('an opened retake case shows "no result" and the retake reason, with no zone block', async () => {
     const { db, made } = await dbWith(['retake', 'refer_now']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    await r.click(rowOf(r.el, made[0].code));
-    expect(r.text()).toContain(t('case_no_result_retake'));
-    expect(r.text()).toContain(t('retake_title_blurred'));
-    expect(r.el.querySelector('.zone')).toBeNull();
-    for (const w of zoneWords) expect(r.text()).not.toContain(w);
-    expect(r.text()).toContain(t('reminder'));
+    await r.click(rowOf(document.body, made[0].code));
+    expect((document.body.textContent ?? '')).toContain(t('case_no_result_retake'));
+    expect((document.body.textContent ?? '')).toContain(t('retake_title_blurred'));
+    expect(document.body.querySelector('[data-zone-mark]')).toBeNull();
+    for (const w of zoneWords) expect((document.body.textContent ?? '')).not.toContain(w);
+    expect((document.body.textContent ?? '')).toContain(t('reminder'));
   });
 
   it('an opened error case shows "not checked" and no zone', async () => {
     const { db, made } = await dbWith(['error']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    await r.click(rowOf(r.el, made[0].code));
-    expect(r.text()).toContain(t('case_no_result_error'));
-    expect(r.el.querySelector('.zone')).toBeNull();
+    await r.click(rowOf(document.body, made[0].code));
+    expect((document.body.textContent ?? '')).toContain(t('case_no_result_error'));
+    expect(document.body.querySelector('[data-zone-mark]')).toBeNull();
   });
 });
 
@@ -80,18 +80,18 @@ describe.each(ZONES)('Cases: a finished %s case', (zone) => {
     const { db, made } = await dbWith(['result', zone]);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    const row = rowOf(r.el, made[0].code);
-    const state = row.querySelector(`.case-state.case-${zone}`);
+    const row = rowOf(document.body, made[0].code);
+    const state = row.querySelector(`[data-zone-mark="${zone}"]`);
     expect(state?.textContent).toBe(t(`zone_${zone}` as StringKey));
     expect(state?.querySelector('svg')).not.toBeNull();
     await r.click(row);
-    const block = r.el.querySelector(`.zone.zone-${zone}`);
+    const block = [...document.body.querySelectorAll(`[data-zone-mark="${zone}"]`)].find((m) => m.classList.contains('text-2xl'));
     expect(block?.textContent).toContain(t(`zone_${zone}` as StringKey));
     expect(block?.querySelector('svg')).not.toBeNull();
-    expect(r.text()).toContain(t(`message_${zone}` as StringKey));
-    expect(r.text()).toContain(t('reminder'));
-    expect(r.text()).toContain(t('versions', { model: 'm-test', thresholds: 't-test', preprocess: 'cxr-pre-2' }));
-    expect(r.text()).not.toMatch(FORBIDDEN);
+    expect((document.body.textContent ?? '')).toContain(t(`message_${zone}` as StringKey));
+    expect((document.body.textContent ?? '')).toContain(t('reminder'));
+    expect((document.body.textContent ?? '')).toContain(t('versions', { model: 'm-test', thresholds: 't-test', preprocess: 'cxr-pre-2' }));
+    expect((document.body.textContent ?? '')).not.toMatch(FORBIDDEN);
   });
 });
 
@@ -100,13 +100,13 @@ describe('Cases: empty and unavailable', () => {
     const db = await openCaseDb(new IDBFactory());
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).toContain(t('cases_empty_title'));
-    expect(r.text()).toContain(t('cases_start'));
+    expect((document.body.textContent ?? '')).toContain(t('cases_empty_title'));
+    expect((document.body.textContent ?? '')).toContain(t('cases_start'));
   });
 
   it('says plainly when the phone cannot store cases', async () => {
     r = await render(<Cases db="unavailable" onScreen={() => {}} />);
-    expect(r.el.querySelector('[role="alert"]')?.textContent).toContain(t('cases_unavailable_title'));
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(t('cases_unavailable_title'));
   });
 });
 
@@ -116,12 +116,12 @@ it('a Low risk still waiting on the symptom question shows no zone, in the list 
   await finishCase(db, c.id, 'result', { ...result('low_risk'), symptoms: null, awaitingSymptoms: true });
   r = await render(<Cases db={db} onScreen={() => {}} />);
   await r.flush();
-  expect(r.text()).toContain(t('status_unanswered'));
-  expect(r.text()).not.toContain(t('zone_low_risk'));
-  await r.click(r.el.querySelector('.case-state')!.closest('button'));
-  expect(r.text()).toContain(t('case_no_result_unanswered'));
-  expect(r.text()).not.toContain(t('message_low_risk'));
-  expect(r.text()).not.toContain(t('symptoms_not_asked'));
+  expect((document.body.textContent ?? '')).toContain(t('status_unanswered'));
+  expect((document.body.textContent ?? '')).not.toContain(t('zone_low_risk'));
+  await r.click(document.body.querySelector('ul[aria-label] button'));
+  expect((document.body.textContent ?? '')).toContain(t('case_no_result_unanswered'));
+  expect((document.body.textContent ?? '')).not.toContain(t('message_low_risk'));
+  expect((document.body.textContent ?? '')).not.toContain(t('symptoms_not_asked'));
 });
 
 
@@ -133,8 +133,8 @@ describe('Cases: storage note (H9)', () => {
     const { db } = await dbWith(['result', 'unsure']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).toContain(t('storage_only_phone'));
-    expect(r.text()).not.toContain(t('storage_low'));
+    expect((document.body.textContent ?? '')).toContain(t('storage_only_phone'));
+    expect((document.body.textContent ?? '')).not.toContain(t('storage_low'));
   });
 
   it('warns when the phone is nearly out of space', async () => {
@@ -142,7 +142,7 @@ describe('Cases: storage note (H9)', () => {
     const { db } = await dbWith(['result', 'unsure']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).toContain(t('storage_low'));
+    expect((document.body.textContent ?? '')).toContain(t('storage_low'));
   });
 
   it('warns when the browser may clear the data', async () => {
@@ -150,7 +150,7 @@ describe('Cases: storage note (H9)', () => {
     const { db } = await dbWith(['result', 'unsure']);
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).toContain(t('storage_not_kept'));
+    expect((document.body.textContent ?? '')).toContain(t('storage_not_kept'));
   });
 
   it('warns about space even before the first case is saved', async () => {
@@ -158,54 +158,54 @@ describe('Cases: storage note (H9)', () => {
     const { db } = await dbWith();
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).toContain(t('storage_low'));
+    expect((document.body.textContent ?? '')).toContain(t('storage_low'));
   });
 
   it('shows no note when there are no cases', async () => {
     const { db } = await dbWith();
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    expect(r.text()).not.toContain(t('storage_only_phone'));
+    expect((document.body.textContent ?? '')).not.toContain(t('storage_only_phone'));
   });
 });
 
 describe('Cases: delete a case', () => {
-  const sheet = (el: HTMLElement) => el.querySelector('[role="dialog"]') as HTMLElement | null;
+  const sheet = (el: HTMLElement) => el.querySelector('[role="alertdialog"]') as HTMLElement | null;
   const button = (el: ParentNode, text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
 
   async function open(db: IDBDatabase, code: string) {
     r = await render(<Cases db={db} onScreen={() => {}} />);
     await r.flush();
-    await r.click(rowOf(r.el, code));
+    await r.click(rowOf(document.body, code));
   }
 
   it('asks first, says only this phone is cleared, and keeping the case changes nothing', async () => {
     const { db, made } = await dbWith(['result', 'low_risk']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_body'));
-    expect(sheet(r!.el)?.textContent).toContain(made[0].code);
-    await r!.click(button(sheet(r!.el)!, t('case_delete_keep')));
-    expect(sheet(r!.el)).toBeNull();
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_body'));
+    expect(sheet(document.body)?.textContent).toContain(made[0].code);
+    await r!.click(button(sheet(document.body)!, t('case_delete_keep')));
+    expect(sheet(document.body)).toBeNull();
     expect(await countCases(db)).toBe(1);
   });
 
   it('deletes only after the second tap, then the list no longer shows it', async () => {
     const { db, made } = await dbWith(['result', 'low_risk'], ['result', 'unsure']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    await r!.click(button(sheet(r!.el)!, t('case_delete_confirm')));
+    await r!.click(button(document.body, t('case_delete')));
+    await r!.click(button(sheet(document.body)!, t('case_delete_confirm')));
     expect(await countCases(db)).toBe(1);
-    expect(r!.text()).toContain(t('case_deleted', { code: made[0].code }));
-    expect(rowOf(r!.el, made[0].code)).toBeUndefined();
-    expect(rowOf(r!.el, made[1].code)).toBeDefined();
+    expect((document.body.textContent ?? '')).toContain(t('case_deleted', { code: made[0].code }));
+    expect(rowOf(document.body, made[0].code)).toBeUndefined();
+    expect(rowOf(document.body, made[1].code)).toBeDefined();
   });
 
   it.each(['refer_now', 'unsure'] as const)('warns when the case was %s', async (zone) => {
     const { db, made } = await dbWith(['result', zone]);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_open', { zone: t(`zone_${zone}` as StringKey) }));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_open', { zone: t(`zone_${zone}` as StringKey) }));
   });
 
   it('never calls a case with an unanswered symptom question Low risk', async () => {
@@ -217,65 +217,65 @@ describe('Cases: delete a case', () => {
     store.put({ ...row, result: { ...row.result, awaitingSymptoms: true } });
     await new Promise((ok) => { tx.oncomplete = ok; });
     await open(db, c.code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_unanswered'));
-    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_unanswered'));
+    expect(sheet(document.body)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
   });
 
   it('warns about the reviewer when a sent review raised the zone', async () => {
     const { db, made } = await dbWith(['result', 'low_risk']);
     await addReview(db, made[0].id, { id: 'rv2', zone: 'refer_now', note: '', at: new Date().toISOString(), state: 'sent' });
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_reviewed', { zone: t('zone_refer_now') }));
-    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_review'));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_reviewed', { zone: t('zone_refer_now') }));
+    expect(sheet(document.body)?.textContent).not.toContain(t('case_delete_review'));
   });
 
   it('warns about a review that is not on the server', async () => {
     const { db, made } = await dbWith(['result', 'unsure']);
     await addReview(db, made[0].id, { id: 'rv3', zone: 'low_risk', note: '', at: new Date().toISOString(), state: 'not_on_server' });
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_review'));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_review'));
   });
 
   it('says a case that was never sent cannot be recovered', async () => {
     const { db, made } = await dbWith(['result', 'unsure']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain('cannot be recovered');
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain('cannot be recovered');
   });
 
   it('Escape keeps the case', async () => {
     const { db, made } = await dbWith(['result', 'unsure']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
+    await r!.click(button(document.body, t('case_delete')));
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await r!.flush();
-    expect(sheet(r!.el)).toBeNull();
+    expect(sheet(document.body)).toBeNull();
     expect(await countCases(db)).toBe(1);
   });
 
   it('does not warn about a follow-up for a low risk case with the question answered', async () => {
     const { db, made } = await dbWith(['result', 'low_risk']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).not.toContain(t('case_delete_open', { zone: t('zone_low_risk') }));
   });
 
   it('warns about a review that has not been sent', async () => {
     const { db, made } = await dbWith(['result', 'unsure']);
     await addReview(db, made[0].id, { id: 'rv1', zone: 'refer_now', note: '', at: new Date().toISOString(), state: 'unsent' });
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).toContain(t('case_delete_review'));
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).toContain(t('case_delete_review'));
   });
 
   it('keeps the confirm sheet free of forbidden wording', async () => {
     const { db, made } = await dbWith(['result', 'refer_now']);
     await open(db, made[0].code);
-    await r!.click(button(r!.el, t('case_delete')));
-    expect(sheet(r!.el)?.textContent).not.toMatch(FORBIDDEN);
+    await r!.click(button(document.body, t('case_delete')));
+    expect(sheet(document.body)?.textContent).not.toMatch(FORBIDDEN);
   });
 });

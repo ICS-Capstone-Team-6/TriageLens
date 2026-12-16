@@ -12,10 +12,10 @@ let r: Rendered | undefined;
 afterEach(() => { r?.unmount(); r = undefined; vi.useRealTimers(); });
 
 const home = (age: AgeBand | 'under15' | null, ready: boolean, onAge = vi.fn()) => (
-  <Home age={age} onAge={onAge} onFile={() => {}} ready={ready} modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />
+  <Home age={age} onAge={onAge} onFile={() => {}} ready={ready} modelReady onMonitor={() => {}} backendNote={false} />
 );
-const shutter = (el: HTMLElement) => el.querySelector(`button[aria-label="${t('take_photo')}"]`) as HTMLButtonElement;
-const upload = (el: HTMLElement) => el.querySelector(`button[aria-label="${t('upload')}"]`) as HTMLButtonElement;
+const shutter = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent === t('take_photo')) as HTMLButtonElement;
+const upload = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(t('upload'))) as HTMLButtonElement;
 
 describe('Home: under-15 gate (H5)', () => {
   it('turns the shutter and upload off and explains why, as App wires it', async () => {
@@ -25,7 +25,7 @@ describe('Home: under-15 gate (H5)', () => {
     const alert = r.el.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain(t('under15_title'));
     expect(alert?.textContent).toContain(t('under15_body'));
-    expect(r.text()).toContain(t('hint_under15'));
+    expect(r.text()).toContain(t('capture_off_under15'));
   });
 
   it('keeps the shutter off for under 15 even if a caller wrongly passes ready', async () => {
@@ -37,7 +37,7 @@ describe('Home: under-15 gate (H5)', () => {
   it('keeps the shutter off until an age band is chosen', async () => {
     r = await render(home(null, canScreen(true, true, null)));
     expect(shutter(r.el).disabled).toBe(true);
-    expect(r.text()).toContain(t('hint_age'));
+    expect(r.text()).toContain(t('choose_age_first'));
   });
 
   it('keeps the shutter off with no age band even if a caller wrongly passes ready', async () => {
@@ -52,43 +52,23 @@ describe('Home: under-15 gate (H5)', () => {
     expect(r.text()).not.toContain(t('under15_title'));
   });
 
-  it('blocks capture and upload while the adult band slides toward Under 15', async () => {
-    vi.useFakeTimers();
+  // The sliding dial is gone: the age is chosen by tapping a band, so there is no half-way state to guard.
+  it('blocks capture and upload the moment Under 15 is tapped, and frees them again for an adult band', async () => {
     function CameraWithAge() {
       const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
-      return <Home age={age} onAge={setAge} onFile={() => {}} ready modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />;
+      return <Home age={age} onAge={setAge} onFile={() => {}} ready modelReady onMonitor={() => {}} backendNote={false} />;
     }
     r = await render(<CameraWithAge />);
     expect(shutter(r.el).disabled).toBe(false);
     expect(upload(r.el).disabled).toBe(false);
-    const strip = r.el.querySelector<HTMLElement>('.dial-strip')!;
-    Object.defineProperty(strip, 'clientWidth', { value: 320 });
-    strip.querySelectorAll('button').forEach((stop, index) => {
-      Object.defineProperty(stop, 'offsetLeft', { value: 116 + index * 88 });
-      Object.defineProperty(stop, 'offsetWidth', { value: 88 });
-    });
-
-    await act(async () => {
-      strip.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
-      strip.scrollLeft = 88;
-      strip.dispatchEvent(new Event('scroll'));
-    });
-    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe('25-34');
+    const band = (label: string) => [...r!.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === label)!;
+    await r.click(band(t('age_under_15')));
     expect(shutter(r.el).disabled).toBe(true);
     expect(upload(r.el).disabled).toBe(true);
-
-    await act(async () => { vi.advanceTimersByTime(200); });
-    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe('25-34');
-    expect(shutter(r.el).disabled).toBe(true);
-    expect(upload(r.el).disabled).toBe(true);
-
-    await act(async () => {
-      strip.dispatchEvent(new TouchEvent('touchend', { bubbles: true }));
-      vi.advanceTimersByTime(140);
-    });
-    expect(strip.querySelector('[aria-checked="true"]')?.textContent).toBe(t('age_under_15'));
-    expect(shutter(r.el).disabled).toBe(true);
-    expect(upload(r.el).disabled).toBe(true);
+    expect(r.el.querySelector('[role="alert"]')?.textContent).toContain(t('under15_title'));
+    await r.click(band('35-44'));
+    expect(shutter(r.el).disabled).toBe(false);
+    expect(upload(r.el).disabled).toBe(false);
   });
 
   it('marks the chosen band and reports Under 15 when tapped', async () => {
@@ -113,9 +93,9 @@ describe('Home: live camera', () => {
     withCamera(() => Promise.resolve(stream));
     r = await render(home('25-34', true));
     await r.flush();
-    expect(r.el.querySelector('video.cam-video.on')).not.toBeNull();
-    expect(r.el.querySelector('.cam-film'), 'the drawn film is only the fallback').toBeNull();
-    expect(r.text()).not.toContain(t('cam_denied'));
+    expect(r.el.querySelector('video:not(.hidden)')).not.toBeNull();
+    expect(r.el.querySelector('[role="img"][aria-label]'), 'the drawn film is only the fallback').toBeNull();
+    expect(r.text()).not.toContain(t('capture_cam_denied'));
     r.unmount(); r = undefined;
     expect(track.stop).toHaveBeenCalled();
   });
@@ -123,7 +103,7 @@ describe('Home: live camera', () => {
   it('the shutter takes a frame from the live camera and hands it on', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age="25-34" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />);
+    r = await render(<Home age="25-34" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
     await r.flush();
     const video = r.el.querySelector('video') as HTMLVideoElement;
     Object.defineProperty(video, 'videoWidth', { value: 1080 });
@@ -138,7 +118,7 @@ describe('Home: live camera', () => {
   it('under 15 stays blocked even with the camera live (H5)', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age="under15" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />);
+    r = await render(<Home age="under15" onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
     await r.flush();
     expect(shutter(r.el).disabled).toBe(true);
     await r.click(shutter(r.el));
@@ -148,7 +128,7 @@ describe('Home: live camera', () => {
   it('no age band stays blocked even with the camera live (H5)', async () => {
     withCamera(() => Promise.resolve(stream));
     const onFile = vi.fn();
-    r = await render(<Home age={null} onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} onSignOut={null} backendNote={false} tabs={[]} />);
+    r = await render(<Home age={null} onAge={() => {}} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />);
     await r.flush();
     await r.click(shutter(r.el));
     expect(onFile).not.toHaveBeenCalled();
@@ -158,8 +138,8 @@ describe('Home: live camera', () => {
     withCamera(() => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })));
     r = await render(home('25-34', true));
     await r.flush();
-    expect(r.text()).toContain(t('cam_denied'));
-    expect(r.el.querySelector('video.on')).toBeNull();
+    expect(r.text()).toContain(t('capture_cam_denied'));
+    expect(r.el.querySelector('video:not(.hidden)')).toBeNull();
     const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
     await r.click(shutter(r.el));
     expect(pick).toHaveBeenCalled();
@@ -168,6 +148,29 @@ describe('Home: live camera', () => {
   it('says so when there is no live camera support at all', async () => {
     r = await render(home('25-34', true));
     await r.flush();
-    expect(r.text()).toContain(t('cam_unavailable'));
+    expect(r.text()).toContain(t('capture_cam_unavailable'));
+  });
+
+  it('drops a frame if the age changes to under 15 between the tap and the capture (H5)', async () => {
+    withCamera(() => Promise.resolve(stream));
+    const onFile = vi.fn();
+    function CameraWithAge() {
+      const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
+      return <Home age={age} onAge={setAge} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />;
+    }
+    r = await render(<CameraWithAge />);
+    await r.flush();
+    const video = r.el.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(video, 'videoWidth', { value: 1080 });
+    Object.defineProperty(video, 'videoHeight', { value: 1920 });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    let finish: (() => void) | undefined;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => { finish = () => cb(new Blob(['x'], { type: 'image/jpeg' })); });
+    await r.click(shutter(r.el)); // the frame is being encoded
+    expect(finish, 'the capture really started').toBeDefined();
+    await r.click([...r.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === t('age_under_15'))!);
+    await act(async () => { finish?.(); });
+    await r.flush();
+    expect(onFile).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 // Development only (import.meta.env.DEV): renders one screen with sample props so the UI
 // checkers (taste-skill inspector, impeccable detect) can see every state. Not in builds.
+import { lazy, Suspense } from 'react';
 import { Blocked, Checking, Retake, Result, Symptoms } from './Flow';
 import { Home } from './Home';
 import { SignIn } from './SignIn';
@@ -59,13 +60,17 @@ const previewRows: InferenceRow[] = [
 } as InferenceRow));
 const previewConsult = params.get('role') === 'worker' ? { ...demoConsult, isClinician: async () => false } : demoConsult;
 
+const RedesignPreview = lazy(() => import('../redesign/previews').then((m) => ({ default: m.RedesignPreview })));
+function RedesignLazy({ name }: { name: string }) { return <Suspense fallback={null}><RedesignPreview name={name} /></Suspense>; }
+
 export function Preview({ name }: { name: string }) {
   switch (name) {
+    case 'r-start': case 'r-about': case 'r-monitor': case 'r-checking': case 'r-retake': case 'r-symptoms': case 'r-symptoms-empty': case 'r-symptoms-carried': case 'r-signin': case 'r-signin-error': case 'r-capture': case 'r-capture-empty': case 'r-capture-under15': case 'r-cases': case 'r-result-refer': case 'r-result-unsure': case 'r-result-low': case 'r-result-raised': return <RedesignLazy name={name} />;
     case 'monitor': return <Monitor onBack={noop} rows={previewRows} />;
-    case 'about': return <About onBack={noop} versions={t('versions', versions)} />;
+    case 'about': return <About onBack={noop} />;
     case 'signin': return <SignIn onSignIn={async () => {}} error={null} />;
-    case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady onMonitor={noop} onSignOut={noop} backendNote={false} tabs={[{ id: 'screen', href: '#/' }, { id: 'referrals', href: '#/referrals' }]} />;
-    case 'start': return <Start tabs={[{ id: 'screen', href: '#/' }, { id: 'cases', href: '#/cases' }, { id: 'referrals', href: '#/referrals' }, { id: 'map', href: '#/map' }]} online clinician onPick={noop} onSignOut={noop} />;
+    case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady onMonitor={noop} backendNote={false} />;
+    case 'start': return <Start online clinician />;
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;
     case 'symptoms': return <Symptoms ticked={['cough']} carried about="Age 35-44 · TL-7K3MPQ" onChange={noop} onDone={noop} />;

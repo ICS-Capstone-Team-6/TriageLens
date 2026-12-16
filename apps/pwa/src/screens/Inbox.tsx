@@ -7,7 +7,8 @@ import { nextActions, notArrived, OUTCOMES, type InboxDeps, type KeyStatus, type
 import { passphraseProblem } from '../lib/referral/crypto';
 import { t, type StringKey } from '../strings';
 import { ArrowDownLeft, ArrowUpRight, ImageIcon, List, Lock, Phone, WifiOff } from '../ui/icons';
-import { Empty, Facts, Foot, Notice, TopBar, useWide, ZoneRow } from '../ui/kit';
+import { Empty, Facts, Foot, Notice, useWide, ZoneRow } from '../ui/kit';
+import { Stack } from '../redesign/Page';
 import { AmbulancePanel, AmbulanceQueue } from './Ambulance';
 import type { AmbulanceDeps } from '../lib/referral/ambulance';
 
@@ -153,13 +154,12 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
     );
   }
   return (
-    <main className="screen">
-      <TopBar title={title} onBack={onBack} />
-      <div className="body has-foot pane">
+    <>
+      <Stack id="ref-title" current="referrals" title={title} onBack={onBack} sheetClass={actionBlock ? 'pb-48' : undefined}>
         {content}
-      </div>
+      </Stack>
       {actionBlock && <Foot>{actionBlock}</Foot>}
-    </main>
+    </>
   );
 }
 
@@ -183,7 +183,7 @@ function ImageViewer({ image, heatmap }: { image: string; heatmap: string | null
   );
 }
 
-export function Inbox({ deps, ambulance, onBack, dock }: { deps: InboxDeps; ambulance: AmbulanceDeps | null; onBack: () => void; dock?: React.ReactNode }) {
+export function Inbox({ deps, ambulance, onBack }: { deps: InboxDeps; ambulance: AmbulanceDeps | null; onBack: () => void }) {
   void onBack;
   const [showPass, setShowPass] = useState(false);
   const [tab, setTab] = useState<Tab>('received');
@@ -248,9 +248,7 @@ export function Inbox({ deps, ambulance, onBack, dock }: { deps: InboxDeps; ambu
   }
 
   return (
-    <main className="screen">
-      <TopBar title={t('inbox_header')} big />
-      <div className="body has-dock pane">
+    <Stack id="inbox-title" current="referrals" title={t('inbox_header')}>
         <div className="split">
         <div className="split-list">
         {ambulance && <AmbulanceQueue deps={ambulance} />}
@@ -325,8 +323,6 @@ export function Inbox({ deps, ambulance, onBack, dock }: { deps: InboxDeps; ambu
           <section className="split-detail"><Empty icon={<List size={26} />} title={t('inbox_pick_title')} body={t('inbox_pick_body')} /></section>
         ))}
         </div>
-      </div>
-      {dock}
-    </main>
+    </Stack>
   );
 }

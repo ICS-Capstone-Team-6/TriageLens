@@ -31,7 +31,9 @@ PORT = 8000
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .uv_pip_install(f"vllm=={VLLM}", "hf_transfer==0.1.9")
-    .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "VLLM_NO_USAGE_STATS": "1", "DO_NOT_TRACK": "1"})
+    .env({"HF_HUB_ENABLE_HF_TRANSFER": "1", "VLLM_NO_USAGE_STATS": "1", "DO_NOT_TRACK": "1",
+          # The flashinfer sampler compiles at start-up and fails against this image's CUDA headers.
+          "VLLM_USE_FLASHINFER_SAMPLER": "0"})
 )
 hf_cache = modal.Volume.from_name("triagelens-hf-cache", create_if_missing=True)
 vllm_cache = modal.Volume.from_name("triagelens-vllm-cache", create_if_missing=True)
@@ -57,7 +59,9 @@ def serve():
         "--host", "0.0.0.0", "--port", str(PORT),
         "--api-key", "$MEDGEMMA_API_KEY",
         "--max-model-len", "8192",
-        "--gpu-memory-utilization", "0.90",
+        "--gpu-memory-utilization", "0.95",
+        "--enforce-eager",  # no CUDA graphs: slower, but they do not fit on 24 GB beside the model
+        "--max-num-seqs", "16",  # as many as max_inputs; the default of 256 leaves no KV cache
         "--enable-prefix-caching",  # the five runs share the same prompt
         "--limit-mm-per-prompt", '{"image":0,"audio":0,"video":0}',  # text only: less memory
         # Never log request contents (consult text). vLLM 0.34 dropped --disable-log-requests and

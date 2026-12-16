@@ -2,7 +2,7 @@
 
 - **Model:** `cxr-tb-pneu`: one chest X-ray model with a TB output and a pneumonia output (ADR-4, `E2-03`)
 - **Version:** no semantic version yet. Run ID `efficientnet_lite0_multitask_seed2_20261208T012008Z`. The version is set when the model is frozen and signed (`E2-05`).
-- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Deployed:** the production app has run this model (fp32) with the `v2-multitask` thresholds since [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) merged on 14 Dec 2026 (`E8-05`). The TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)) was the earlier deployment. Deployment is not the freeze: this model is still not frozen or signed (`E2-05`), and the India external sets are still to be scored (`E11-01`).
+- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Deployed:** the production app has run this model (fp32) with the `v2-multitask` thresholds since [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) merged on 14 Dec 2026 (`E8-05`). The TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)) was the earlier deployment. Deployment is not the freeze: this model is still not frozen or signed (`E2-05`), and its external TB results were scored on 16 Dec 2026 (`E11-01`).
 - **Owner:** Chelsea (ML lead). Training and export: Michael (`E2-03`, `E5-02`).
 - **Date frozen:** Not frozen yet.
 
@@ -81,7 +81,7 @@ AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md),
 - **TB:** no TB film was in Low risk on this small, same-hospital set. This does not show the same will hold on other sites.
 - **Pneumonia at the refer cut** catches 44.3% of pneumonia films. Most of the rest land in Unsure, not Low risk.
 
-**Against TRD 3.4** (internal results only, so no target can be claimed as met):
+**Against TRD 3.4** (no target is claimed as met: every external AUROC interval reaches below 0.90, and the sensitivity target is not shown):
 
 | Metric | Target | Floor | Result |
 |--------|--------|-------|--------|
@@ -114,7 +114,7 @@ Montgomery County set (US, 127 films, 57 TB, dataset hash `6faf25d05645dcb0`), s
 
 #### India DA and DB (16 Dec 2026)
 
-Same model file, cuts and method as Montgomery. Scored on a team machine; images and predictions were not uploaded ([data card](../../ml/manifests/india_tb_v1/DATA_CARD.md)).
+Same model file, cuts and method as Montgomery. The locks and results are on the Modal volume with Montgomery's. Scored on a team machine; images and predictions were not uploaded ([data card](../../ml/manifests/india_tb_v1/DATA_CARD.md)).
 
 | Measure (95% CI) | DA (156, 78 TB) | DB (114, 45 TB) |
 |---|---|---|
@@ -162,7 +162,7 @@ From [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and [
 
 ## Subgroups
 
-Not measured for this model. RSNA has age and sex in private metadata, and Shenzhen has them in its readings, so sex and age-band results are possible. Montgomery and India would add source site once `E11-01` is scored. `E6-03` (subgroup analysis) is 5th on the cut list (Backlog 2.3). The TB-only card has the earlier subgroup results.
+Not measured for this model. RSNA has age and sex in private metadata, and Shenzhen has them in its readings, so sex and age-band results are possible. Montgomery and India would add source site from the `E11-01` scores. `E6-03` (subgroup analysis) is 5th on the cut list (Backlog 2.3). The TB-only card has the earlier subgroup results.
 
 ## Robustness
 

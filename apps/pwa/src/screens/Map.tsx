@@ -10,6 +10,7 @@ import type { DirectoryCache } from '../lib/referral/api';
 import { bedState, hoursSince } from '../lib/referral/beds';
 import { distanceKm, isOpenAt, type Facility, type Point } from '../lib/referral/match';
 import { loadRoute, type RouteInfo } from '../lib/referral/route';
+import { isMadeUp } from '../lib/referral/madeUp';
 import { SERVICE_TAGS } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Check, Info, List, MapIcon, Minus, Phone, Plus, Scan, Search, WifiOff } from '../ui/icons';
@@ -218,7 +219,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
               <label className="search">
                 <span className="sr">{t('map_search')}</span>
                 <Search size={18} color="#60606c" />
-                <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('map_search_ph')} />
+                <input className="input" type="search" value={q} onChange={(e) => { setQ(e.target.value); setListed(LIST_STEP); }} placeholder={t('map_search_ph')} />
               </label>
               <details className="must">
                 <summary>{t('map_must_have')}{need.length > 0 && ` (${need.length})`}</summary>
@@ -284,6 +285,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
                   <h2 className="t-title" style={{ fontSize: 24 }}>{chosen.name}</h2>
                   <p className="t-small">{[chosen.district, chosen.region].filter(Boolean).join(', ')}{home && chosen.id !== own ? `, ${t('map_km_from_you', { km: Math.max(1, Math.round(distanceKm(home, chosen))) })}` : ''}</p>
                 </div>
+                {isMadeUp(chosen.name) && <Notice tone="warn">{t('made_up')}</Notice>}
                 {chosen.phone && <a className="btn btn-primary btn-lg btn-full" href={`tel:${chosen.phone}`}><Phone />{t('map_call')}</a>}
                 {route && home && chosen.id !== home.id && route.id === chosen.id && (
                   <div className="cloud" style={{ gap: 6, padding: 16 }}>

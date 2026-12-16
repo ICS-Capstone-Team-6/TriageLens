@@ -40,6 +40,8 @@ def mock(key, name):
     """Invented services, hours and beds; the same hospital always gets the same ones."""
     r = random.Random(hashlib.sha256(key.encode()).digest())
     low = name.lower()
+    if any(w in low for w in ("psychiatric", "dental", "maternity", "herbal", "eye ", "optical", "fertility")):
+        return ["inpatient"], {d: [["08:00", "17:00"]] for d in WEEKDAYS}, 0, 0, None
     if "teaching" in low or "regional" in low or "military" in low:
         tier = "large"
     elif any(w in low for w in ("district", "municipal", "government", "general", "metropolitan")):
@@ -89,7 +91,8 @@ def build(elements, regions, districts):
 def main(argv):
     elements, adm1, adm2 = (json.loads(Path(p).read_text()) for p in argv)
     rows = build(elements["elements"], adm1["features"], adm2["features"])
-    OUT.write_text(f"""-- DEV/TEST ONLY. Run in Dashboard > SQL Editor on the dev project. Built by scripts/gen_test_hospitals.py.
+    OUT.write_text(f"""-- DEV/TEST ONLY. Run in Dashboard > SQL Editor. Built by scripts/gen_test_hospitals.py.
+-- WARNING: the live app uses the dev project, so these rows show there, marked as made up.
 -- {len(rows)} named hospitals in Ghana.
 --
 --  * REAL: names and positions, from OpenStreetMap (c) OpenStreetMap contributors, ODbL

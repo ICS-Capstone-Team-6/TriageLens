@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { nearestWith, type Places } from '../lib/dictation/nearby';
 import type { DirectoryCache } from '../lib/referral/api';
 import type { ServiceTag } from '../lib/referral/rules';
+import { isMadeUp } from '../lib/referral/madeUp';
 import { t } from '../strings';
 
 export interface NearbyDirectory { load(): Promise<DirectoryCache | null>; ownFacilityId(): Promise<string | null> }
@@ -40,6 +41,7 @@ export function Nearby({ needs, directory }: { needs: ServiceTag[]; directory: N
       {typeof places === 'object' && places.kind === 'found' && (
         <>
           <h3 className="text-lg font-bold tracking-tight">{t('dx_places')}</h3>
+          {places.options.some((o) => isMadeUp(o.facility.name)) && <p className="rounded-[20px] bg-zone-unsure p-4 text-base font-semibold text-zone-unsure-ink">{t('made_up')}</p>}
           <ul className="place-list flex flex-col gap-2">
             {places.options.map((o) => (
               <li key={o.facility.id} className="flex min-h-18 items-center justify-between gap-3 rounded-[20px] bg-muted px-4 py-3">

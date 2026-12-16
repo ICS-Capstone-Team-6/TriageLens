@@ -21,7 +21,7 @@ Model time comes from the TRD (2.5 s budget, 4 s floor, TRD 3.4 and 8) and drift
 
 Two different kinds of number are easy to confuse.
 
-**The result cuts** (Refer now, Not sure, Low risk) are not monitoring lines. They follow a rule fixed on validation data only: at least 95% of validation positives stay out of Low risk, and at least 95% of validation normals stay below Refer ([ADR-31](../adr/0031-multitask-thresholds-v1.md)). The TB rule rests on 49 positive films, so its 95.9% screen-out sensitivity has a 95% interval of 86.3 to 98.9%. On one external set (Montgomery, 57 TB films, 16 Dec 2026) 3 TB films were in Low risk, a sensitivity of 94.7% (85.6 to 98.2%); one site does not confirm the cuts for Ghana.
+**The result cuts** (Refer now, Not sure, Low risk) are not monitoring lines. They follow a rule fixed on validation data only: at least 95% of validation positives stay out of Low risk, and at least 95% of validation normals stay below Refer ([ADR-31](../adr/0031-multitask-thresholds-v1.md)). The TB rule rests on 49 positive films, so its 95.9% screen-out sensitivity has a 95% interval of 86.3 to 98.9%. Three external sets were scored once each on 16 Dec 2026. On Montgomery (US) 3 of 57 TB films were in Low risk, a sensitivity of 94.7% (85.6 to 98.2%). On India DA and DB no TB film was in Low risk, but most normal films were not either (88% and 77%). None of these sites is in Ghana.
 
 **The monitoring lines** decide when a person looks. Most are team choices:
 

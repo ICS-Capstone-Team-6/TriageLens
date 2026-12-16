@@ -3,6 +3,7 @@
 // them (hazard H20). Distances are straight-line estimates (H17); services not confirmed
 // recently say "Check by phone first" (H16). Then a slip shows the referral code.
 import { useEffect, useMemo, useState } from 'react';
+import { isMadeUp } from '../lib/referral/madeUp';
 import { formatCode, toInitials, type CamForShare, type DirectoryCache, type ReferralDraft, type SentReferral, type ShareResult } from '../lib/referral/api';
 import { distanceBand, distanceKm, isOpenAt, matchFacilities, validPoint, type Facility, type Match, type Option, type Point } from '../lib/referral/match';
 import { bedState, hoursSince, LOW_BEDS } from '../lib/referral/beds';
@@ -52,6 +53,7 @@ function FacilityCard({ o, selected, onSelect }: { o: Option; selected: boolean;
     <label className="opt">
       <input type="radio" name="facility" checked={selected} onChange={onSelect} disabled={o.beds === 'low'} />
       <span className="row"><span className="opt-name">{f.name}</span><span className="km">{Math.max(1, Math.round(o.distanceKm))}<small>km</small></span></span>
+      {isMadeUp(f.name) && <span className="meta meta-warn"><AlertCircle size={15} />{t('made_up')}</span>}
       <span className="meta"><Clock size={15} color="#2597d0" />{hours}</span>
       {o.beds === 'ok' && f.beds && <span className="meta"><Bed size={15} color="#2597d0" />{t('beds_free_n', { n: f.beds.free })}</span>}
       {o.beds === 'low' && f.beds && <span className="meta meta-danger"><Bed size={15} />{t('beds_low_blocked', { n: f.beds.free, max: LOW_BEDS })}</span>}
@@ -172,6 +174,7 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, onBack, on
         <Stack id="slip-h" current="screen" title={t('slip_title')} lead={t('slip_give_code')} onBack={onDone} backLabel={t('close')} sheetClass="pb-48"
           panelExtra={<p className="text-5xl font-semibold tabular-nums tracking-tight md:text-6xl" aria-label={t('slip_code_label', { code: step.sent.code.split('').join(' ') })}>{formatCode(step.sent.code, step.sent.initials)}</p>}>
         <div className="flex flex-col gap-6">
+          {isMadeUp(f.name) && <Notice tone="warn">{t('made_up')}</Notice>}
           <Facts rows={[
             [t('slip_to'), <>{f.name}<span className="t-small" style={{ display: 'block' }}>{km(step.to)}</span></>],
             ...(urgency ? [[t('slip_when'), <>{t(`urgency_${urgency}` as StringKey)}{RULES_V1?.status === 'demo_draft' && <span className="t-cap" style={{ display: 'block' }}>{t('urgency_draft')}</span>}</>] as [string, React.ReactNode]] : []),

@@ -2,13 +2,13 @@
 
 - **Model:** `cxr-tb-pneu`: one chest X-ray model with a TB output and a pneumonia output (ADR-4, `E2-03`)
 - **Version:** no semantic version yet. Run ID `efficientnet_lite0_multitask_seed2_20261208T012008Z`. The version is set when the model is frozen and signed (`E2-05`).
-- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Deployed:** the production app has run this model (fp32) with the `v2-multitask` thresholds since [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) merged on 14 Dec 2026 (`E8-05`). The TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)) was the earlier deployment. Deployment is not the freeze: this model is still not frozen or signed (`E2-05`), and the India external sets are still to be scored (`E11-01`).
+- **Status:** Candidate. The team chose it as the chest X-ray model to freeze for G4 (14 Dec 2026). Not frozen or signed yet. **Deployed:** the production app has run this model (fp32) with the `v2-multitask` thresholds since [PR #172](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/172) merged on 14 Dec 2026 (`E8-05`). The TB-only model ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)) was the earlier deployment. Deployment is not the freeze: this model is still not frozen or signed (`E2-05`), and its external TB results were scored on 16 Dec 2026 (`E11-01`).
 - **Owner:** Chelsea (ML lead). Training and export: Michael (`E2-03`, `E5-02`).
 - **Date frozen:** Not frozen yet.
 
 **Card status: draft, 15 Dec 2026.** Three parts are still open and are marked in the text:
 
-- External TB results (`E11-01`): Montgomery scored on 16 Dec 2026; India DA and DB not yet.
+- External TB results (`E11-01`): Montgomery, India DA and DB scored once each, 16 Dec 2026.
 - Freeze and signature (`E2-05`): the deployed thresholds file records the model SHA-256 but has no signature yet.
 - Device measurements: model-only inference is measured on one phone; the reference phone, end-to-end and peak app memory are pending (`E5-01`).
 
@@ -31,7 +31,7 @@ Each film trains only the condition its source labels, through a masked loss: Sh
 | Train | Shenzhen v2 (TB); RSNA v1 (pneumonia) | 431; 20,070 | Split by patient in both | [shenzhen_v2](../../ml/manifests/shenzhen_v2/DATA_CARD.md) `0445b087fed038c4`; [rsna_v1](../../ml/manifests/rsna_v1/DATA_CARD.md) `174fd584284d944e`. Combined training data hash `4ca0cd37b46e7fdd` (see note) |
 | Validation | Shenzhen v2 validation (TB); RSNA v1 validation (pneumonia) | 94 (49 TB); 4,301 (1,017 pneumonia) | Split by patient | Same manifests |
 | Internal test | Shenzhen v2 held-out validation (TB); RSNA v1 test (pneumonia) | 93 (47 TB); 4,300 (1,016 pneumonia) | Split by patient | Same manifests. Each scored once for this run (9 Dec 2026) |
-| External test (locked) | TB: Montgomery, India DA, India DB. Pneumonia: none | 127, 156, 114 | | Montgomery scored 16 Dec 2026; India not yet (`E11-01`). The pneumonia external sets (VinDr-CXR, BRAX) were never obtained |
+| External test (locked) | TB: Montgomery, India DA, India DB. Pneumonia: none | 127, 156, 114 | | Each scored once, 16 Dec 2026 (`E11-01`). The pneumonia external sets (VinDr-CXR, BRAX) were never obtained |
 | Phone-photo test | None | | | Not measured |
 
 - **Data hash note:** the three runs recorded `4ca0cd37b46e7fdd`. The hash formula later started to include the source-to-task mapping, so rebuilding the same combined data gives a different value. ADR-4 records both.
@@ -64,7 +64,8 @@ AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md),
 | TB, Shenzhen held-out (93, 47 TB) | 0.9847 (0.9604 to 0.9991) | Not measured | Same hospital as training. Small set: do not read 0.985 as a precise number |
 | Pneumonia, RSNA test (4,300, 1,016 pneumonia) | 0.8744 (0.8627 to 0.8859) | Not measured | Same source as training. Internal, not external |
 | TB external, Montgomery (127, 57 TB) | 0.9168 (0.8627 to 0.9645) | Not measured | Scored once, 16 Dec 2026. See "External test" |
-| TB external, India DA and DB | Not measured yet | | `E11-01` |
+| TB external, India DA (156, 78 TB) | 0.9009 (0.8466 to 0.9465) | Not measured | Scored once, 16 Dec 2026 |
+| TB external, India DB (114, 45 TB) | 0.9272 (0.8758 to 0.9671) | Not measured | Scored once, 16 Dec 2026 |
 | Pneumonia, external | Not measured | | No external set obtained |
 | Phone photos | Not measured | | |
 | On-device int8 | Not measured | | The app runs fp32 |
@@ -80,12 +81,12 @@ AUROC is threshold-free. Source: [ml/train/README.md](../../ml/train/README.md),
 - **TB:** no TB film was in Low risk on this small, same-hospital set. This does not show the same will hold on other sites.
 - **Pneumonia at the refer cut** catches 44.3% of pneumonia films. Most of the rest land in Unsure, not Low risk.
 
-**Against TRD 3.4** (internal results only, so no target can be claimed as met):
+**Against TRD 3.4** (no target is claimed as met: every external AUROC interval reaches below 0.90, and the sensitivity target is not shown):
 
 | Metric | Target | Floor | Result |
 |--------|--------|-------|--------|
-| TB external AUROC | 0.90 | 0.80 | Montgomery 0.917 (0.863 to 0.964). India not scored yet |
-| TB sensitivity (specificity at least 70%) | 90% | 85% | External (Montgomery): 93.0% at 64.3% specificity, so not shown. Internal, at the refer cut: 76.6% (specificity 100%) |
+| TB external AUROC | 0.90 | 0.80 | Montgomery 0.917, India DA 0.901, India DB 0.927. Every interval reaches below 0.90 |
+| TB sensitivity (specificity at least 70%) | 90% | 85% | External: 93.0% to 100% sensitivity, but only 32% to 64% specificity at the pre-fixed 90% cut, so not shown. Internal, at the refer cut: 76.6% (specificity 100%) |
 | Pneumonia external AUROC | 0.85 | 0.75 | Not measured. Internal 0.874 |
 | int8 AUROC drop | 0.015 | 0.03 | TB 0.035: fails. Pneumonia 0.008: passes. See Robustness |
 | ECE after calibration | 0.05 | 0.10 | TB 0.139: fails the floor. Pneumonia 0.032: meets the target. See Calibration |
@@ -110,6 +111,24 @@ Montgomery County set (US, 127 films, 57 TB, dataset hash `6faf25d05645dcb0`), s
 - **Not an untouched set for this model family:** Montgomery results had already informed the choice to leave TBX11K out of training (ADR-23).
 - The licence register still lists Montgomery as "Not checked".
 - The lock and results are on the Modal volume `triagelens-runs`, under `eval_multitask/<run ID>/`.
+
+#### India DA and DB (16 Dec 2026)
+
+Same model file, cuts and method as Montgomery. The locks and results are on the Modal volume with Montgomery's. Scored on a team machine; images and predictions were not uploaded ([data card](../../ml/manifests/india_tb_v1/DATA_CARD.md)).
+
+| Measure (95% CI) | DA (156, 78 TB) | DB (114, 45 TB) |
+|---|---|---|
+| Dataset version hash | `f88389fc343acd0b` | `08001611a9957f92` (see below) |
+| AUROC | 0.901 (0.847 to 0.947) | 0.927 (0.876 to 0.967) |
+| TB films (Low, Unsure, Refer) | 0, 13, 65 | 0, 9, 36 |
+| Normal films (Low, Unsure, Refer) | 9, 59, 10 | 16, 45, 8 |
+| Not Low risk sensitivity | 1.000 (0.953 to 1.000) | 1.000 (0.921 to 1.000) |
+| Specificity below refer | 0.872 (0.780 to 0.929) | 0.884 (0.788 to 0.940) |
+| Unsure share | 46.2% | 47.4% |
+| At the 90% validation cut: sensitivity, specificity | 0.974, 0.321 | 1.000, 0.362 |
+| Border-masked AUROC | 0.897 | 0.918 |
+
+- DA matches the data card exactly. DB was rebuilt from source files that are identical to the card's (all 114 SHA-256, labels, sizes and image fingerprints match), but the converted PNG bytes differ, so the hash differs from `ba67e200edb7bc51`. The conversion rule is unchanged; byte-equal pixels could not be checked against the original PNGs.
 
 ### PPV and NPV at assumed prevalence (ML-EVAL-01)
 
@@ -143,7 +162,7 @@ From [PR #159](https://github.com/ICS-Capstone-Team-6/TriageLens/pull/159) and [
 
 ## Subgroups
 
-Not measured for this model. RSNA has age and sex in private metadata, and Shenzhen has them in its readings, so sex and age-band results are possible. Montgomery and India would add source site once `E11-01` is scored. `E6-03` (subgroup analysis) is 5th on the cut list (Backlog 2.3). The TB-only card has the earlier subgroup results.
+Not measured for this model. RSNA has age and sex in private metadata, and Shenzhen has them in its readings, so sex and age-band results are possible. Montgomery and India would add source site from the `E11-01` scores. `E6-03` (subgroup analysis) is 5th on the cut list (Backlog 2.3). The TB-only card has the earlier subgroup results.
 
 ## Robustness
 
@@ -166,7 +185,7 @@ TB fails the 0.03 floor; pneumonia passes. One model has one precision, so the p
 ## Limits and known failure modes
 
 - **No external pneumonia result.** VinDr-CXR and BRAX need PhysioNet credentialing, CITI training and a data use agreement, and none was requested in time. Every pneumonia number here comes from the same source as training.
-- **Only one external TB result** for this model (Montgomery; India not yet, `E11-01`). The earlier TB-only model's external sensitivity was below the 85% floor on every external set ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)), and the thresholds did not transfer between sites.
+- **The cuts do not transfer well to India.** No TB film was in Low risk (78 and 45 TB films), but only 9 of 78 and 16 of 69 normal films reached Low risk, and 46% to 47% of films were Unsure. The earlier TB-only model showed the same pattern ([cxr-tb-m2-slice.md](cxr-tb-m2-slice.md)).
 - **Shape shortcut in the TB score.** Aspect ratio alone predicts TB with AUROC 0.697 on validation (within-class correlations -0.21 to -0.43) and 0.716 on the internal test (-0.090 normal, -0.123 TB). The TB-only model had removed this (ADR-16, 0.51 and 0.50 on India). Every RSNA film is square, so the pneumonia shape check is undefined.
 - **High Unsure share:** 35.5% TB and 44.6% pneumonia on the internal test. This means more retakes and referrals. Usability round 1 monitors it (ADR-31).
 - **Pneumonia screen-out on the internal test (94.9%)** is just below the 95% rule set on validation.
@@ -201,4 +220,4 @@ TB fails the 0.03 floor; pneumonia passes. One model has one precision, so the p
 | Shenzhen held-out validation | 9 Dec 2026 | One-shot internal TB score |
 | RSNA v1 test | 9 Dec 2026 | One-shot internal pneumonia score; ADR-31 zone counts from the same saved predictions |
 | Montgomery | 16 Dec 2026 | One-shot external TB score |
-| India DA, India DB | Not yet | To be scored once for this run (`E11-01`) |
+| India DA, India DB | 16 Dec 2026 | One-shot external TB score |

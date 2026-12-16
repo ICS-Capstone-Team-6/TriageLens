@@ -1,0 +1,8 @@
+{
+  "name": "triagelens-demo-recording",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "puppeteer-core": "24.6.1"
+  }
+}

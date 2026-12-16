@@ -233,7 +233,6 @@ By signing, each member agrees to follow these rules and to raise concerns early
 # 15. Change Log
 
 | Date | Change | Agreed by |
-| 16 Dec 2026 | For the demo period any active account with a facility may screen and refer, not only health workers; to be undone before any real patient use ([ADR-36](../adr/0036-temporary-screening-for-all-members.md)) | Pending: team |
 |------------|-----------------------------------------|-----------|
 | 15 Oct 2026 | First version | Draft |
 | 18 Oct 2026 | D4 answered: Modal is the main GPU source, Kaggle plus Colab as fallback ([ADR-13](../adr/0013-modal-gpu-compute.md)) | Pending: team |
@@ -255,3 +254,4 @@ By signing, each member agrees to follow these rules and to raise concerns early
 | 14 Dec 2026 | Eye screening (referable diabetic retinopathy) is not part of v1.0: the model is not trained and the app has no retinal path; TRD 3.3, FR-04 and the DR rows of TRD 3.4 are affected; `E3-02` closed as not delivered; no story added ([ADR-32](../adr/0032-drop-dr-from-v1.md)) | Kweku (team lead); team agreement not recorded |
 | 15 Dec 2026 | A signed-in phone is signed out after 15 minutes without use, only while the sign-in server can be reached; adds to FR-09, raised by another team's security review; no new story, part of `E9-03` ([ADR-34](../adr/0034-idle-sign-out.md)) | Kweku (team lead); team agreement not recorded |
 | 15 Dec 2026 | Clinician review is per phone, without the sync that `E10-01` depended on; monitoring alert lines are set as team choices ([ADR-35](../adr/0035-clinician-review-and-alert-lines.md)) | Kweku (team lead); team agreement not recorded |
+| 16 Dec 2026 | For the demo period any active account with a facility may screen and refer, not only health workers; to be undone before any real patient use ([ADR-36](../adr/0036-temporary-screening-for-all-members.md)) | Pending: team |

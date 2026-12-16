@@ -1,7 +1,7 @@
 // Result. The zone is the whole point of this screen, so it gets the largest field and the one
 // action line; everything else is reference, grouped in quiet cards. Uncertainty keeps pointing
 // at refer or retake: for Not sure the main button is Retake, unless symptoms raised the result,
-// then Refer leads. Low risk never leads with Refer. "Screening support only" is always visible.
+// then Refer leads. Low risk never leads with Refer. "Screening support only" is in the zone card, above the actions.
 // The model, threshold and preprocessing versions are stored with every result (FR-12); here they sit
 // in a closed "About this result" line, not in the main view (no technical text on screens).
 import { useEffect, useState } from 'react';
@@ -105,7 +105,7 @@ export function ResultScreen({ zone, zones, ageBand, image, symptoms, raised = f
   const voice = useCanSpeak();
   const aloud = usePrefs().readAloud && voice;
   useEffect(() => stopSpeaking, []);
-  // Exactly the words on the screen: the zone, its advice and the reminder.
+  // Only words that are on the screen: the zone, its advice and the reminder (not the condition rows).
   const spoken = () => [zoneWord(zone), ...msgs, ...(zone === 'low_risk' ? [t('action_low_risk')] : []), ...(raised ? [t('symptoms_raised')] : []), t('reminder')].join('. ').replace(/\.\./g, '.');
   const outline = 'bg-card';
   const referBtn = (primary: boolean) => (

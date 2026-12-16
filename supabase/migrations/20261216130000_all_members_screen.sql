@@ -12,3 +12,13 @@ begin
   return f;
 end;
 $$;
+
+-- The same for sharing the image with a referral. Reading images is unchanged.
+create or replace function private.can_upload_referral_image(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.referrals r
+    join public.profiles p on p.id = auth.uid() and p.disabled_at is null
+    where r.id = private.referral_of_path(p_name)
+      and r.from_facility = p.facility_id and r.image_consent and r.status <> 'closed');
+$$;

@@ -21,7 +21,9 @@ Option 2, for the demo period only (`20261216130000_all_members_screen.sql`). An
 ## Consequences
 
 - Reviewers, admins and maintainers can read their own facility's screening records and referrals, and can create and change them. Other facilities stay closed.
-- This is wider than the role design. It must be undone before any real patient data is used: restore the `role = 'health_worker'` condition from `20261021183250_prosit2_cases_inferences.sql` in a new migration.
+- The same accounts can share a consented image with their own referral. Who can read an image is unchanged.
+- A reviewer can now screen and then review their own screening; monitoring counts these separately.
+- This is wider than the role design. It must be undone before any real patient data is used: restore the `role = 'health_worker'` condition from `20261021183250_prosit2_cases_inferences.sql` and `20261125150000_e10_07_referral_images.sql` in a new migration. Nothing enforces this.
 - The SQL tests now expect a reviewer with a facility to be allowed.
 
 ## Revisit trigger

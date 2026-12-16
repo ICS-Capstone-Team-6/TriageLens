@@ -38,6 +38,7 @@ const OUTLINE = [[-3.1, 5.1], [-2.95, 6.0], [-3.0, 7.0], [-2.6, 8.2], [-2.8, 9.4
 const svc = (s: string) => t(`service_${s}` as StringKey).replace(/^./, (m) => m.toUpperCase());
 const MAX_ZOOM = 24; // far enough in to pull apart a city's worth of facilities (about 20 km across)
 const MAX_TILES = 80; // never ask the tile server for more than this at once
+const LIST_STEP = 30; // a country's directory is hundreds of rows: draw the nearest first
 const NEAR = 6; // the opening view frames your clinic and this many of its nearest facilities
 
 type View = { zoom: number; cx: number; cy: number };
@@ -90,6 +91,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
   const [view, setView] = useState<View>({ zoom: 1, cx: BASE.cx, cy: BASE.cy });
   const [showFind, setShowFind] = useState(true);
   const [showSel, setShowSel] = useState(true);
+  const [listed, setListed] = useState(LIST_STEP); // rows drawn; the pins and search always cover every facility
   const [tilesOk, setTilesOk] = useState(false);
   const [route, setRoute] = useState<{ id: string; info: RouteInfo; at: Date } | null>(null);
   const [size, setSize] = useState({ cw: BASE.w, ch: BASE.h });
@@ -323,7 +325,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
                   action={<button className="btn btn-ghost" type="button" style={{ background: '#fff' }} onClick={() => { setQ(''); setNeed([]); }}>{t('map_clear')}</button>} />
               )}
               <ul className="res" aria-label={t('map_results')}>
-                {shown.map((f) => {
+                {shown.slice(0, listed).map((f) => {
                   const st = bedState(f.beds, now);
                   return (
                     <li key={f.id}>
@@ -335,6 +337,9 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
                   );
                 })}
               </ul>
+              {shown.length > listed && (
+                <button className="btn btn-ghost btn-full" type="button" onClick={() => setListed((n) => n + LIST_STEP)}>{t('map_more')}</button>
+              )}
             </section>
           </div>
         )}

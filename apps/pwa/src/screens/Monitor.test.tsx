@@ -34,3 +34,21 @@ it('shows results by condition and the symptom question', async () => {
   r.unmount();
   vi.unstubAllGlobals();
 });
+
+it('keeps the versions panel and the zone-mix note, so a model or threshold change can be told from an image change', async () => {
+  vi.stubGlobal('fetch', async () => ({ ok: false }));
+  const { Monitor } = await import('./Monitor');
+  const row = (): InferenceRow => ({
+    id: crypto.randomUUID(), created_at: '2026-12-15T10:00:00Z', model_version: 'model-seen-1', thresholds_version: 'thr-seen-1', zone: 'unsure', latency_ms: 900,
+    outputs: { tb_probability: 0.4, condition_zones: { tb: 'unsure', pneumonia: 'low_risk' } },
+    quality_scores: { passed: true }, device_info: { preprocess: 'pre-seen-1', app_build: 'build-seen-1' }, symptoms: {},
+  });
+  const r = await render(<Monitor onBack={() => {}} rows={[row()]} />);
+  await r.flush();
+  const text = r.el.textContent!;
+  expect(text).toContain(t('versions_title'));
+  for (const v of ['model-seen-1', 'thr-seen-1', 'pre-seen-1', 'build-seen-1']) expect(text).toContain(v);
+  expect(text).toContain(t('zone_mix_note'));
+  r.unmount();
+  vi.unstubAllGlobals();
+});

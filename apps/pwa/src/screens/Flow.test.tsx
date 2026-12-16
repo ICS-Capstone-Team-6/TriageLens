@@ -133,3 +133,21 @@ describe('Blocked', () => {
     expect(again).toHaveBeenCalledOnce();
   });
 });
+
+describe('Result: headline and conditions agree (FR-05)', () => {
+  it('a symptom-raised case shows Not sure as the headline, never Low risk, and says why', async () => {
+    r = await render(<Result zone="unsure" zones={{ tb: 'low_risk', pneumonia: 'low_risk' }} symptoms={['cough']} raised versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} onRefer={() => {}} />);
+    expect(r.el.querySelector('#zone-name')?.textContent).toBe(t('zone_unsure'));
+    expect(r.el.querySelector('[data-zone-field]')?.getAttribute('data-zone-field')).toBe('unsure');
+    expect(r.text()).toContain(t('symptoms_raised'));
+    expect(r.el.querySelector('[data-zone-field="low_risk"]')).toBeNull();
+  });
+
+  it('keeps the three versions in a closed "About this result" section', async () => {
+    r = await render(<Result zone="unsure" versions={versions} saved={null} onDone={() => {}} onRetake={() => {}} />);
+    const details = [...r.el.querySelectorAll('details')].find((d) => d.querySelector('summary')?.textContent === t('result_details'))!;
+    expect(details, 'the section exists').toBeDefined();
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain(t('versions', versions));
+  });
+});

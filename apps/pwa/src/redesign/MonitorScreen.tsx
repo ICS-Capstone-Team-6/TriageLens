@@ -3,7 +3,8 @@
 // - Von Restorff: crossed alert lines come first and are the only tinted block.
 // - Miller: three headline numbers; each panel carries one idea.
 // - Common region: each idea is one muted tile. Zone colours are used only for the results bar.
-// Plain wording: no statistic names, version strings or model timings (kept in the CSV, not shown).
+// Plain wording: no statistic names or model timings (kept in the CSV). The versions panel stays: the
+// team needs it to tell a model or threshold change from a change in the images (drift hazards).
 import { ArrowLeft, Download } from 'lucide-react';
 import { t, type StringKey } from '@/strings';
 import type { Summary } from '@/lib/monitor';
@@ -96,6 +97,7 @@ export function MonitorScreen({ s, review, crossed, rows, onDownload, onBack, st
                   ))}
                 </tbody>
               </table></div>
+              <p className="text-sm text-muted-foreground">{t('zone_mix_note')}</p>
             </Tile>
           )}
 
@@ -153,6 +155,14 @@ export function MonitorScreen({ s, review, crossed, rows, onDownload, onBack, st
               </Tile>
             )}
           </div>
+
+          <Tile title={t('versions_title')}>
+            <dl className="grid gap-2 text-base sm:grid-cols-2">
+              {([['v_model', s.versions.model], ['v_thresholds', s.versions.thresholds], ['v_preprocess', s.versions.preprocess], ['v_build', s.versions.build]] as const).map(([k, list]) => (
+                <div key={k} className="flex flex-col"><dt className="text-sm text-muted-foreground">{t(k)}</dt><dd className="break-words font-semibold">{list.join(', ') || '–'}</dd></div>
+              ))}
+            </dl>
+          </Tile>
 
           <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold tracking-tight">{t('mon_latest')}</h2>

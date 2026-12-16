@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Under-15 gate on the camera screen (H5, TRD 3.2: not for children's X-rays).
-import { useState } from 'react';
+import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgeBand } from '../lib/records';
 import { canScreen } from '../lib/session';
@@ -149,5 +149,28 @@ describe('Home: live camera', () => {
     r = await render(home('25-34', true));
     await r.flush();
     expect(r.text()).toContain(t('capture_cam_unavailable'));
+  });
+
+  it('drops a frame if the age changes to under 15 between the tap and the capture (H5)', async () => {
+    withCamera(() => Promise.resolve(stream));
+    const onFile = vi.fn();
+    function CameraWithAge() {
+      const [age, setAge] = useState<AgeBand | 'under15' | null>('25-34');
+      return <Home age={age} onAge={setAge} onFile={onFile} ready modelReady onMonitor={() => {}} backendNote={false} />;
+    }
+    r = await render(<CameraWithAge />);
+    await r.flush();
+    const video = r.el.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(video, 'videoWidth', { value: 1080 });
+    Object.defineProperty(video, 'videoHeight', { value: 1920 });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+    let finish: (() => void) | undefined;
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => { finish = () => cb(new Blob(['x'], { type: 'image/jpeg' })); });
+    await r.click(shutter(r.el)); // the frame is being encoded
+    expect(finish, 'the capture really started').toBeDefined();
+    await r.click([...r.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === t('age_under_15'))!);
+    await act(async () => { finish?.(); });
+    await r.flush();
+    expect(onFile).not.toHaveBeenCalled();
   });
 });

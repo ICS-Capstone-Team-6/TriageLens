@@ -36,18 +36,31 @@ This script follows the intended use ([intended-use.md](../safety/intended-use.m
 
 ## Three-minute video script
 
-Record in one take if possible, with the phone screen mirrored or held to the camera. Speak slowly. Keep the data statement visible at the start and during the screening shot.
+Record on an Android phone using the [live site](https://triagelens-korantengnator.vercel.app/), with a screen recorder and the microphone on. It runs about 2:55, so cut the loading waits and keep the file under 3 minutes. If it still runs over, drop dictation first, then the map.
 
-| Time | On screen | Narration |
-|------|-----------|-----------|
-| 0:00 to 0:20 | Title slide: "TriageLens. Chest X-ray screening support for TB and pneumonia." Demonstration-only line, data statement and team names. | "District clinics in Ghana often have nobody nearby to read a chest X-ray quickly. TriageLens is a research prototype built by four Ashesi students. It checks a chest X-ray photo for TB and pneumonia and suggests a screening result on the phone. It is not fit to screen patients: it is for demonstration with public or fake data only." |
-| 0:20 to 0:40 | One line each: who it is for; who it is not for; where the data comes from. | "It is designed for trained health workers, for people aged 15 and over. It is screening support only. A clinician decides. It is not for children, not for emergencies and it does not replace a clinician or a lab test. The model was trained on public, de-identified chest X-ray sets from Shenzhen Hospital and RSNA Pneumonia. The demo uses public images only." |
-| 0:40 to 1:30 | Phone in airplane mode. Camera screen. Slide to age band 35 to 44. Upload a public chest X-ray image. Quality check and "Checking" steps. | "I am on a phone with no internet. I choose the age band: 35 to 44. I upload a photo of a chest X-ray film. The app checks the image quality first. If the image is too dark, blurry or has glare, it asks for a retake and gives no result. The model runs on the phone." |
-| 1:30 to 1:50 | Symptom question: "Any of these now?" with Cough, Fever, Night sweats, Weight loss, None of these and Not asked. Tap **Not asked**, then **Show result**. | "With a real person, the worker asks about four symptoms here: cough, fever, night sweats and weight loss. A tick can only raise the result, never lower it. The list is not confirmed by a clinician yet. This demo film has no patient, so I tap Not asked." |
-| 1:50 to 2:15 | Result screen: case zone, TB and Pneumonia chips, message, reminder, case code. | "Here is the result. [Read the zone shown on the phone.] Both TB and Pneumonia are shown separately, and the case follows the worse condition. The app shows the reminder: 'Screening support only. A clinician decides.' The case is saved on the phone with a code." |
-| 2:15 to 2:35 | Saved cases list. Then the Monitoring page (clip or screenshot from the online check while preparing). | "Saved cases work offline. The Monitoring page shows the team what phones have sent: screenings, quality failures, model time, zone mix, results by condition for TB and pneumonia, the symptom question, and any action lines. It needs internet and a sign-in. Its score chart is still TB only." |
-| 2:35 to 2:50 | Slide: "Limits". | "TriageLens is not fit to screen patients. Every result is screening support only. Low risk does not rule out disease. Neither TB nor pneumonia has been tested on an external set for this model. No Ghanaian images were used. TB calibration missed its target, phone-photo accuracy is not measured, and the TB score follows image shape. The quality check cannot always tell a chest X-ray from another grey image. The symptom list is not confirmed by a clinician. Eye screening was planned and is not in this version." |
-| 2:50 to 3:00 | Closing slide: live URL, repo, thank you. | "Screening runs on the phone with no internet. Sign-in, records and referrals need internet. Model, thresholds, tests and safety checks are in the repository. Thank you." |
+**Set up first**
+
+- Turn on Do Not Disturb.
+- Sign in, then screen one image so the app and model are saved on the phone. Start the recording online.
+- Put two images on the phone: a public chest X-ray that reads Refer now, and a very dark copy of it.
+- Check that the account can send a referral (health worker role), save a review and open Monitoring.
+- Open the map once while online.
+
+| Time | What you do | What you say |
+|---|---|---|
+| 0:00 | Home screen. **Start screening**, slide to **Under 15**, then to 35 to 44. | "This is TriageLens, running live on an Android phone, with public X-rays only. It won't screen children under 15." |
+| 0:12 | Upload the clear X-ray, tick **Cough**, **Show result**. | "It checks image quality, then the model runs on the phone. Symptoms can only make the advice more cautious. The result is [read it]. A clinician decides." |
+| 0:40 | Refer, pick a facility, tick consent, send. Show the slip and code. | "I can refer straight away to a nearby facility with the right services. These facility details are made up, and the app says so. The person gets a code." |
+| 1:10 | **Saved cases**, open the case, save a review. | "A clinician looks at the film and records what they would do. The app's result is never changed." |
+| 1:30 | **Dictate the consult**, tick consent, say a made-up sentence. | "The worker can dictate notes, with the person's consent. Online, the speech goes to Google." |
+| 1:50 | Airplane mode **on**. Screen the same X-ray again. | "Now with no internet, screening still works." |
+| 2:10 | Open the **Map** and tap a pin. | "So does the facility map." |
+| 2:20 | Airplane mode **off**. Open **Monitoring** and point to **Quality check failed**. | "This is what the team watches. Note the number of failed quality checks." |
+| 2:27 | Upload the dark image. Hold on **Retake**. | "Now a failure on purpose. The image is too dark, so there's no result, only a request to retake it." |
+| 2:40 | Open **Monitoring** again. | "Monitoring has reacted: one more failed check. Past 30% of images, it warns the team." |
+| 2:50 | Open **Settings**. | "There's larger text and other accessibility options. This is a research prototype, not for patient use." |
+
+**Rehearse once before recording.** This script has not yet been run end to end on a phone. Check that the dark image gives Retake, that the failed-check count goes up, and that the map opens in airplane mode. The Monitoring warning appears only after at least 30 screenings. Offline screenings are not sent, so they do not appear in Monitoring.
 
 ## Live demo script (about 3 minutes on the day)
 

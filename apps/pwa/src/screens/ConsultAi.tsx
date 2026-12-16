@@ -14,6 +14,10 @@ import type { EngineId } from '../lib/dictation/speech';
 import { DICTATION_RULES } from '../lib/dictation/rules';
 import { t, type StringKey } from '../strings';
 import { SERVICE_TAGS, type ServiceTag } from '../lib/referral/rules';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import { Close, Info, Mark, Plus, ZoneIcon } from '../ui/icons';
 import { Nearby, type NearbyDirectory } from './Nearby';
 import { Notice } from '../ui/kit';
@@ -34,6 +38,22 @@ const ERR: Record<Exclude<Ask, { s: 'idle' | 'asking' | 'done' }>['error'], Stri
 };
 // An unknown service name is shown as written, never looked up (a missing label would throw).
 const svc = (s: string) => ((SERVICE_TAGS as readonly string[]).includes(s) ? t(`service_${s}` as StringKey) || s : s);
+
+const CARD = 'flex flex-col gap-3 rounded-(--radius-card) bg-muted p-4';
+const H3 = 'text-lg font-bold tracking-tight';
+const BIG = 'h-16 w-full rounded-[20px] text-lg font-semibold';
+const PICK = 'h-auto min-h-16 whitespace-normal rounded-[18px] px-3 py-2 text-lg font-semibold leading-tight';
+const FIELD = 'flex flex-col gap-2 text-base font-semibold';
+const INPUT = 'h-16 rounded-[18px] bg-card px-4 text-lg font-normal';
+const NOTE = 'text-base text-muted-foreground';
+
+function Why({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className="flex flex-col gap-2 text-base">
+      {rows.map(([k, v]) => <div key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}
+    </dl>
+  );
+}
 
 /** n small cells, k filled: how many of the answers agreed. */
 function Agree({ k, n }: { k: number; n: number }) {
@@ -86,9 +106,9 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
 
   const short = transcript.trim().length < 20;
   const head = (
-    <div className="ai-head">
-      <h2 className="t-title"><Mark size={22} />{t('ai_title')}</h2>
-      <p className="t-small">{t('ai_sub')}</p>
+    <div className="flex flex-col gap-1">
+      <h2 className="flex items-center gap-3 text-2xl font-bold tracking-tight"><Mark size={28} />{t('ai_title')}</h2>
+      <p className={NOTE}>{t('ai_sub')}</p>
     </div>
   );
 
@@ -99,7 +119,7 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
         <span id="ai-h" className="sr">{t('ai_title')}</span>
         {head}
         {ask.s === 'asking' ? (
-          <div className="stack" role="status" aria-live="polite">
+          <div className="rounded-(--radius-tile) bg-muted p-4" role="status" aria-live="polite">
             <ol className="tl">
               <li className={secs >= 1 ? undefined : 'next'}>{t('ai_step_send')}</li>
               <li className={secs >= 1 ? 'busy' : 'next'}>{t('ai_step_ask', { n: 5 })}<span className="when">{t('ai_wait', { s: secs })}</span></li>
@@ -109,12 +129,12 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
         ) : (
           <>
             {ask.s === 'error' && <Notice tone="warn" role="alert">{t(ERR[ask.error], { m: ask.wait ?? 0 })}</Notice>}
-            {!online && ask.s === 'idle' && <p className="t-small">{t('ai_offline')}</p>}
-            {online && short && <p className="t-small">{t('ai_short')}</p>}
-            {online && !short && <p className="t-small">{t('ai_send_note')}</p>}
-            <button className="btn btn-primary btn-full" type="button" disabled={!online || short} onClick={() => void run()}>
+            {!online && ask.s === 'idle' && <p className={NOTE}>{t('ai_offline')}</p>}
+            {online && short && <p className={NOTE}>{t('ai_short')}</p>}
+            {online && !short && <p className={NOTE}>{t('ai_send_note')}</p>}
+            <Button type="button" className={BIG} disabled={!online || short} onClick={() => void run()}>
               {ask.s === 'error' ? t('ai_retry') : t('ai_ask')}
-            </button>
+            </Button>
           </>
         )}
       </section>
@@ -158,7 +178,7 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
       {head}
       <Notice tone="warn">{t(modelVersion === 'demo-stand-in' ? 'ai_demo' : 'ai_fake_only')}</Notice>
       {sg.wordingFlag && <Notice tone="warn">{t('ai_wording')}</Notice>}
-      <p className="t-small">{t('ai_agree_note', { n })}</p>
+      <p className={NOTE}>{t('ai_agree_note', { n })}</p>
 
       {serious && (
         <div className={`dx-step ${serious === 'refer_urgently' ? 'zone-refer_now' : serious === 'refer' ? 'zone-unsure' : 'dx-step-none'}`}>
@@ -173,28 +193,28 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
       )}
 
       {sg.conditions.length > 0 && (
-        <div className="stack">
-          <h3 className="t-sub">{t('ai_conditions')}</h3>
-          <ol className="ai-list">
+        <div className="flex flex-col gap-3">
+          <h3 className={H3}>{t('ai_conditions')}</h3>
+          <ol className="flex flex-col gap-3">
             {sg.conditions.map((c, i) => {
               const out = conds[c.item.name] === 'rejected';
               return (
-                <li key={c.item.name} className={`ai-cond${out ? ' out' : ''}`} style={{ animationDelay: `${i * 60}ms` }}>
-                  <div className="ai-row">
-                    <span className="ai-rank num" aria-hidden="true">{i + 1}</span>
-                    <span className="ai-name">{c.item.name}</span>
-                    <Agree k={c.agree} n={n} />
+                <li key={c.item.name} className={cn(CARD, out && 'opacity-60')}>
+                  <div className="flex items-start gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-lg font-bold tabular-nums" aria-hidden="true">{i + 1}</span>
+                    <span className={cn('min-w-0 flex-1 text-xl font-semibold leading-snug tracking-tight', out && 'line-through')}>{c.item.name}</span>
                   </div>
+                  <Agree k={c.agree} n={n} />
                   {(c.item.reasons.length > 0 || c.item.against.length > 0) && (
-                    <dl className="ai-why">
-                      {c.item.reasons.length > 0 && <div><dt>{t('ai_why')}</dt><dd>{c.item.reasons.join(', ')}</dd></div>}
-                      {c.item.against.length > 0 && <div><dt>{t('ai_against')}</dt><dd>{c.item.against.join(', ')}</dd></div>}
-                    </dl>
+                    <Why rows={[
+                      ...(c.item.reasons.length ? [[t('ai_why'), c.item.reasons.join(', ')] as [string, string]] : []),
+                      ...(c.item.against.length ? [[t('ai_against'), c.item.against.join(', ')] as [string, string]] : []),
+                    ]} />
                   )}
-                  <button className="link" type="button" disabled={locked} aria-pressed={out}
+                  <Button type="button" variant="outline" className={cn(BIG, 'bg-card')} disabled={locked} aria-pressed={out}
                     onClick={() => setConds((x) => ({ ...x, [c.item.name]: out ? 'kept' : 'rejected' }))}>
                     {out ? t('ai_keep') : t('ai_not_this')}
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -203,96 +223,102 @@ export function ConsultAi({ deps, directory, transcript, notes, rulesStep, age, 
       )}
 
       {(sg.nextStep || floorRefer) && (
-        <div className="stack">
-          <h3 className="t-sub">{t('ai_step')}</h3>
+        <div className="flex flex-col gap-3">
+          <h3 className={H3}>{t('ai_step')}</h3>
           {sg.nextStep && (
-            <p className="t-lead"><b className="t-strong">{t(ACT[sg.nextStep.action])}</b> <Agree k={sg.nextStep.agree} n={n} /><br />{sg.nextStep.reason}</p>
+            <div className={CARD}>
+              <p className="text-xl font-semibold tracking-tight">{t(ACT[sg.nextStep.action])}</p>
+              <Agree k={sg.nextStep.agree} n={n} />
+              <p className="text-base">{sg.nextStep.reason}</p>
+            </div>
           )}
-          {split.length > 1 && <p className="t-small">{t('ai_split', { list: split.map((a) => `${sg.nextStep!.split![a]} ${t(ACT[a]).toLowerCase()}`).join(', ') })}</p>}
+          {split.length > 1 && <p className={NOTE}>{t('ai_split', { list: split.map((a) => `${sg.nextStep!.split![a]} ${t(ACT[a]).toLowerCase()}`).join(', ') })}</p>}
           {rulesRefer && sg.nextStep?.action === 'manage_here' && <Notice tone="warn">{t('ai_conflict')}</Notice>}
           {rulesStep === 'no_rules' && sg.nextStep?.action === 'manage_here' && <Notice tone="warn">{t('ai_no_rules_floor')}</Notice>}
-          {named.length > 0 && <p className="t-small">{t('dx_needs', { list: named.map(svc).join(', ') })}</p>}
-          {sg.nextStep && sg.nextStep.tests.length > 0 && <p className="t-small">{t('ai_tests', { list: sg.nextStep.tests.join(', ') })}</p>}
-          <div className="seg seg-col" role="group" aria-label={t('ai_step')}>
+          {named.length > 0 && <p className={NOTE}>{t('dx_needs', { list: named.map(svc).join(', ') })}</p>}
+          {sg.nextStep && sg.nextStep.tests.length > 0 && <p className={NOTE}>{t('ai_tests', { list: sg.nextStep.tests.join(', ') })}</p>}
+          <div className="flex flex-col gap-2" role="group" aria-label={t('ai_step')}>
             {SAFETY.map((a) => (
-              <button key={a} type="button" disabled={locked} aria-pressed={step === a} onClick={() => setStep(a)}>{t(ACT[a])}</button>
+              <Button key={a} type="button" variant={step === a ? 'default' : 'outline'} className={PICK} disabled={locked} aria-pressed={step === a} onClick={() => setStep(a)}>{t(ACT[a])}</Button>
             ))}
           </div>
-          {(step === 'refer' || step === 'refer_urgently') && (needs.length > 0 ? <Nearby needs={needs} directory={directory} /> : <p className="t-small">{t(named.length ? 'ai_places_unknown' : 'ai_places_none_named')}</p>)}
+          {(step === 'refer' || step === 'refer_urgently') && (needs.length > 0 ? <Nearby needs={needs} directory={directory} /> : <p className={NOTE}>{t(named.length ? 'ai_places_unknown' : 'ai_places_none_named')}</p>)}
         </div>
       )}
 
-      <div className="stack">
-        <h3 className="t-sub">{t('ai_meds')}</h3>
-        {medsWhy ? <p className="t-small">{t(medsWhy)}</p> : sg.medicines.length === 0 && <p className="t-small">{t('ai_meds_none')}</p>}
+      <div className="flex flex-col gap-3">
+        <h3 className={H3}>{t('ai_meds')}</h3>
+        {medsWhy ? <p className={NOTE}>{t(medsWhy)}</p> : sg.medicines.length === 0 && <p className={NOTE}>{t('ai_meds_none')}</p>}
         {shownMeds.map(({ item: m, agree }) => {
           const x = meds[m.name] ?? { choice: null, dose: '', reason: '' };
+          const out = x.choice === 'rejected';
           return (
-            <div key={m.name} className={`card med med-${x.choice ?? 'open'}`}>
-              <div className="ai-row">
-                <span className="ai-name">{m.name}</span>
-                <Agree k={agree} n={n} />
-              </div>
-              <p className="med-dose num">{[m.dose, m.route, m.frequency, m.duration].filter(Boolean).join(' · ')}</p>
-              {m.for && <p className="t-small">{t('ai_for', { x: m.for })}</p>}
-              {m.cautions.length > 0 && <p className="med-check">{t('ai_check', { list: m.cautions.join(', ') })}</p>}
-              <div className="seg" role="group" aria-label={m.name}>
+            <div key={m.name} className={cn(CARD, x.choice === 'approved' && 'ring-3 ring-inset ring-primary')}>
+              <p className={cn('text-xl font-semibold leading-snug tracking-tight', out && 'line-through')}>{m.name}</p>
+              <Agree k={agree} n={n} />
+              <p className={cn('text-lg font-medium tabular-nums', out && 'line-through')}>{[m.dose, m.route, m.frequency, m.duration].filter(Boolean).join(' · ')}</p>
+              {m.for && <p className="text-base">{t('ai_for', { x: m.for })}</p>}
+              {m.cautions.length > 0 && <p className="rounded-[18px] bg-zone-unsure px-4 py-3 text-base font-semibold text-zone-unsure-ink">{t('ai_check', { list: m.cautions.join(', ') })}</p>}
+              <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label={m.name}>
                 {(['approved', 'changed', 'rejected'] as const).map((c) => (
-                  <button key={c} type="button" disabled={locked} aria-pressed={x.choice === c} onClick={() => setMed(m.name, { choice: c })}>
+                  <Button key={c} type="button" variant={x.choice === c ? 'default' : 'outline'} className={PICK} disabled={locked} aria-pressed={x.choice === c} onClick={() => setMed(m.name, { choice: c })}>
                     {t(c === 'approved' ? 'ai_approve' : c === 'changed' ? 'ai_change' : 'ai_reject')}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {x.choice === 'changed' && (
-                <label className="field pane">{t('ai_new_dose')}
-                  <input className="input" value={x.dose} disabled={locked} onChange={(e) => setMed(m.name, { dose: e.target.value })} />
+                <label className={FIELD}>{t('ai_new_dose')}
+                  <Input className={INPUT} value={x.dose} disabled={locked} onChange={(e) => setMed(m.name, { dose: e.target.value })} />
                 </label>
               )}
               {(x.choice === 'changed' || x.choice === 'rejected') && (
-                <label className="field pane">{t('ai_reason')}
-                  <input className="input" value={x.reason} disabled={locked} onChange={(e) => setMed(m.name, { reason: e.target.value })} />
+                <label className={FIELD}>{t('ai_reason')}
+                  <Input className={INPUT} value={x.reason} disabled={locked} onChange={(e) => setMed(m.name, { reason: e.target.value })} />
                 </label>
               )}
             </div>
           );
         })}
         {added.length > 0 && (
-          <ul className="list">
+          <ul className="flex flex-col gap-2">
             {added.map((a) => (
-              <li key={a} className="added pane">
-                <span><b>{a}</b><span className="t-cap" style={{ display: 'block' }}>{t('ai_added')}</span></span>
-                <button className="round" type="button" disabled={locked} aria-label={t('ai_remove_added', { x: a })} onClick={() => setAdded((l) => l.filter((y) => y !== a))}><Close size={16} /></button>
+              <li key={a} className="flex min-h-18 items-center justify-between gap-3 rounded-[20px] bg-muted px-4 py-2">
+                <span className="min-w-0"><span className="block text-lg font-semibold">{a}</span><span className="block text-sm text-muted-foreground">{t('ai_added')}</span></span>
+                <Button type="button" variant="outline" className="size-16 shrink-0 rounded-full bg-card" disabled={locked} aria-label={t('ai_remove_added', { x: a })} onClick={() => setAdded((l) => l.filter((y) => y !== a))}><Close size={24} /></Button>
               </li>
             ))}
           </ul>
         )}
-        <form className="add-med" onSubmit={(e) => { e.preventDefault(); const v = draft.trim(); if (v && !added.includes(v)) setAdded((l) => [...l, v.slice(0, 80)]); setDraft(''); }}>
+        <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); const v = draft.trim(); if (v && !added.includes(v)) setAdded((l) => [...l, v.slice(0, 80)]); setDraft(''); }}>
           <label className="sr" htmlFor="add-med">{t('ai_add')}</label>
-          <input id="add-med" className="input" placeholder={t('ai_add')} value={draft} disabled={locked} onChange={(e) => setDraft(e.target.value)} />
-          <button className="round" type="submit" disabled={locked || !draft.trim()} aria-label={t('ai_add_btn')}><Plus size={20} /></button>
+          <Input id="add-med" className={cn(INPUT, 'min-w-0 flex-1 bg-muted')} placeholder={t('ai_add')} value={draft} disabled={locked} onChange={(e) => setDraft(e.target.value)} />
+          <Button type="submit" className="size-16 shrink-0 rounded-full" disabled={locked || !draft.trim()} aria-label={t('ai_add_btn')}><Plus size={26} /></Button>
         </form>
       </div>
 
       {((!serious && sg.redFlags.length > 0) || sg.missing.length > 0) && (
-        <dl className="ai-why">
-          {!serious && sg.redFlags.length > 0 && <div><dt>{t('ai_flags')}</dt><dd>{sg.redFlags.join(', ')}</dd></div>}
-          {sg.missing.length > 0 && <div><dt>{t('ai_ask_more')}</dt><dd>{sg.missing.join(', ')}</dd></div>}
-        </dl>
+        <Why rows={[
+          ...(!serious && sg.redFlags.length ? [[t('ai_flags'), sg.redFlags.join(', ')] as [string, string]] : []),
+          ...(sg.missing.length ? [[t('ai_ask_more'), sg.missing.join(', ')] as [string, string]] : []),
+        ]} />
       )}
 
-      <label className="field">{t('ai_note')}
-        <textarea className="input dx-note" rows={3} maxLength={500} value={note} disabled={locked} onChange={(e) => setNote(e.target.value)} />
+      <label className={FIELD}>{t('ai_note')}
+        <Textarea rows={3} maxLength={500} value={note} disabled={locked} className="min-h-24 resize-y rounded-[18px] bg-muted p-4 text-lg font-normal" onChange={(e) => setNote(e.target.value)} />
       </label>
 
-      <div className="stack-tight">
-        <p className="remind" style={{ textAlign: 'left' }}>{t('reminder')}</p>
-        <button className="btn btn-primary btn-full" type="button" disabled={!complete || locked} onClick={() => void keep()}>
+      <div className="flex flex-col gap-3">
+        <p className="text-base font-semibold">{t('reminder')}</p>
+        <Button type="button" className={BIG} disabled={!complete || locked} onClick={() => void keep()}>
           {save === 'saving' ? t('ai_saving') : t('ai_save')}
-        </button>
-        <p className="t-small" role="status" aria-live="polite">
+        </Button>
+        <p className={NOTE} role="status" aria-live="polite">
           {save === 'saved' ? t('ai_saved') : save === 'failed' ? t('ai_save_failed') : !complete ? t('ai_save_need') : ''}
         </p>
-        <p className="t-cap">{t('ai_versions', { m: modelVersion, p: promptVersion, r: DICTATION_RULES?.version ?? '–' })}</p>
+        <details className="text-sm text-muted-foreground">
+          <summary className="flex min-h-12 cursor-pointer items-center">{t('result_details')}</summary>
+          <p>{t('ai_versions', { m: modelVersion, p: promptVersion, r: DICTATION_RULES?.version ?? '–' })}</p>
+        </details>
       </div>
     </section>
   );

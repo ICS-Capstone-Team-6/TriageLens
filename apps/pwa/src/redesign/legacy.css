@@ -312,11 +312,6 @@ svg.map:active { cursor: grabbing; }
 .dx-reasons li { position: relative; padding-left: 16px; }
 .dx-reasons li::before { content: ""; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 2px; background: currentColor; }
 .dx-needs { font-size: 15px; font-weight: 600; }
-.dx-places { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-.dx-places .kp-h, .dx-places .t-small { color: inherit; }
-.place-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; font-size: 15px; }
-.place-list li + li { box-shadow: 0 -1px 0 rgba(7,7,9,.12); }
-.place-km { font-size: 18px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
 .rv-list { display: flex; flex-direction: column; }
 .rv-row { display: flex; align-items: center; gap: 6px; }
 .rv-row + .rv-row { box-shadow: 0 -1px 0 var(--cloud-2); }
@@ -332,35 +327,14 @@ svg.map:active { cursor: grabbing; }
 
 /* clinician AI panel */
 .ai { display: flex; flex-direction: column; gap: 18px; padding: 20px 18px; border-radius: var(--r-card); background: #ffffff; box-shadow: inset 0 0 0 1.5px var(--sky-tint); }
-.ai-head { display: flex; flex-direction: column; gap: 4px; }
-.ai-head h2 { display: flex; align-items: center; gap: 8px; }
-.ai-list { display: flex; flex-direction: column; }
-.ai-cond { display: flex; flex-direction: column; gap: 4px; padding: 12px 0 0; animation: kp-in 380ms var(--ease-out) backwards; transition: opacity 200ms ease; }
-.ai-cond + .ai-cond { box-shadow: 0 -1px 0 var(--cloud-2); }
-.ai-cond.out { opacity: .55; }
-.ai-cond.out .ai-name { text-decoration: line-through; }
-.ai-cond .link { align-self: flex-start; font-size: 14px; }
-.ai-row { display: flex; align-items: center; gap: 10px; }
-.ai-rank { width: 22px; flex: none; font-size: 15px; font-weight: 600; color: var(--charcoal); }
-.ai-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
 .agree { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; vertical-align: middle; }
 .agree-cells { display: inline-flex; gap: 3px; }
 .agree-cells i { width: 8px; height: 14px; border-radius: 3px; background: var(--cloud-2); }
 .agree-cells i.on { background: var(--brand); animation: cell-in 320ms var(--ease-out) backwards; }
 @keyframes cell-in { from { opacity: 0; transform: scaleY(.2); } }
 .agree-n { font-size: 13px; font-weight: 500; color: var(--charcoal); font-variant-numeric: tabular-nums; }
-.ai-why { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.4; }
-.ai-cond .ai-why { padding-left: 32px; }
-.ai-why div { display: flex; gap: 10px; }
-.ai-why dt { flex: none; min-width: 64px; color: var(--charcoal); }
-.ai-why dd { color: var(--ink); }
 .seg-col { flex-direction: column; }
 .seg-col button { text-align: left; padding: 0 16px; }
-.med { gap: 10px; transition: box-shadow 200ms ease; }
-.med-approved { box-shadow: inset 0 0 0 2px var(--obsidian); }
-.med-rejected .ai-name, .med-rejected .med-dose { color: var(--slate); text-decoration: line-through; }
-.med-dose { font-size: 16px; font-weight: 500; color: var(--ink); }
-.med-check { font-size: 14px; font-weight: 500; color: var(--zone-unsure-ink); }
 .added { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; }
 .add-med { display: flex; align-items: center; gap: 8px; }
 .add-med .input { flex: 1; }
@@ -380,7 +354,6 @@ svg.map:active { cursor: grabbing; }
 .kp-row.vital b { color: var(--zone-low-ink); }
 .kp-row.vital.watch b { color: var(--zone-unsure-ink); }
 .kp-row.vital.red b { color: var(--zone-refer-ink); }
-.ai > .ai-why div { flex-direction: column; gap: 0; }
 /* flagged vitals say so in words and an icon, not colour alone (H8) */
 .flag-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.01em; vertical-align: 0.1em; white-space: nowrap; }
 .flag-tag svg { flex: none; }

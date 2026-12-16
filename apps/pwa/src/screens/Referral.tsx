@@ -10,7 +10,7 @@ import { RULES_V1, type ServiceTag, type Urgency } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Bed, Clock, MapIcon, Phone, Pin, WifiOff } from '../ui/icons';
 import { Empty, Facts, Foot, Notice, ZoneRow } from '../ui/kit';
-import { Stack } from '../redesign/Page';
+import { Stack, Work } from '../redesign/Page';
 import { AmbulancePanel } from './Ambulance';
 import type { AmbulanceDeps } from '../lib/referral/ambulance';
 
@@ -55,7 +55,7 @@ function FacilityCard({ o, selected, onSelect }: { o: Option; selected: boolean;
       <span className="meta"><Clock size={15} color="#2597d0" />{hours}</span>
       {o.beds === 'ok' && f.beds && <span className="meta"><Bed size={15} color="#2597d0" />{t('beds_free_n', { n: f.beds.free })}</span>}
       {o.beds === 'low' && f.beds && <span className="meta meta-danger"><Bed size={15} />{t('beds_low_blocked', { n: f.beds.free, max: LOW_BEDS })}</span>}
-      {o.beds === 'low' && f.phone && <a className="link opt-call" href={`tel:${f.phone}`}><Phone size={16} />{t('call_facility', { phone: f.phone })}</a>}
+      {o.beds === 'low' && f.phone && <a className="btn btn-ghost opt-call" href={`tel:${f.phone}`}><Phone size={16} />{t('call_facility', { phone: f.phone })}</a>}
       {o.beds === 'stale' && f.beds && (
         <span className="meta meta-warn"><Bed size={15} />{hoursSince(f.beds.updatedAt, new Date()) === null ? t('beds_never_updated') : t('beds_stale', { h: hoursSince(f.beds.updatedAt, new Date()) ?? 0 })}</span>
       )}
@@ -189,11 +189,10 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, onBack, on
 
   return (
     <>
-      <Stack id="refer-title" current="screen" title={t('refer_header')} onBack={onBack} sheetClass="pb-48">
-      <div className="flex flex-col gap-6">
+      <Work id="refer-title" current="screen" title={t('refer_header')} onBack={onBack} className="pb-48">
         <ZoneRow zone={zone} word={`${t(`zone_${zone}` as StringKey)}, ${t('condition_tb')}`} />
         <div className="stack-tight">
-          <h2 className="t-display">{t('refer_title')}</h2>
+          <h2 className="t-title" style={{ fontSize: 24 }}>{t('refer_title')}</h2>
           {match.kind === 'matches' && <p className="t-lead">{t('refer_lead', { services: list(match.needs) })}</p>}
           {RULES_V1?.status === 'demo_draft' && <p className="t-cap">{t('rules_demo_draft')}</p>}
         </div>
@@ -218,8 +217,8 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, onBack, on
             <div className="stack-tight">
               <p className="t-small"><Pin size={15} color="#2597d0" /> {phoneHere ? t('distance_from_phone') : here ? t('distance_from_clinic') : t('location_unknown')}</p>
               <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                <button className="link" type="button" onClick={() => setShowAll((v) => !v)}>{showAll ? t('show_suggested') : t('show_all_facilities', { n: everyone.length })}</button>
-                {!phoneHere && <button className="link" type="button" onClick={locate} disabled={locating === 'busy'}>{locating === 'busy' ? t('locating') : t('use_phone_location')}</button>}
+                <button className="btn btn-ghost" type="button" onClick={() => setShowAll((v) => !v)}>{showAll ? t('show_suggested') : t('show_all_facilities', { n: everyone.length })}</button>
+                {!phoneHere && <button className="btn btn-ghost" type="button" onClick={locate} disabled={locating === 'busy'}>{locating === 'busy' ? t('locating') : t('use_phone_location')}</button>}
               </span>
               {locating === 'denied' && <p className="t-small" role="status">{t('location_denied')}</p>}
             </div>
@@ -242,8 +241,7 @@ export function Referral({ zone, caseId, image, cam, deps, ambulance, onBack, on
         )}
         {step.name === 'failed' && <Notice tone="danger" role="alert">{t('refer_failed')}</Notice>}
         {step.name === 'no_beds' && <Notice tone="danger" role="alert">{t('refer_no_beds', { name: pick?.facility.name ?? t('the_facility') })}</Notice>}
-      </div>
-      </Stack>
+      </Work>
       <Foot>
         <button className="btn btn-primary btn-lg btn-full" type="button" disabled={!pick || pick.beds === 'low' || !caseId || step.name === 'sending'} onClick={() => void send()}>
           {step.name === 'sending' ? t('refer_sending') : pick ? t('refer_send', { name: pick.facility.name }) : t('refer_pick_first')}

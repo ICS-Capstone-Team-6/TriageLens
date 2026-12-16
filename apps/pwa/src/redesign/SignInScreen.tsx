@@ -45,7 +45,7 @@ export function SignInScreen({ onSignIn, error = null, note = null, online: forc
   const emailRef = useRef<HTMLInputElement>(null);
   const errId = useId();
   const canSubmit = email.trim() !== '' && password !== '' && !busy;
-  const field = 'h-14 border-input bg-muted px-5 text-base';
+  const field = 'h-16 border-input bg-muted px-5 text-base';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -59,10 +59,10 @@ export function SignInScreen({ onSignIn, error = null, note = null, online: forc
   }
 
   return (
-    <main className="min-h-dvh bg-brand-deep md:grid md:grid-cols-12">
+    <main className="min-h-dvh bg-background md:grid md:grid-cols-12">
       <header className="relative flex h-72 items-end overflow-hidden md:col-span-6 md:h-auto md:min-h-dvh">
         <img src={clinician} width={1200} height={800} alt={t('signin_photo_alt')} decoding="async" className="absolute inset-0 size-full object-cover object-[58%_10%] md:object-[60%_20%]" />
-        <div className="absolute inset-0 bg-brand-deep/60" aria-hidden="true" />
+        <div className="absolute inset-0 bg-black/55" aria-hidden="true" />
         <div className="relative flex w-full flex-col gap-1 px-6 pb-14 text-white md:p-12 md:pb-16">
           <p className="rise text-lg font-medium text-white/90">{t('welcome_to')}</p>
           <h1 className="rise text-5xl font-semibold leading-none tracking-tighter md:text-7xl" style={{ animationDelay: '60ms' }}>{t('app_name')}</h1>
@@ -109,7 +109,7 @@ export function SignInScreen({ onSignIn, error = null, note = null, online: forc
                 </div>
               </Field>
             </FieldGroup>
-            <Button type="submit" disabled={!canSubmit} aria-busy={busy} className="h-14 w-full text-base">
+            <Button type="submit" disabled={!canSubmit} aria-busy={busy} className="h-18 w-full text-base">
               {busy && <Loader2 data-icon="inline-start" className="motion-safe:animate-spin" />}
               {busy ? t('signin_working') : t('signin_button')}
             </Button>
@@ -119,7 +119,7 @@ export function SignInScreen({ onSignIn, error = null, note = null, online: forc
             <p className="text-sm text-muted-foreground">{t('signin_offline_note')}</p>
             <p className="flex flex-wrap items-center justify-center gap-x-1 text-base">
               {t('signin_need_account_prompt')}
-              <Button type="button" variant="link" onClick={() => setHelp(true)} className="h-12 px-1 text-base underline underline-offset-4">{t('signin_need_account_link')}</Button>
+              <Button type="button" variant="link" onClick={() => setHelp(true)} className="h-16 px-1 text-base underline underline-offset-4">{t('signin_need_account_link')}</Button>
             </p>
             <p className="text-sm text-muted-foreground">{t('prototype_note')} {t('reminder')}</p>
             <p className="text-xs text-muted-foreground md:hidden">{t('photo_credit_clinician')}</p>
@@ -138,7 +138,7 @@ export function SignInScreen({ onSignIn, error = null, note = null, online: forc
             <li>{t('help_step2')}</li>
             <li>{t('help_step3')}</li>
           </ol>
-          <Button type="button" onClick={() => { setHelp(false); emailRef.current?.focus(); }} className="mt-6 h-14 w-full text-base">{t('have_account')}</Button>
+          <Button type="button" onClick={() => { setHelp(false); emailRef.current?.focus(); }} className="mt-6 h-18 w-full text-base">{t('have_account')}</Button>
         </SheetContent>
       </Sheet>
     </main>

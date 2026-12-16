@@ -1,10 +1,17 @@
 import { StrictMode, type ReactNode } from 'react';
+import { MotionConfig } from 'motion/react';
+import { applyPrefs, usePrefs } from './lib/prefs';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './redesign/redesign.css';
 
 const root = createRoot(document.getElementById('root')!);
-const render = (node: ReactNode) => root.render(<StrictMode>{node}</StrictMode>);
+applyPrefs();
+/** The animation library follows the app's "Less motion" setting as well as the phone's. */
+function Motion({ children }: { children: ReactNode }) {
+  return <MotionConfig reducedMotion={usePrefs().lessMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+}
+const render = (node: ReactNode) => root.render(<StrictMode><Motion>{node}</Motion></StrictMode>);
 const params = new URLSearchParams(location.search);
 
 // Development-only tools: single-screen previews and the clickable demo. The DEV check

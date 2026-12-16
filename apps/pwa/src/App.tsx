@@ -1,5 +1,8 @@
 // The one path of the M2 slice (ADR-19): sign in, choose age band, photograph or upload
 // a chest X-ray, quality check, cxr-pre-2, TB model on the phone, zone, save the record.
+import { SettingsScreen as Settings } from './redesign/SettingsScreen';
+import { lessMotion } from './lib/prefs';
+import { announceScreens } from './lib/announceScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { InferenceClient, ModelError, type Ready } from './inference/client';
@@ -68,8 +71,8 @@ export interface DemoHooks {
   consult: ConsultDeps;
 }
 
-type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start' | 'about';
-const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan', '#/about': 'about' };
+type Route = 'monitor' | 'referrals' | 'facility' | 'map' | 'cases' | 'consult' | 'scan' | 'start' | 'about' | 'settings';
+const ROUTES: Record<string, Route> = { '#/monitor': 'monitor', '#/referrals': 'referrals', '#/facility': 'facility', '#/map': 'map', '#/cases': 'cases', '#/consult': 'consult', '#/scan': 'scan', '#/about': 'about', '#/settings': 'settings' };
 function routeOf(hash: string): Route {
   return ROUTES[hash] ?? 'start';
 }
@@ -77,7 +80,7 @@ function routeOf(hash: string): Route {
 /** Moves between Start and a mode with a view transition where the browser has one (sky.css). */
 function withTransition(update: () => void) {
   const d = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (typeof d.startViewTransition === 'function') d.startViewTransition(() => flushSync(update));
+  if (!lessMotion() && typeof d.startViewTransition === 'function') d.startViewTransition(() => flushSync(update));
   else update();
 }
 
@@ -90,6 +93,9 @@ function camFor(r: ScreenedMsg, head: CamHead | null): CamForShare | null {
   const norm = raw && normalizeCam(raw);
   return norm ? { data: norm, h: r.features.dims[1], w: r.features.dims[2] } : null;
 }
+
+/** Two letters for the person's own screen, from the start of their sign-in address. */
+const initialsOf = (email?: string) => (email ?? '').replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase();
 
 const MODEL_URL = (import.meta.env.VITE_MODEL_URL as string | undefined) ?? '';
 const MODEL_SHA256 = (import.meta.env.VITE_MODEL_SHA256 as string | undefined) ?? '';
@@ -134,6 +140,9 @@ export function App({ demo }: { demo?: DemoHooks }) {
   // Bumped when the signed-in person changes, so a screening in progress is never shown to,
   // or saved under, the next one.
   const session = useRef(0);
+  useEffect(() => announceScreens(), []);
+  const [initials, setInitials] = useState('');
+  const [email, setEmail] = useState('');
   const user = useRef<string | null>(null);
   const camHead = useRef<CamHead | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -169,7 +178,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
     void loadMultiThresholds(MODEL_RUN).then(setThresholds);
     startModel();
     if (supabase) {
-      void supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+      void supabase.auth.getSession().then(({ data }) => { setInitials(initialsOf(data.session?.user?.email)); setEmail(data.session?.user?.email ?? ''); setSignedIn(Boolean(data.session)); });
       // However the session ends (sign-out, expiry, another tab), kept consult notes go with it,
       // so the next worker never sees them (H29).
       const { data } = supabase.auth.onAuthStateChange((_e, next) => {
@@ -182,6 +191,8 @@ export function App({ demo }: { demo?: DemoHooks }) {
           setView({ name: 'home' });
         }
         user.current = id;
+        setInitials(initialsOf(next?.user?.email));
+        setEmail(next?.user?.email ?? '');
         setSignedIn(Boolean(next));
       });
       return () => data.subscription.unsubscribe();
@@ -329,7 +340,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   const amb: AmbulanceDeps | null = ambulanceEnabled(Boolean(demo)) ? (demo ? demo.ambulance : realAmbulance) : null;
   const screenEl = renderScreen();
   const alert = amb && (demo || signedIn) ? <AmbulanceAlert deps={amb} /> : null;
-  const framed = <ShellProvider value={{ tabs, onSignOut: signOut }}>{screenEl}</ShellProvider>;
+  const framed = <ShellProvider value={{ tabs, onSignOut: signOut, user: demo ? 'DM' : initials }}>{screenEl}</ShellProvider>;
   if (demo) return <>{demo.banner}{alert}{framed}</>;
   return <>{alert}{framed}</>;
 
@@ -337,6 +348,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
   if (backendRequired(import.meta.env.PROD, backendConfigured)) return <Blocked title={t('not_ready_title')} body={t('backend_required')} />;
   if (!demo && backendConfigured && signedIn === null) return null;
   if (!demo && backendConfigured && !signedIn) return <SignIn onSignIn={signIn} error={signInError} note={idleOut ? t('signed_out_idle') : null} />;
+  if (route === 'settings') return <Settings email={demo ? 'demo@example.org' : email} role={isAdmin ? 'admin' : clinician ? 'clinician' : 'worker'} onBack={() => go('#/')} />;
   if (route === 'about') return <About onBack={() => go('#/')} />;
   if (route === 'monitor') return <Monitor onBack={() => go('#/')} rows={demo ? [...demo.rows] : undefined} />;
   if (route === 'facility' && (demo || backendConfigured)) return <Facility deps={demo ? demo.facility : realFacility} onBack={() => go('#/')} />;
@@ -413,6 +425,7 @@ export function App({ demo }: { demo?: DemoHooks }) {
           zone={view.zone}
           zones={view.zones}
           ageBand={age && age !== 'under15' ? age : undefined}
+          image={view.image}
           caseCode={view.caseCode}
           symptoms={view.symptoms}
           raised={view.raised}
@@ -442,7 +455,6 @@ export function App({ demo }: { demo?: DemoHooks }) {
           onFile={(f) => void screen(f)}
           ready={canScreen(typeof model === 'object', Boolean(thresholds?.ok), age)}
           modelReady={typeof model === 'object'}
-          onMonitor={() => go('#/monitor')}
           backendNote={!backendConfigured && !demo}
           demo={Boolean(demo)}
         />

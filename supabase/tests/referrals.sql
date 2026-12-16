@@ -70,10 +70,12 @@ begin
   set local role authenticated;
   assert jsonb_array_length(public.list_referrals('sent')) = 0 and jsonb_array_length(public.list_referrals('received')) = 0, 'Third facility sees no referral'; n:=n+1;
   reset role;
+  update public.profiles set facility_id=null where id=rev;
   perform set_config('request.jwt.claim.sub', rev::text, true);
   set local role authenticated;
-  begin perform public.create_referral(r || jsonb_build_object('id',gen_random_uuid())); raise exception 'Non-worker referral unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
+  begin perform public.create_referral(r || jsonb_build_object('id',gen_random_uuid())); raise exception 'Referral without a facility unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
   reset role;
+  update public.profiles set facility_id=fa where id=rev;
 
   -- Status only moves forward; identity is fixed; nothing is deleted (H15).
   update public.referrals set status='arrived' where id=rid;

@@ -30,7 +30,7 @@ This script follows the intended use ([intended-use.md](../safety/intended-use.m
 - **Backup recording:** record the full three-minute demo on the phone or laptop before the presentation. Copy it to the presentation laptop and to a USB stick. Check it plays with no internet.
   - **If the live phone fails at the screen:**
   1. Switch to the backup recording without debugging on stage.
-  2. If only the result screens need showing, open `?demo` (for example `https://triagelens-korantengnator.vercel.app/?demo`). It shows a banner that the results are made up. Say clearly: "These results are made up for the screen walk-through, not from the real model." Never present it as the real model.
+  2. If only the result screens need showing, use demo mode on a laptop: run `npm run dev` in `apps/pwa` and open the address it prints with `?demo` added. Demo mode is left out of the live site, so `?demo` does nothing there. It shows a banner that the results are made up. Say clearly: "These results are made up for the screen walk-through, not from the real model." Never present it as the real model.
   3. If the Monitoring page does not load (no internet or not signed in), show the monitoring screenshot slide and say it needs internet and a sign-in.
 - **Never** open developer tools or raw scores on the projector.
 

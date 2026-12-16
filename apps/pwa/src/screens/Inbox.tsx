@@ -8,7 +8,9 @@ import { passphraseProblem } from '../lib/referral/crypto';
 import { t, type StringKey } from '../strings';
 import { ArrowDownLeft, ArrowUpRight, ImageIcon, List, Lock, Phone, WifiOff } from '../ui/icons';
 import { Empty, Facts, Foot, Notice, useWide, ZoneRow } from '../ui/kit';
-import { Stack } from '../redesign/Page';
+import { Work } from '../redesign/Page';
+import SegmentedControl from '@/components/uiarc/segmented-control';
+import { Badge } from '@/components/uiarc/badge';
 import { AmbulancePanel, AmbulanceQueue } from './Ambulance';
 import type { AmbulanceDeps } from '../lib/referral/ambulance';
 
@@ -82,7 +84,7 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
   const content = (
     <>
         <div className="stack-tight">
-          <p className="code-xl">{formatCode(r.code, r.initials)}</p>
+          <p className="code-xl" style={{ fontSize: 40, lineHeight: 1 }}>{formatCode(r.code, r.initials)}</p>
           <p className="t-small">{ownFacility === 'sender' ? t('row_to', { name: r.toName }) : t('row_from', { name: r.fromName })}, {day(r.createdAt)}</p>
         </div>
         {r.outcome && (
@@ -94,10 +96,10 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
         {latest && latest.zone !== 'retake' && <ZoneRow zone={latest.zone} word={t(`zone_${latest.zone}` as StringKey)} sub={t('needs_confirmation')} />}
         <Facts rows={[
           ...(d.ageBand ? [[t('detail_age'), d.ageBand] as [string, string]] : []),
-          [t('detail_symptoms'), d.symptoms.length ? d.symptoms.map(pretty).join(', ') : t(d.symptomsAsked ? 'symptoms_row_none' : 'symptoms_not_asked')],
+          [t('detail_symptoms'), d.symptoms.length ? d.symptoms.map(pretty).join(', ').replace(/^./, (c) => c.toUpperCase()) : t(d.symptomsAsked ? 'symptoms_row_none' : 'symptoms_not_asked')],
           ...(r.urgency ? [[t('slip_when'), t(`urgency_${r.urgency}` as StringKey)] as [string, string]] : []),
         ]} />
-        {latest && <p className="t-cap">{t('model_line', { model: latest.modelVersion, thresholds: latest.thresholdsVersion })}</p>}
+        {latest && <details><summary className="more-sum">{t('result_details')}</summary><p className="t-cap">{t('model_line', { model: latest.modelVersion, thresholds: latest.thresholdsVersion })}</p></details>}
 
         {!r.imageShared ? (
           <p className="t-small">{t('image_not_shared')}</p>
@@ -131,7 +133,7 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
 
         {ambulance && ownFacility === 'sender' && r.status !== 'closed'
           ? <AmbulancePanel referralId={r.id} toName={r.toName} toPhone={r.toPhone} deps={ambulance} />
-          : phone && <a className="link" href={`tel:${phone}`}><Phone size={16} />{t('call_facility', { phone })}</a>}
+          : phone && <a className="btn btn-ghost btn-lg btn-full" href={`tel:${phone}`}><Phone />{t('call_facility', { phone })}</a>}
 
         {askOutcome && (
           <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
@@ -155,9 +157,9 @@ function Detail({ d, ownFacility, deps, ambulance, onBack, onChange, embedded = 
   }
   return (
     <>
-      <Stack id="ref-title" current="referrals" title={title} onBack={onBack} sheetClass={actionBlock ? 'pb-48' : undefined}>
+      <Work id="ref-title" current="referrals" title={title} onBack={onBack} className={actionBlock ? 'pb-48' : undefined}>
         {content}
-      </Stack>
+      </Work>
       {actionBlock && <Foot>{actionBlock}</Foot>}
     </>
   );
@@ -180,6 +182,39 @@ function ImageViewer({ image, heatmap }: { image: string; heatmap: string | null
       <figcaption className="t-small">{heat && heatmap ? t('heatmap_caption') : t('xray_caption')}</figcaption>
       <p className="t-small"><Lock size={14} color="#2597d0" /> {t('viewing_logged')}</p>
     </figure>
+  );
+}
+
+/** Rows under Today, Yesterday or their date, newest first as they arrive from the server. */
+function byDay(rows: ReferralSummary[], now: Date): [string, ReferralSummary[]][] {
+  const yesterday = new Date(now.getTime() - 86_400_000).toDateString();
+  const groups = new Map<string, ReferralSummary[]>();
+  for (const r of rows) {
+    const when = new Date(r.createdAt).toDateString();
+    const label = when === now.toDateString() ? t('day_today') : when === yesterday ? t('day_yesterday') : day(r.createdAt);
+    groups.set(label, [...(groups.get(label) ?? []), r]);
+  }
+  return [...groups];
+}
+
+/** Three counts over the list that is showing. */
+function Counts({ rows, tab, now }: { rows: ReferralSummary[]; tab: Tab; now: Date }) {
+  const waiting = rows.filter((r) => r.status === 'created' || r.status === 'seen').length;
+  const items: [string, number, string][] = [
+    [t('inbox_waiting'), waiting, 'bg-[#f4e8c8] text-[#553f05]'],
+    [t('inbox_arrived'), rows.filter((r) => r.status === 'arrived').length, 'bg-[#dde6ff] text-[#1b2f7a]'],
+    tab === 'sent' ? [t('inbox_follow'), rows.filter((r) => notArrived(r, now)).length, 'bg-[#ebddf7] text-[#4a2268]']
+      : [t('inbox_done'), rows.filter((r) => r.status === 'tested').length, 'bg-[#ebddf7] text-[#4a2268]'],
+  ];
+  return (
+    <dl className="grid grid-cols-3 gap-3">
+      {items.map(([label, n, tint]) => (
+        <div key={label} className={`flex flex-col-reverse gap-2 rounded-[20px] p-4 ${tint}`}>
+          <dt className="text-[15px] font-semibold leading-tight">{label}</dt>
+          <dd className="text-4xl font-bold leading-none tracking-tighter tabular-nums">{n}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -248,18 +283,16 @@ export function Inbox({ deps, ambulance, onBack }: { deps: InboxDeps; ambulance:
   }
 
   return (
-    <Stack id="inbox-title" current="referrals" title={t('inbox_header')}>
+    <Work id="inbox-title" current="referrals" title={t('inbox_header')}>
         <div className="split">
         <div className="split-list">
         {ambulance && <AmbulanceQueue deps={ambulance} />}
-        <div className="seg" role="group" aria-label={t('inbox_header')}>
-          {(['received', 'sent'] as const).map((x) => (
-            <button key={x} type="button" aria-pressed={tab === x} onClick={() => setTab(x)}>{t(`tab_${x}` as StringKey)}</button>
-          ))}
-        </div>
+        <SegmentedControl fullWidth label={t('inbox_header')} value={tab} onValueChange={(v) => setTab(v as Tab)}
+          options={(['received', 'sent'] as const).map((x) => ({ value: x, label: t(`tab_${x}` as StringKey) }))} />
+        {Array.isArray(rows) && rows.length > 0 && <Counts rows={rows} tab={tab} now={now} />}
 
         {tab === 'received' && (
-          <form style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }} onSubmit={(e) => void find(e)}>
+          <form style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }} onSubmit={(e) => void find(e)}>
             <label className="field" style={{ flex: 1 }}>{t('lookup_label')}
               <input className="input code" value={code} onChange={(e) => { setCode(e.target.value); setLookup('idle'); }} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} placeholder="KAM 7QM4X" aria-invalid={lookup === 'missing'} />
             </label>
@@ -278,23 +311,28 @@ export function Inbox({ deps, ambulance, onBack }: { deps: InboxDeps; ambulance:
           ? <Empty icon={<ArrowDownLeft size={26} />} title={t('inbox_empty_received')} body={t('inbox_empty_received_body')} />
           : <Empty icon={<ArrowUpRight size={26} />} title={t('inbox_empty_sent')} body={t('inbox_empty_sent_body')} />)}
         {Array.isArray(rows) && rows.length > 0 && (
-          <ul className="list" aria-label={t(`tab_${tab}` as StringKey)}>
-            {rows.map((r) => {
-              const late = tab === 'sent' && notArrived(r, now);
-              return (
-                <li key={r.id}>
-                  <button className="item" type="button" aria-current={wide && open?.d.referral.id === r.id ? true : undefined} onClick={() => void openRow(r)}>
-                    <span className="row"><span className={`code${r.status === 'created' && tab === 'received' ? ' t-strong' : ''}`}>{formatCode(r.code, r.initials)}</span><span className="t-small num">{day(r.createdAt)}</span></span>
-                    <span className="t-small">{tab === 'received' ? r.fromName : r.toName}</span>
-                    <span className="t-small" style={{ color: 'var(--ink)', fontWeight: 500 }}>
-                      {t(`status_${r.status}` as StringKey)}{r.outcome ? `, ${t(`outcome_${r.outcome}` as StringKey).toLowerCase()}` : ''}
-                    </span>
-                    {late && <span className="meta meta-warn">{t('row_not_arrived')}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          byDay(rows, now).map(([label, list]) => (
+            <section key={label} className="flex flex-col gap-3" aria-label={label}>
+              <h2 className="px-1 text-2xl font-bold tracking-tight">{label}</h2>
+              <ul className="list" aria-label={t(`tab_${tab}` as StringKey)}>
+                {list.map((r) => {
+                  const late = tab === 'sent' && notArrived(r, now);
+                  const waiting = r.status === 'created' || r.status === 'seen';
+                  return (
+                    <li key={r.id}>
+                      <button className="item" type="button" aria-current={wide && open?.d.referral.id === r.id ? true : undefined} onClick={() => void openRow(r)}>
+                        <span className="row"><span className="code">{formatCode(r.code, r.initials)}</span>
+                          <Badge pill size="lg" tone={waiting ? 'warning' : r.status === 'arrived' ? 'success' : 'info'}>{t(`status_${r.status}` as StringKey)}</Badge></span>
+                        <span className="t-small">{tab === 'received' ? r.fromName : r.toName}</span>
+                        {r.outcome && <span className="item-state">{t(`outcome_${r.outcome}` as StringKey)}</span>}
+                        {late && <span className="meta meta-warn">{t('row_not_arrived')}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
         )}
 
         {keys && !keys.hasKey && (keys.canSetUp ? (
@@ -320,9 +358,9 @@ export function Inbox({ deps, ambulance, onBack }: { deps: InboxDeps; ambulance:
         {wide && (open ? (
           <Detail key={open.d.referral.id} embedded d={open.d} ownFacility={open.as} deps={deps} ambulance={ambulance} onBack={close} onChange={(d) => setOpen({ d, as: open.as })} />
         ) : (
-          <section className="split-detail"><Empty icon={<List size={26} />} title={t('inbox_pick_title')} body={t('inbox_pick_body')} /></section>
+          <section className="split-detail"><Empty icon={<List size={26} />} title={t('inbox_pick_title')}  /></section>
         ))}
         </div>
-    </Stack>
+    </Work>
   );
 }

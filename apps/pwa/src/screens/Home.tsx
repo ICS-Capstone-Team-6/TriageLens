@@ -11,11 +11,10 @@ interface Props {
   onFile: (f: File) => void;
   ready: boolean;
   modelReady: boolean;
-  onMonitor: () => void;
   backendNote: boolean;
   demo?: boolean;
 }
 
-export function Home({ age, onAge, onFile, ready, modelReady, onMonitor, backendNote }: Props) {
-  return <CaptureScreen age={age} onAge={onAge} onFile={onFile} ready={ready} modelReady={modelReady} onMonitor={onMonitor} backendNote={backendNote} />;
+export function Home({ age, onAge, onFile, ready, modelReady, backendNote }: Props) {
+  return <CaptureScreen age={age} onAge={onAge} onFile={onFile} ready={ready} modelReady={modelReady} backendNote={backendNote} />;
 }

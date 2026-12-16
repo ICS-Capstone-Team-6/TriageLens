@@ -171,20 +171,21 @@ export function AmbulanceQueue({ deps }: { deps: AmbulanceDeps }) {
       <h2 className="t-title" id="ambq-h">{t('amb_queue_title', { n: rows.length })}</h2>
       {rows.map((a) => (
         <article className="amb-card" key={a.id}>
-          <p className="t-strong">{t(`amb_reason_${a.reason}` as StringKey)}</p>
+          <p className="amb-why">{t(`amb_reason_${a.reason}` as StringKey)}</p>
           {a.note && <p className="t-small">{a.note}</p>}
           <p className="t-small">{t('amb_from', { name: a.fromName, code: formatCode(a.code, a.initials), m: minutesSince(a.createdAt, now) })}</p>
           <CallButton phone={a.fromPhone} name={a.fromName} />
           {a.status === 'requested' && (
             <button className="btn btn-primary" type="button" disabled={busy === a.id} onClick={() => void answer(a, 'seen')}>{t('amb_mark_seen')}</button>
           )}
-          <label className="field">
-            {t('amb_eta')}
-            <select className="input" value={eta[a.id] ?? ''} onChange={(e) => setEta((m) => ({ ...m, [a.id]: Number(e.target.value) || undefined }))}>
-              <option value="">{t('amb_eta_choose')}</option>
-              {ETAS.map((m) => <option key={m} value={m}>{t('amb_eta_option', { m })}</option>)}
-            </select>
-          </label>
+          <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="t-strong" style={{ marginBottom: 8 }}>{t('amb_eta')}</legend>
+            <div className="eta">
+              {ETAS.map((m) => (
+                <label key={m}><input type="radio" name={`eta-${a.id}`} value={m} checked={eta[a.id] === m} onChange={() => setEta((x) => ({ ...x, [a.id]: m }))} />{t('amb_eta_option', { m })}</label>
+              ))}
+            </div>
+          </fieldset>
           <button className="btn btn-primary" type="button" disabled={busy === a.id || !eta[a.id]} onClick={() => void answer(a, 'dispatched')}>{t('amb_dispatch')}</button>
           {askWhy === a.id ? (
             <div className="stack">
@@ -197,7 +198,7 @@ export function AmbulanceQueue({ deps }: { deps: AmbulanceDeps }) {
               </button>
             </div>
           ) : (
-            <button className="link" type="button" onClick={() => setAskWhy(a.id)}>{t('amb_cannot_send')}</button>
+            <button className="btn btn-ghost btn-full" type="button" onClick={() => setAskWhy(a.id)}>{t('amb_cannot_send')}</button>
           )}
         </article>
       ))}

@@ -233,6 +233,7 @@ By signing, each member agrees to follow these rules and to raise concerns early
 # 15. Change Log
 
 | Date | Change | Agreed by |
+| 16 Dec 2026 | For the demo period any active account with a facility may screen and refer, not only health workers; to be undone before any real patient use ([ADR-36](../adr/0036-temporary-screening-for-all-members.md)) | Pending: team |
 |------------|-----------------------------------------|-----------|
 | 15 Oct 2026 | First version | Draft |
 | 18 Oct 2026 | D4 answered: Modal is the main GPU source, Kaggle plus Colab as fallback ([ADR-13](../adr/0013-modal-gpu-compute.md)) | Pending: team |

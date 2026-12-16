@@ -442,7 +442,7 @@ export function Consult({ deps, directory, onLeave, onScan, makeEngine = realEng
             <textarea className="input dx-text" autoFocus placeholder={t('dx_type_hint')} value={text} onChange={(e) => changeTranscript(e.target.value)} />
           </label>
         ) : (
-          <div className="dx-words" ref={scroller} aria-live="off">
+          <div className="dx-words" ref={scroller} aria-live="off" tabIndex={0}>
             {loadPct !== null && (
               <div className="stack-tight" role="status">
                 <p className="t-small">{t('dx_loading_model', { pct: loadPct })}</p>

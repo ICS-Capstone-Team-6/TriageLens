@@ -77,12 +77,15 @@ begin
   set local role authenticated;
   assert public.get_case(ca) is null, 'Facility B cannot read facility A'; n:=n+1;
   reset role;
-  foreach uid in array array[reviewer,admin_user] loop
-    perform set_config('request.jwt.claim.sub',uid::text,true);
-    set local role authenticated;
-    begin perform public.get_case(ca); raise exception 'Non-worker row-level access unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
-    reset role;
-  end loop;
+  -- Any active member with a facility may screen (20261216130000); without one, still refused.
+  perform set_config('request.jwt.claim.sub',reviewer::text,true);
+  set local role authenticated;
+  assert public.get_case(ca) is not null, 'A member of the facility can read its case'; n:=n+1;
+  reset role;
+  perform set_config('request.jwt.claim.sub',admin_user::text,true);
+  set local role authenticated;
+  begin perform public.get_case(ca); raise exception 'Access without a facility unexpectedly allowed'; exception when insufficient_privilege then n:=n+1; end;
+  reset role;
   perform set_config('request.jwt.claim.sub',admin_user::text,true);
   set local role authenticated;
   assert (select count(*) from public.audit_log)>0, 'Admin can read audit trail'; n:=n+1;

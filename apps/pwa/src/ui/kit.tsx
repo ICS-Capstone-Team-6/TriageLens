@@ -29,12 +29,12 @@ export function TopBar({ title, onBack, close = false, big = false, right }: { t
 /** Bottom action area; the reminder line sits above the main action on every result screen. */
 export function Foot({ children, remind = true }: { children: ReactNode; remind?: boolean }) {
   return (
-    <div className="foot">
+    <section className="foot" aria-label={t('actions_label')}>
       <div className="foot-in">
         {remind && <p className="remind">{t('reminder')}</p>}
         {children}
       </div>
-    </div>
+    </section>
   );
 }
 

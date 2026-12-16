@@ -69,7 +69,7 @@ export function Preview({ name }: { name: string }) {
     case 'monitor': return <Monitor onBack={noop} rows={previewRows} />;
     case 'about': return <About onBack={noop} />;
     case 'signin': return <SignIn onSignIn={async () => {}} error={null} />;
-    case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady onMonitor={noop} backendNote={false} />;
+    case 'home': return <Home age="25-34" onAge={noop} onFile={noop} ready modelReady backendNote={false} />;
     case 'start': return <Start online clinician />;
     case 'consult': return <Consult deps={previewConsult} directory={{ load: demoReferral.loadDirectory, ownFacilityId: demoReferral.ownFacilityId }} onLeave={noop} makeEngine={params.get('engine') === 'real' ? undefined : scripted} />;
     case 'checking': return <Checking step={2} />;

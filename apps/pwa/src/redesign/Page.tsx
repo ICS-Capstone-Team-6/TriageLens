@@ -1,11 +1,9 @@
-// Page frames, after the sign in screen: a royal blue panel that carries the title, and a white sheet
-// that rises over its lower edge and holds the content.
-// - Split: panel left, sheet right from lg up (forms and short tasks: Retake, Symptoms, About).
-// - Stack: a wide header band over a full-width sheet (lists, maps, tables: Cases, Referrals, Map).
-// Jakob: every screen opens the same way. Common region: the title is always in the blue, the work is
-// always on the white. A Back control sits in the panel when the screen has somewhere to go back to.
-import { ArrowLeft, type LucideIcon } from 'lucide-react';
-import { t } from '@/strings';
+// Page frames for gloved hands in a high-stakes room: no colour bands or hero blocks. One large Back,
+// one large title, then the work on white. Colour is kept for clinical zones only (Von Restorff).
+// - Split: short tasks (Retake, Symptoms, About). Title beside the card on a laptop.
+// - Stack: a title over one full-width card.
+// - Work: a title over cards of its own (referrals, map, facility).
+import { type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Shell, type ShellProps } from './Shell';
 
@@ -23,55 +21,56 @@ interface PanelProps {
   panelExtra?: React.ReactNode;
 }
 
-function Back({ onBack, label }: { onBack: () => void; label?: string }) {
-  return (
-    <button type="button" onClick={onBack} className="mb-4 -ml-2 flex min-h-12 items-center gap-2 rounded-full px-3 text-base font-medium text-white/90 transition-colors hover:bg-white/10">
-      <ArrowLeft className="size-5" aria-hidden="true" />{label ?? t('back')}
-    </button>
-  );
-}
-
 function Heading({ id, title, lead, icon: Icon, alert }: Pick<PanelProps, 'id' | 'title' | 'lead' | 'icon' | 'alert'>) {
   return (
     <>
-      {Icon && <span className="rise mb-5 grid size-14 place-items-center rounded-full bg-white/15" aria-hidden="true"><Icon className="size-7" /></span>}
-      <h1 id={id} role={alert ? 'alert' : undefined} className="rise text-balance text-4xl font-semibold leading-none tracking-tighter lg:text-5xl">{title}</h1>
-      {lead && <p className="rise mt-3 max-w-md text-base text-white/85 md:text-lg" style={{ animationDelay: '60ms' }}>{lead}</p>}
+      {Icon && <span className="rise mb-4 grid size-16 place-items-center rounded-full bg-card" aria-hidden="true"><Icon className="size-8" /></span>}
+      <div role={alert ? 'alert' : undefined}><h1 id={id} className="rise text-balance text-[28px] font-bold leading-tight tracking-tighter md:text-5xl">{title}</h1></div>
+      {lead && <p className="rise mt-3 max-w-md text-lg text-muted-foreground" style={{ animationDelay: '60ms' }}>{lead}</p>}
     </>
   );
 }
 
-/** Blue panel plus the sheet that rises over it. Phone: stacked. Laptop: side by side. */
-export function Split({ id, title, lead, icon, alert, onBack, backLabel, aside, panelExtra, sheetClass, stickyPanel, children, ...shell }: PanelProps & Frame & { aside?: React.ReactNode; sheetClass?: string; /** Keeps the panel in view while a long sheet scrolls (laptop). */ stickyPanel?: boolean; children: React.ReactNode }) {
+/** Title, then the work. Laptop: title on the left, card on the right. */
+export function Split({ id, title, lead, icon, alert, onBack, backLabel, aside, panelExtra, sheetClass, stickyPanel, children, ...shell }: PanelProps & Frame & { aside?: React.ReactNode; sheetClass?: string; /** Keeps the title in view while a long card scrolls (laptop). */ stickyPanel?: boolean; children: React.ReactNode }) {
   return (
-    <Shell current={shell.current ?? null} {...shell}>
-      <div className={cn('grid lg:grid-cols-12', stickyPanel ? 'lg:items-start' : 'lg:items-stretch')}>
-        <section aria-labelledby={id} className={cn('relative overflow-hidden rounded-(--radius-card) bg-brand px-6 pb-14 pt-6 text-brand-ink lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:p-10 lg:pb-12', stickyPanel && 'lg:sticky lg:top-6')}>
-          <div>
-            {onBack && <Back onBack={onBack} label={backLabel} />}
-            <div className={cn(!onBack && 'pt-2')}><Heading id={id} title={title} lead={lead} icon={icon} alert={alert} /></div>
-            {panelExtra}
-          </div>
-          {aside && <div className="mt-6 hidden lg:block">{aside}</div>}
+    <Shell current={shell.current ?? null} {...shell} onBack={onBack} backLabel={backLabel}>
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start lg:gap-8">
+        <section aria-labelledby={id} className={cn('flex flex-col gap-4 lg:col-span-5', stickyPanel && 'lg:sticky lg:top-6')}>
+          <div><Heading id={id} title={title} lead={lead} icon={icon} alert={alert} /></div>
+          {panelExtra}
+          {aside && <div className="hidden rounded-(--radius-card) bg-primary p-6 lg:block">{aside}</div>}
         </section>
-        <section className={cn('relative -mt-8 flex flex-col gap-6 rounded-(--radius-card) bg-card p-6 lg:col-span-7 lg:-ml-6 lg:mt-0 lg:justify-center lg:p-10', sheetClass)}>{children}</section>
+        <section className={cn('flex flex-col gap-5 rounded-(--radius-card) bg-card p-5 lg:col-span-7 lg:p-8', sheetClass)}>{children}</section>
       </div>
     </Shell>
   );
 }
 
-/** Header band across the top, content sheet over its lower edge. For lists, maps and tables. */
+/** Title over one full-width card. */
 export function Stack({ id, title, lead, icon, alert, onBack, backLabel, panelExtra, sheetClass, children, ...shell }: PanelProps & Frame & { sheetClass?: string; children: React.ReactNode }) {
   return (
-    <Shell current={shell.current ?? null} {...shell}>
-      <section aria-labelledby={id} className="relative overflow-hidden rounded-(--radius-card) bg-brand px-6 pb-16 pt-6 text-brand-ink md:px-10 md:pb-20 md:pt-8">
-        {onBack && <Back onBack={onBack} label={backLabel} />}
-        <div className={cn('flex flex-col gap-6 md:flex-row md:items-end md:justify-between', !onBack && 'pt-2')}>
+    <Shell current={shell.current ?? null} {...shell} onBack={onBack} backLabel={backLabel}>
+      <section aria-labelledby={id} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0"><Heading id={id} title={title} lead={lead} icon={icon} alert={alert} /></div>
           {panelExtra && <div className="md:shrink-0">{panelExtra}</div>}
         </div>
       </section>
-      <section className={cn('relative -mt-8 flex flex-col gap-6 rounded-(--radius-card) bg-card p-5 md:-mt-10 md:p-8', sheetClass)}>{children}</section>
+      <section className={cn('mt-5 flex flex-col gap-5 rounded-(--radius-card) bg-card p-4 md:p-8', sheetClass)}>{children}</section>
+    </Shell>
+  );
+}
+
+/** Working screens (referrals, map, facility): a title over cards of its own. */
+export function Work({ id, title, onBack, backLabel, aside, className, children, ...shell }: Pick<PanelProps, 'id' | 'title' | 'onBack' | 'backLabel'> & Frame & { aside?: React.ReactNode; className?: string; children: React.ReactNode }) {
+  return (
+    <Shell current={shell.current ?? null} {...shell} onBack={onBack} backLabel={backLabel}>
+      <div className="flex items-center gap-3">
+        <h1 id={id} className="min-w-0 text-[28px] font-bold leading-tight tracking-tighter md:text-5xl">{title}</h1>
+        {aside && <div className="ml-auto">{aside}</div>}
+      </div>
+      <div className={cn('mt-4 flex flex-col gap-5', className)}>{children}</div>
     </Shell>
   );
 }

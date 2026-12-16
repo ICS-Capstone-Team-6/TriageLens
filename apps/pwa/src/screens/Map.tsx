@@ -4,6 +4,7 @@
 // plain images under the pins (no map library, nothing added to the app shell). Offline, or if
 // tiles are blocked, the drawn outline of Ghana shows instead, so the map still works from the
 // cached directory. The list on the left and the details on the right can be hidden.
+import { lessMotion } from '../lib/prefs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DirectoryCache } from '../lib/referral/api';
 import { bedState, hoursSince } from '../lib/referral/beds';
@@ -13,7 +14,7 @@ import { SERVICE_TAGS } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Check, Info, List, MapIcon, Minus, Phone, Plus, Scan, Search, WifiOff } from '../ui/icons';
 import { Empty, Facts, Notice } from '../ui/kit';
-import { Stack } from '../redesign/Page';
+import { Work } from '../redesign/Page';
 
 export interface MapDeps {
   loadDirectory: () => Promise<DirectoryCache | null>;
@@ -141,7 +142,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
   // Glide to a new view (spatial consistency): 240 ms strong ease-out; reduced motion jumps.
   function glide(to: View) {
     cancelAnimationFrame(raf.current);
-    if (typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return setView(to);
+    if (typeof matchMedia !== 'function' || lessMotion()) return setView(to);
     const from = viewRef.current, start = performance.now();
     const step = (tm: number) => {
       const k = Math.min(1, (tm - start) / 240), e = 1 - Math.pow(1 - k, 5);
@@ -205,7 +206,7 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
   const h = chosen?.beds ? hoursSince(chosen.beds.updatedAt, now) : null;
 
   return (
-    <Stack id="map-title" current="map" title={t('nav_map')}>
+    <Work id="map-title" current="map" title={t('nav_map')}>
         {dir === 'loading' && <p className="t-small" role="status">{t('refer_loading')}</p>}
         {dir === null && <Empty tone="problem" role="alert" icon={<WifiOff size={26} />} title={t('directory_missing_title')} body={t('refer_no_directory')} />}
         {dir && dir !== 'loading' && dir.facilities.length === 0 && <Empty icon={<MapIcon size={26} />} title={t('directory_empty_title')} body={t('directory_empty')} />}
@@ -272,15 +273,16 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
               <button className="pbtn pbtn-l" type="button" aria-expanded={showFind} onClick={() => setShowFind((v) => !v)}><List size={18} />{showFind ? t('map_hide_list') : t('map_show_list')}</button>
               <button className="pbtn pbtn-r" type="button" aria-expanded={showSel} onClick={() => setShowSel((v) => !v)}><Info size={18} />{showSel ? t('map_hide_details') : t('map_show_details')}</button>
               {tilesOk && <a className="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"><span>© OpenStreetMap contributors</span></a>}
-              <p className="map-key"><span><i style={{ background: '#2597d0' }} />{t('map_key_you')}</span><span><i style={{ background: '#070709' }} />{t('map_key_fac')}</span><span><i style={{ background: '#fff', boxShadow: 'inset 0 0 0 2px #d83a1f' }} />{t('map_key_low')}</span></p>
             </div>
 
+            <p className="map-key"><span><i style={{ background: '#2597d0' }} />{t('map_key_you')}</span><span><i style={{ background: '#070709' }} />{t('map_key_fac')}</span><span><i style={{ background: '#fff', boxShadow: 'inset 0 0 0 2px #d83a1f' }} />{t('map_key_low')}</span></p>
             {chosen && showSel && (
               <aside className="stack map-sel" aria-label={t('map_selected')} aria-live="polite">
                 <div className="stack-tight">
                   <h2 className="t-title" style={{ fontSize: 24 }}>{chosen.name}</h2>
                   <p className="t-small">{[chosen.district, chosen.region].filter(Boolean).join(', ')}{home && chosen.id !== own ? `, ${t('map_km_from_you', { km: Math.max(1, Math.round(distanceKm(home, chosen))) })}` : ''}</p>
                 </div>
+                {chosen.phone && <a className="btn btn-primary btn-lg btn-full" href={`tel:${chosen.phone}`}><Phone />{t('map_call')}</a>}
                 {route && home && chosen.id !== home.id && route.id === chosen.id && (
                   <div className="cloud" style={{ gap: 6, padding: 16 }}>
                     <span className="t-sub">{t('map_route_from', { name: home.name })}</span>
@@ -311,7 +313,6 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
                   [t('map_open'), open === true ? t('open_now') : open === false ? t('closed_now') : t('hours_unknown')],
                   ...(chosen.phone ? [[t('map_phone'), <span key="p" className="num">{chosen.phone}</span>] as [string, React.ReactNode]] : []),
                 ]} />
-                {chosen.phone && <a className="btn btn-ghost btn-full" href={`tel:${chosen.phone}`}><Phone />{t('map_call')}</a>}
                 {!(route && route.id === chosen.id) && <p className="t-cap"><AlertCircle size={13} /> {t('map_straight_line')}</p>}
               </aside>
             )}
@@ -337,6 +338,6 @@ export function MapScreen({ deps }: { deps: MapDeps }) {
             </section>
           </div>
         )}
-    </Stack>
+    </Work>
   );
 }

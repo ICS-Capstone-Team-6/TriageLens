@@ -65,8 +65,9 @@ async function switchUser(r: Awaited<ReturnType<typeof scan>>) {
 /** The next person starts clean: Home, no age chosen, nothing saved. */
 function expectCleanHome(r: Awaited<ReturnType<typeof scan>>) {
   expect(r.text()).not.toContain(t('symptoms_title'));
-  expect(r.el.querySelector('.shutter')).not.toBeNull();
-  expect((r.el.querySelector('.shutter') as HTMLButtonElement).disabled).toBe(true);
+  const shutter = [...r.el.querySelectorAll('button')].find((b) => b.textContent === t('take_photo')) as HTMLButtonElement | undefined;
+  expect(shutter).toBeDefined();
+  expect(shutter!.disabled).toBe(true);
   expect(h.save).not.toHaveBeenCalled();
 }
 

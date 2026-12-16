@@ -341,7 +341,7 @@ describe('Consult', () => {
     await act(async () => { box.ev!.onFinal(TALK); });
     await r.click(button(r.el, t('dx_finish')));
     await r.click(button(r.el, t('dx_finish_consult')));
-    await r.click(button(r.el, t('dx_leave_yes')));
+    await r.click(button(document.body, t('dx_leave_yes')));
     expect(onLeave).toHaveBeenCalledTimes(1);
     r.unmount();
     r = await render(<Consult deps={deps(false)} directory={directory} onLeave={onLeave} makeEngine={make} />);

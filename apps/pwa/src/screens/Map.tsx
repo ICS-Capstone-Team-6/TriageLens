@@ -12,7 +12,8 @@ import { loadRoute, type RouteInfo } from '../lib/referral/route';
 import { SERVICE_TAGS } from '../lib/referral/rules';
 import { t, type StringKey } from '../strings';
 import { AlertCircle, Check, Info, List, MapIcon, Minus, Phone, Plus, Scan, Search, WifiOff } from '../ui/icons';
-import { Empty, Facts, Notice, TopBar } from '../ui/kit';
+import { Empty, Facts, Notice } from '../ui/kit';
+import { Stack } from '../redesign/Page';
 
 export interface MapDeps {
   loadDirectory: () => Promise<DirectoryCache | null>;
@@ -79,7 +80,7 @@ function Tiles({ cw, vx, vy, W, H, onLoad }: { cw: number; vx: number; vy: numbe
   );
 }
 
-export function MapScreen({ deps, dock }: { deps: MapDeps; dock?: React.ReactNode }) {
+export function MapScreen({ deps }: { deps: MapDeps }) {
   const [dir, setDir] = useState<DirectoryCache | null | 'loading'>('loading');
   const [own, setOwn] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
@@ -204,9 +205,7 @@ export function MapScreen({ deps, dock }: { deps: MapDeps; dock?: React.ReactNod
   const h = chosen?.beds ? hoursSince(chosen.beds.updatedAt, now) : null;
 
   return (
-    <main className="screen">
-      <TopBar title={t('nav_map')} big />
-      <div className="body has-dock pane">
+    <Stack id="map-title" current="map" title={t('nav_map')}>
         {dir === 'loading' && <p className="t-small" role="status">{t('refer_loading')}</p>}
         {dir === null && <Empty tone="problem" role="alert" icon={<WifiOff size={26} />} title={t('directory_missing_title')} body={t('refer_no_directory')} />}
         {dir && dir !== 'loading' && dir.facilities.length === 0 && <Empty icon={<MapIcon size={26} />} title={t('directory_empty_title')} body={t('directory_empty')} />}
@@ -338,8 +337,6 @@ export function MapScreen({ deps, dock }: { deps: MapDeps; dock?: React.ReactNod
             </section>
           </div>
         )}
-      </div>
-      {dock}
-    </main>
+    </Stack>
   );
 }

@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { SERVICE_TAGS } from '../lib/referral/rules';
 import { share, type Count, type FacilityDeps, type FacilityStats, type MyFacility } from '../lib/referral/stats';
 import { t, type StringKey } from '../strings';
-import { Empty, Notice, Stepper, TopBar } from '../ui/kit';
+import { Empty, Notice, Stepper } from '../ui/kit';
+import { Stack } from '../redesign/Page';
 import { Chart, WifiOff } from '../ui/icons';
 import { hoursSince, LOW_BEDS } from '../lib/referral/beds';
 
@@ -88,7 +89,7 @@ function BedManager({ fac, deps }: { fac: MyFacility; deps: FacilityDeps }) {
   );
 }
 
-export function Facility({ deps, dock }: { deps: FacilityDeps; onBack?: () => void; dock?: React.ReactNode }) {
+export function Facility({ deps }: { deps: FacilityDeps; onBack?: () => void }) {
   const [role, setRole] = useState<string | null | 'loading'>('loading');
   const [fac, setFac] = useState<MyFacility | null>(null);
   const [services, setServices] = useState<string[]>([]);
@@ -118,15 +119,13 @@ export function Facility({ deps, dock }: { deps: FacilityDeps; onBack?: () => vo
 
   const title = fac?.name ?? t('facility_header');
   const beds = fac ? <BedManager key={fac.id} fac={fac} deps={deps} /> : null;
-  if (role === 'loading') return <main className="screen"><TopBar title={t('facility_header')} big /><div className="body"><p className="t-small" role="status">{t('inbox_loading')}</p></div>{dock}</main>;
+  if (role === 'loading') return <Stack id="fac-title" current="facility" title={t('facility_header')}><p className="t-small" role="status">{t('inbox_loading')}</p></Stack>;
   if (role !== 'admin' && role !== 'maintainer') {
-    return <main className="screen"><TopBar title={t('facility_header')} big /><div className="body"><Notice tone="danger" role="alert">{t('facility_admins_only')}</Notice></div>{dock}</main>;
+    return <Stack id="fac-title" current="facility" title={t('facility_header')}><Notice tone="danger" role="alert">{t('facility_admins_only')}</Notice></Stack>;
   }
   const confirmed = daysAgo(fac?.servicesConfirmedAt ?? null);
   return (
-    <main className="screen">
-      <TopBar title={title} big />
-      <div className="body has-dock pane">
+    <Stack id="fac-title" current="facility" title={title}>
         <div className="wide">
           {fac && (
             <form className="stack sticky" style={{ gap: 20 }} onSubmit={(e) => void onSave(e)}>
@@ -161,8 +160,6 @@ export function Facility({ deps, dock }: { deps: FacilityDeps; onBack?: () => vo
             {Array.isArray(rows) && rows.map((f) => <Numbers key={f.facilityId} f={f} />)}
           </section>
         </div>
-      </div>
-      {dock}
-    </main>
+    </Stack>
   );
 }

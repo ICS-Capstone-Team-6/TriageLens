@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -53,7 +54,8 @@ const isolation = {
 };
 
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), tailwindcss(), serviceWorker()],
+  resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   // TRD NFR-COMP-01: preserve the supported browsers as Vite's defaults advance.
   build: {
     target: ['chrome90', 'safari16'],

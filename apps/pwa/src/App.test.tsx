@@ -82,9 +82,9 @@ const button = (label: string) => [...(r?.el.querySelectorAll('button') ?? [])].
 /** The checklist sits between the model and the result (ADR-33). */
 async function answerSymptoms(ticked: string[] = [], then = ticked.length ? t('symptoms_show') : t('symptoms_none')) {
   await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
-  expect(r!.el.querySelector('.zone-chip, .zone-band')).toBeNull();
+  expect(r!.el.querySelector('[data-zone-field]')).toBeNull();
   for (const label of ticked) {
-    await r!.click([...r!.el.querySelectorAll('label')].find((l) => l.textContent === label)?.querySelector('input') ?? null);
+    await r!.click([...r!.el.querySelectorAll('label')].find((l) => l.textContent === label)?.querySelector('[role="checkbox"]') ?? null);
   }
   await r!.click(button(then));
 }
@@ -101,7 +101,7 @@ describe('App: quality gate before the pneumonia-head check', () => {
     await until(() => (r?.el.textContent ?? '').includes(t('retake_title_too_dark')));
 
     expect(r!.el.textContent).toContain(t('retake_body_too_dark'));
-    expect(r!.el.querySelector('.zone-chip')).toBeNull();
+    expect(r!.el.querySelector('[data-zone-mark]')).toBeNull();
     expect(record).toHaveBeenCalledTimes(1);
     expect(record.mock.calls[0][1]).toBe('retake');
 
@@ -119,7 +119,7 @@ describe('App: quality gate before the pneumonia-head check', () => {
       await chooseAgeAndScan(hooks(screened(true, bad), record));
       await until(() => (r?.el.textContent ?? '').includes(t('error_title')));
 
-      expect(r!.el.querySelector('.zone-chip')).toBeNull();
+      expect(r!.el.querySelector('[data-zone-mark]')).toBeNull();
       expect(r!.el.textContent).not.toContain(t('zone_refer_now'));
       expect(record).not.toHaveBeenCalled();
 
@@ -137,7 +137,7 @@ describe('App: quality gate before the pneumonia-head check', () => {
     await until(() => (r?.el.textContent ?? '').includes(t('case_zone_note')));
 
     expect(record).toHaveBeenCalledTimes(1);
-    expect(r!.el.querySelectorAll('.zone-chip')).toHaveLength(2);
+    expect(r!.el.querySelectorAll('[data-zone-mark]')).toHaveLength(2);
     expect(r!.el.textContent).toContain('ms from image to result');
     expect(r!.el.textContent).toContain(t('reminder'));
   });
@@ -146,13 +146,13 @@ describe('App: quality gate before the pneumonia-head check', () => {
 describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => {
   // Low logits: both conditions are Low risk from the image alone.
   const low = (): Screened => ({ ...screened(true, -3), logit: -3 });
-  const zoneShown = () => r!.el.querySelector('.zone-band')?.className ?? '';
+  const zoneShown = () => r!.el.querySelector('[data-zone-field]')?.getAttribute('data-zone-field') ?? '';
 
   it('no symptoms leaves Low risk and records an empty list', async () => {
     await chooseAgeAndScan(hooks(low()));
     await answerSymptoms();
     await until(() => zoneShown() !== '');
-    expect(zoneShown()).toContain('zone-low_risk');
+    expect(zoneShown()).toBe('low_risk');
     expect((await storedCases())[0].result?.symptoms).toEqual([]);
   });
 
@@ -161,7 +161,7 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
     await chooseAgeAndScan(hooks(low(), record));
     await answerSymptoms([t('symptom_cough')]);
     await until(() => zoneShown() !== '');
-    expect(zoneShown()).toContain('zone-unsure');
+    expect(zoneShown()).toBe('unsure');
     expect(r!.el.textContent).toContain(t('symptoms_raised'));
     expect(record.mock.calls[0][1]).toBe('unsure');
     const [saved] = await storedCases();
@@ -173,7 +173,7 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
     await chooseAgeAndScan(hooks({ ...screened(true, 3), logit: 3 }));
     await answerSymptoms();
     await until(() => zoneShown() !== '');
-    expect(zoneShown()).toContain('zone-refer_now');
+    expect(zoneShown()).toBe('refer_now');
   });
 
   it('Not asked records null, not "none"', async () => {
@@ -192,7 +192,7 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
     Object.defineProperty(input, 'files', { value: [new File(['x'], 'b.jpg', { type: 'image/jpeg' })], configurable: true });
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
-    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(1);
+    expect(r!.el.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(1);
     expect(button(t('symptoms_not_asked'))).toBeNull();
   });
 
@@ -218,10 +218,10 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
   it('ticks survive leaving the question and coming back', async () => {
     await chooseAgeAndScan(hooks(low()));
     await until(() => (r?.el.textContent ?? '').includes(t('symptoms_title')));
-    await r!.click(r!.el.querySelector('label.check input'));
+    await r!.click(r!.el.querySelector('label [role="checkbox"]'));
     await goTo('#/cases');
     await goTo('#/scan');
-    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(1);
+    expect(r!.el.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(1);
   });
 
   it('carried ticks can be cleared for a new person, and are not carried to another age', async () => {
@@ -231,7 +231,7 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
     await r!.click(button(t('retake')));
     await rescan();
     await r!.click(button(t('symptoms_new_person')));
-    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(r!.el.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(0);
     expect(button(t('symptoms_not_asked'))).not.toBeNull();
   });
 
@@ -242,6 +242,6 @@ describe('App: symptoms raise a zone and never lower it (FR-05, ADR-33)', () => 
     await r!.click(button(t('retake')));
     await r!.click([...r!.el.querySelectorAll('[role="radio"]')].find((b) => b.textContent === '45-54') ?? null);
     await rescan();
-    expect(r!.el.querySelectorAll('input:checked')).toHaveLength(0);
+    expect(r!.el.querySelectorAll('[role="checkbox"][aria-checked="true"]')).toHaveLength(0);
   });
 });

@@ -5,7 +5,11 @@ import { useEffect, useState } from 'react';
 import { addReview, type CaseReview, type LocalCase } from '../lib/caseStore';
 import { currentUserId, REVIEW_NOTE_MAX, sendReview, type ReviewZone } from '../lib/review';
 import { t, type StringKey } from '../strings';
-import { ZoneRow } from '../ui/kit';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+import { ZONE, zoneWord } from '../redesign/zones';
+import { Notice, ZoneRow } from '../ui/kit';
 
 const ZONES: ReviewZone[] = ['refer_now', 'unsure', 'low_risk'];
 const RANK: Record<ReviewZone, number> = { low_risk: 0, unsure: 1, refer_now: 2 };
@@ -51,59 +55,67 @@ export function Review({ db, c, appZone, allowed, onSaved }: {
     setBusy(false);
   }
 
+  const big = 'h-16 w-full rounded-[20px] text-lg font-semibold';
+  const card = 'flex flex-col gap-4 rounded-(--radius-card) bg-muted p-4';
+  const title = 'text-xl font-bold tracking-tight';
+
   if (latest && !editing) {
     return (
-      <section className="cloud" aria-label={t('review_title')}>
-        <h2 className="t-title">{t('review_title')}</h2>
+      <section className={card} aria-label={t('review_title')}>
+        <h2 className={title}>{t('review_title')}</h2>
         {raised ? (
           <>
-            <ZoneRow zone={raised} word={t(`zone_${raised}` as StringKey)} />
-            <p className="t-strong">{t('review_follow')}</p>
+            <ZoneRow zone={raised} word={zoneWord(raised)} />
+            <p className="text-lg font-semibold">{t('review_follow')}</p>
           </>
         ) : (
           // Words only: a large Low risk banner here could be read as the app's result.
-          <p className="t-strong">{t(latest.zone === appZone ? 'review_agrees' : 'review_lower')}</p>
+          <p className="text-lg font-semibold">{t(latest.zone === appZone ? 'review_agrees' : 'review_lower')}</p>
         )}
-        <ul className="stack-tight" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+        <ul className="flex flex-col gap-2">
           {[...all].reverse().map((r) => (
-            <li key={r.id} className="t-small">
+            <li key={r.id} className="rounded-[18px] bg-card px-4 py-3 text-base">
               {t('review_entry', { zone: t(`zone_${r.zone}` as StringKey) })} {t(`review_state_${r.state}` as StringKey)}
-              {r.note && <span style={{ display: 'block', whiteSpace: 'pre-wrap' }}>{r.note}</span>}
+              {r.note && <span className="mt-1 block whitespace-pre-wrap text-muted-foreground">{r.note}</span>}
             </li>
           ))}
         </ul>
         {allowed && (
-          <div className="row" style={{ gap: 16 }}>
-            <button className="link" type="button" onClick={() => setEditing(true)}>{t('review_change')}</button>
-            {unsent.length > 0 && <button className="link" type="button" disabled={busy} onClick={() => void store(unsent)}>{t('review_send')}</button>}
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button type="button" variant="outline" className={cn(big, 'bg-card sm:flex-1')} onClick={() => setEditing(true)}>{t('review_change')}</Button>
+            {unsent.length > 0 && <Button type="button" className={cn(big, 'sm:flex-1')} disabled={busy} onClick={() => void store(unsent)}>{t('review_send')}</Button>}
           </div>
         )}
-        {failed && <p className="t-small" role="alert">{t('review_failed')}</p>}
+        {failed && <Notice tone="danger" role="alert">{t('review_failed')}</Notice>}
       </section>
     );
   }
   if (!allowed) return null;
 
   return (
-    <form className="stack-tight" aria-label={t('review_title')} style={{ gap: 12 }}
+    <form className={card} aria-label={t('review_title')}
       onSubmit={(e) => { e.preventDefault(); if (zone) void store([{ id: crypto.randomUUID(), zone, note: note.trim(), at: new Date().toISOString(), state: 'unsent', by: me }]); }}>
-      <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 8 }}>
-        <legend className="t-title" style={{ marginBottom: 8 }}>{t('review_question')}</legend>
-        <p className="t-small">{t('review_hint')}</p>
-        {ZONES.map((z) => (
-          <label key={z} className="choice">
-            <input type="radio" name="review-zone" value={z} checked={zone === z} onChange={() => setZone(z)} />
-            {t(`zone_${z}` as StringKey)}
-          </label>
-        ))}
+      <fieldset className="m-0 grid gap-2 border-0 p-0">
+        <legend className={cn(title, 'mb-1')}>{t('review_question')}</legend>
+        <p className="text-base text-muted-foreground">{t('review_hint')}</p>
+        {ZONES.map((z) => {
+          const { icon: Icon, iconColor } = ZONE[z];
+          return (
+            <label key={z} className="flex min-h-18 cursor-pointer items-center gap-4 rounded-[20px] bg-card px-4 text-lg font-semibold ring-inset ring-primary has-checked:ring-3">
+              <input type="radio" className="size-7 shrink-0 accent-(--primary)" name="review-zone" value={z} checked={zone === z} onChange={() => setZone(z)} />
+              <Icon className={cn('size-7 shrink-0', iconColor)} aria-hidden="true" />
+              {t(`zone_${z}` as StringKey)}
+            </label>
+          );
+        })}
       </fieldset>
-      <label className="field">{t('review_note')}
-        <textarea className="input" rows={3} maxLength={REVIEW_NOTE_MAX} value={note} style={{ padding: 14, minHeight: 88, resize: 'vertical' }}
-          onChange={(e) => setNote(e.target.value)} />
-        <span className="hint">{t('notes_hint')}</span>
+      <label className="flex flex-col gap-2 text-base font-semibold">
+        {t('review_note')}
+        <Textarea rows={3} maxLength={REVIEW_NOTE_MAX} value={note} className="min-h-24 resize-y rounded-[18px] bg-card p-4 text-lg font-normal" onChange={(e) => setNote(e.target.value)} />
+        <span className="text-sm font-normal text-muted-foreground">{t('notes_hint')}</span>
       </label>
-      <button className="btn btn-primary btn-full" type="submit" disabled={!zone || busy} style={{ maxWidth: 440 }}>{t('review_save')}</button>
-      {failed && <p className="t-small" role="alert">{t('review_failed')}</p>}
+      <Button type="submit" className={big} disabled={!zone || busy}>{t('review_save')}</Button>
+      {failed && <Notice tone="danger" role="alert">{t('review_failed')}</Notice>}
     </form>
   );
 }

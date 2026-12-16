@@ -30,26 +30,28 @@ export function Nearby({ needs, directory }: { needs: ServiceTag[]; directory: N
   }, [key, directory]);
 
   if (!needs.length) return null;
+  const note = (text: string, role?: 'status') => <p className="rounded-[20px] bg-muted p-4 text-base font-medium" role={role}>{text}</p>;
   return (
-    <div className="dx-places">
-      {places === 'loading' && <p className="t-small" role="status">{t('dx_places_loading')}</p>}
-      {places === 'no_directory' && <p className="t-small">{t('dx_places_nodir')}</p>}
-      {typeof places === 'object' && places.kind === 'no_location' && <p className="t-small">{t('dx_places_noloc')}</p>}
-      {typeof places === 'object' && places.kind === 'partial' && (
-        <p className="t-small">{places.option ? t('dx_places_partial', { name: places.option.facility.name, km: km(places.option.km) }) : t('dx_places_none')}</p>
-      )}
+    <div className="flex flex-col gap-2">
+      {places === 'loading' && note(t('dx_places_loading'), 'status')}
+      {places === 'no_directory' && note(t('dx_places_nodir'))}
+      {typeof places === 'object' && places.kind === 'no_location' && note(t('dx_places_noloc'))}
+      {typeof places === 'object' && places.kind === 'partial' && note(places.option ? t('dx_places_partial', { name: places.option.facility.name, km: km(places.option.km) }) : t('dx_places_none'))}
       {typeof places === 'object' && places.kind === 'found' && (
         <>
-          <h3 className="kp-h">{t('dx_places')}</h3>
-          <ul className="place-list">
+          <h3 className="text-lg font-bold tracking-tight">{t('dx_places')}</h3>
+          <ul className="place-list flex flex-col gap-2">
             {places.options.map((o) => (
-              <li key={o.facility.id}>
-                <span><b>{o.facility.name}</b><span className="t-cap" style={{ display: 'block', color: 'inherit' }}>{o.facility.district}{o.openNow === null ? '' : ` · ${t(o.openNow ? 'dx_open' : 'dx_closed')}`}</span></span>
-                <span className="place-km num">{t('dx_km', { km: km(o.km) })}</span>
+              <li key={o.facility.id} className="flex min-h-18 items-center justify-between gap-3 rounded-[20px] bg-muted px-4 py-3">
+                <span className="min-w-0">
+                  <b className="block text-lg font-semibold leading-snug tracking-tight">{o.facility.name}</b>
+                  <span className="block text-base text-muted-foreground">{o.facility.district}{o.openNow === null ? '' : ` · ${t(o.openNow ? 'dx_open' : 'dx_closed')}`}</span>
+                </span>
+                <span className="whitespace-nowrap text-2xl font-bold tabular-nums tracking-tight">{t('dx_km', { km: km(o.km) })}</span>
               </li>
             ))}
           </ul>
-          <p className="t-cap" style={{ color: 'inherit' }}>{t('dx_straight')}</p>
+          <p className="text-base text-muted-foreground">{t('dx_straight')}</p>
         </>
       )}
     </div>
